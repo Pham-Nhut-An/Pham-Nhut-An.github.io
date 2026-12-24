@@ -715,7 +715,7 @@
     <script src="i18n.js?v=3"></script>
     <script src="music.js?v=3"></script>
     <script src="skirmish.js?v=5"></script>
-    <script src="battleworld.js?v=5"></script>
+    <script src="battleworld.js?v=6"></script>
     <script>
         // ======================================================================
         // 1. UI NAVIGATION, THEME, ANGLE & ZEN MODE CONTROLLERS
@@ -1638,9 +1638,16 @@
         fxCanvas.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
         fxCanvas.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
+            if (Battleworld.active) e.preventDefault(); // không bôi đen chữ khi kéo ngang qua tiêu đề
             handlePointerDown(e.clientX, e.clientY);
         });
         window.addEventListener('mouseup', handlePointerUp);
+        // Kéo ngang qua tiêu đề, menu hay ra ngoài cửa sổ thì Battleworld vẫn xoay theo
+        window.addEventListener('mousemove', (e) => {
+            if (!Battleworld.active || !mouse.down) return;
+            if (!(e.buttons & 1)) handlePointerUp();
+            else if (e.target !== fxCanvas) handlePointerMove(e.clientX, e.clientY);
+        });
 
         fxCanvas.addEventListener('touchstart', (e) => {
             if (e.touches.length > 0) {
@@ -1657,6 +1664,7 @@
         }, { passive: true });
 
         window.addEventListener('touchend', handlePointerUp);
+        window.addEventListener('touchcancel', handlePointerUp);
         window.addEventListener('resize', resizeCanvases);
 
         // ======================================================================
@@ -1857,7 +1865,7 @@
             lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
             time += 0.016;
-            Battleworld.step(Math.min(elapsed, 100) / 1000);
+            Battleworld.step(Math.min(elapsed, 100) / 1000, mouse.down);
             const charge = Battleworld.active && !Battleworld.exploded ? Battleworld.chargeState() : null;
 
             // Smooth transitions for camera parallax, tilt, theme, surge & flare
@@ -1893,7 +1901,7 @@
             // ------------------------------------------------------------------
             if (Battleworld.exploded) {
                 fxCtx.clearRect(0, 0, width, height);
-                Battleworld.render(webglReady ? gl : null, { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time, roll, theme: currentTheme });
+                Battleworld.render(webglReady ? gl : null, { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time, roll, tilt: currentTilt, theme: currentTheme });
                 return;
             }
             if (webglReady && gl) {

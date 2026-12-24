@@ -12,7 +12,7 @@ const Battleworld = (() => {
         uniform float uRadius;
         uniform float uTime;
         uniform float uT;      // giây kể từ vụ nổ
-        uniform vec3 uRot;     // xoay ngang, xoay dọc, nghiêng trục
+        uniform mat3 uRot;     // hướng nhìn -> toạ độ trên bề mặt hành tinh
         uniform float uTheme;
         uniform float uDoom;   // 0..1: phép của Doom phủ hành tinh
 
@@ -125,10 +125,7 @@ const Battleworld = (() => {
             if (PR > 0.02 && r < PR + aa) {
                 vec2 q = p / PR;
                 vec3 n = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
-                vec3 s = n;
-                s.xy = rot(-uRot.z) * s.xy;
-                s.yz = rot(uRot.y) * s.yz;
-                s.xz = rot(uRot.x) * s.xz;
+                vec3 s = uRot * n;
 
                 // Voronoi trên mặt cầu, bẻ cong bằng nhiễu để đường ghép lởm chởm
                 vec3 w = s + (vec3(noise3(s * 4.0), noise3(s * 4.0 + 31.0), noise3(s * 4.0 + 67.0)) - 0.5) * 0.26
@@ -145,10 +142,7 @@ const Battleworld = (() => {
                 float edge = b2 - b1;
 
                 float h = fbm3(s * 9.0 + id * 3.7);
-                vec3 Ls = L;
-                Ls.xy = rot(-uRot.z) * Ls.xy;
-                Ls.yz = rot(uRot.y) * Ls.yz;
-                Ls.xz = rot(uRot.x) * Ls.xz;
+                vec3 Ls = uRot * L;
                 float hL = fbm3((s + Ls * 0.012) * 9.0 + id * 3.7);
                 float lights;
                 vec3 alb = domain(floor(fract(id * 0.0675) * 8.0), s, h, lights);
@@ -214,7 +208,57 @@ const Battleworld = (() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let program = null, u = {};
     let active = false, t = 0, banged = false, announced = false;
-    let yaw = 0, pitch = 0.25, spinV = 0;
+
+    // Hướng của hành tinh là một ma trận xoay 3x3 (ghi theo hàng), không dùng góc ngang/dọc,
+    // nên lật qua hai cực vẫn xoay tiếp được. Kéo chuột xoay quanh trục của màn hình.
+    const AUTO_SPIN = 0.10, FRICTION = 1.8, MAX_FLING = 9;
+    const mul = (a, b) => [0, 3, 6].flatMap(r => [0, 1, 2].map(c => a[r] * b[c] + a[r + 1] * b[c + 3] + a[r + 2] * b[c + 6]));
+    function axisAngle(x, y, z, a) {
+        const c = Math.cos(a), s = Math.sin(a), k = 1 - c;
+        return [
+            c + x * x * k, x * y * k - z * s, x * z * k + y * s,
+            y * x * k + z * s, c + y * y * k, y * z * k - x * s,
+            z * x * k - y * s, z * y * k + x * s, c + z * z * k
+        ];
+    }
+    const HOME = axisAngle(1, 0, 0, -0.25);
+    let pose = HOME, tilt = 0;
+    let pull = { x: 0, y: 0 }, fling = { x: 0, y: 0 };   // rad chờ xoay trong khung hình này; rad/s sau khi thả tay
+
+    // Tự quay quanh trục hai cực, mặt trước trôi sang phải
+    function spin(a) { pose = mul(axisAngle(0, 1, 0, -a), pose); }
+
+    // Lăn mặt trước theo hướng (x sang phải, y xuống dưới), tính bằng rad
+    function roll(x, y) {
+        const a = Math.hypot(x, y);
+        if (a < 1e-6) return;
+        const c = Math.cos(tilt), s = Math.sin(tilt), ax = y / a, ay = x / a;
+        const m = mul(pose, axisAngle(c * ax - s * ay, s * ax + c * ay, 0, -a));
+        // Trực chuẩn hoá lại để sai số không dồn dần
+        const l0 = Math.hypot(m[0], m[1], m[2]), X = [m[0] / l0, m[1] / l0, m[2] / l0];
+        const d = X[0] * m[3] + X[1] * m[4] + X[2] * m[5];
+        let Y = [m[3] - d * X[0], m[4] - d * X[1], m[5] - d * X[2]];
+        const l1 = Math.hypot(...Y);
+        Y = Y.map(v => v / l1);
+        pose = [...X, ...Y, X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]];
+    }
+
+    function turn(dt, held) {
+        if (held) {
+            roll(pull.x, pull.y);
+            const k = 1 - Math.exp(-dt * 18);
+            fling.x += (pull.x / dt - fling.x) * k;
+            fling.y += (pull.y / dt - fling.y) * k;
+        } else {
+            roll(pull.x + fling.x * dt, pull.y + fling.y * dt);
+            const f = Math.exp(-dt * FRICTION), v = Math.hypot(fling.x, fling.y), cap = v > MAX_FLING ? MAX_FLING / v : 1;
+            fling.x *= f * cap;
+            fling.y *= f * cap;
+            spin(AUTO_SPIN * dt);
+        }
+        pull.x = pull.y = 0;
+    }
+
     let shards = [];
 
     // Tua ngược: Doctor Strange niệm phép, cảnh chạy lùi về lúc hố đen còn nguyên, rồi sáu hành tinh quay ra
@@ -252,7 +296,9 @@ const Battleworld = (() => {
         flash = 0;
         Skirmish.reset();
         banged = announced = false;
-        yaw = 0; pitch = 0.25; spinV = 0;
+        pose = HOME;
+        pull = { x: 0, y: 0 };
+        fling = { x: 0, y: 0 };
         t = skip || reduceMotion.matches ? DONE + 3 : -0.7;
         if (t > 0) banged = true;
         shards = Array.from({ length: 110 }, (_, i) => ({
@@ -289,11 +335,11 @@ const Battleworld = (() => {
     function stepRewind(dt) {
         rt += dt;
         flash *= Math.pow(0.03, dt);
-        if (rt < CAST) { yaw += dt * 0.10 * (1 - rt / CAST); return; }
+        if (rt < CAST) { spin(AUTO_SPIN * dt * (1 - rt / CAST)); return; }
         if (rt < CAST + BACK) {
             const q = (rt - CAST) / BACK;
             t = BANG + FROM * (1 - (0.45 * smooth(0, 1, q) + 0.55 * q));
-            yaw -= dt * 1.5 * smooth(0, 0.25, q);
+            spin(-dt * 1.5 * smooth(0, 0.25, q));
         } else if (active) {
             if (banged) { banged = false; flash = 1; if (window.Music) Music.boom(0.5); }
             t = BANG * (1 - (rt - CAST - BACK) / UNCHARGE);
@@ -318,7 +364,7 @@ const Battleworld = (() => {
         return { surge: k * 1.5, flare: k * k * 1.6, scale: (1 + 0.10 * k) * (1 - 0.86 * crush), shake: k * k * 7 };
     }
 
-    function step(dt) {
+    function step(dt, held) {
         if (rt >= 0) {
             stepRewind(dt);
             Skirmish.step(dt, false);
@@ -328,21 +374,23 @@ const Battleworld = (() => {
         t += dt;
         if (!banged && t >= BANG) { banged = true; if (window.Music) Music.boom(); }
         if (!announced && t >= DONE) { announced = true; updatePlanetHUD(false); }
-        yaw += dt * 0.10 + spinV;
-        spinV *= 0.94;
+        if (dt > 0) turn(dt, held);
         if (!reduceMotion.matches) Skirmish.step(dt, t >= DONE);
     }
 
     function drag(dx, dy) {
-        spinV = dx * 0.0011;
-        yaw += dx * 0.004;
-        pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.005));
+        if (rt >= 0) return;
+        // Chia cho bán kính để điểm đang nắm đi đúng bằng quãng đường con trỏ
+        const PR = radius(window.innerWidth, window.innerHeight);
+        pull.x += dx / PR;
+        pull.y += dy / PR;
     }
 
     const radius = (w, h) => Math.min(Math.min(w, h) * 0.36, h * 0.255);
 
     function render(gl, o) {
         const PR = radius(o.width, o.height), k = t - BANG;
+        tilt = o.tilt;
         if (gl && program) {
             gl.useProgram(program);
             gl.uniform2f(u.uResolution, o.canvas.width, o.canvas.height);
@@ -350,7 +398,8 @@ const Battleworld = (() => {
             gl.uniform1f(u.uRadius, PR * o.dpr);
             gl.uniform1f(u.uTime, o.time);
             gl.uniform1f(u.uT, k);
-            gl.uniform3f(u.uRot, yaw, pitch, o.roll);
+            const m = mul(pose, axisAngle(0, 0, 1, tilt));
+            gl.uniformMatrix3fv(u.uRot, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
             gl.uniform1f(u.uTheme, o.theme);
             gl.uniform1f(u.uDoom, Skirmish.doomLevel());
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
