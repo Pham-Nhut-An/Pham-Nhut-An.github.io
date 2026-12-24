@@ -39,7 +39,7 @@ const Links = (() => {
         }
         if (host === 'music.apple.com' && (m = path.match(/^\/([a-z]{2})\/(album|playlist|song|station|music-video)\/(?:([^/]+)\/)?([\w.-]+)\/?$/))) {
             const song = u.searchParams.get('i'), one = /^\d+$/.test(song || '') || m[2] === 'song' || m[2] === 'music-video';
-            return { app: 'Apple Music', name: words(m[3] || '') || T('Bài hát', 'Song'), src: `https://embed.music.apple.com${path}?${/^\d+$/.test(song || '') ? 'i=' + song + '&' : ''}theme=dark`, height: one ? 175 : 380 };
+            return { app: 'Apple Music', name: words(m[3] || '') || T('Bài hát', 'Song'), src: `https://embed.music.apple.com${path}?${/^\d+$/.test(song || '') ? 'i=' + song + '&' : ''}theme=dark`, height: one ? 175 : 450 };
         }
         if (host === 'open.spotify.com' && (m = path.match(/^\/(?:intl-[\w-]+\/)?(?:embed\/)?(track|album|playlist|artist|episode|show)\/(\w{22})/))) {
             const clean = `https://open.spotify.com/${m[1]}/${m[2]}`;
