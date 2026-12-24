@@ -14,7 +14,7 @@ const Battleworld = (() => {
         uniform float uT;      // giây kể từ vụ nổ
         uniform mat3 uRot;     // hướng nhìn -> toạ độ trên bề mặt hành tinh
         uniform float uTheme;
-        uniform float uDoom;   // 0..1: phép của Doom phủ hành tinh
+        uniform vec3 uDoom;    // phép của Doom quét qua: mép trước, mép sau, độ đậm
 
         float hash21(vec2 p) {
             p = fract(p * vec2(123.34, 456.21));
@@ -39,6 +39,14 @@ const Battleworld = (() => {
             float v = 0.0, a = 0.5;
             for (int i = 0; i < 4; i++) { v += a * noise3(p); p = p * 2.03 + 17.1; a *= 0.5; }
             return v;
+        }
+        // Làn phép của Doom quét chéo từ trái sang. v: điểm trên mặt cầu, x: độ phủ, y: vệt sáng ở hai mép
+        vec2 doomWave(vec3 v, float wobble) {
+            float at = dot(v, normalize(vec3(1.0, -0.35, 0.0))) + wobble;
+            float head = mix(-1.5, 1.6, uDoom.x) - at, tail = mix(-1.5, 1.6, uDoom.y) - at;
+            float cov = smoothstep(0.0, 0.22, head) * (1.0 - smoothstep(-0.05, 0.30, tail));
+            float edge = exp(-pow((head - 0.08) * 8.0, 2.0)) + 0.5 * exp(-pow((tail - 0.10) * 8.0, 2.0));
+            return vec2(cov, edge) * uDoom.z;
         }
         mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
@@ -171,10 +179,9 @@ const Battleworld = (() => {
 
                 float fres = pow(1.0 - n.z, 3.0);
                 surf += mix(vec3(0.40, 0.62, 1.0), fire(0.7), 0.25) * fres * (0.12 + 0.9 * day) * settle;
-                // Phép của Doom: năng lượng xanh lá pha đen loang từ một điểm ra khắp bề mặt
-                if (uDoom > 0.001) {
-                    float reach = distance(n + (noise3(s * 5.0) - 0.5) * 0.35, vec3(0.0, 0.0, 1.0));
-                    float cov = smoothstep(0.0, 0.28, uDoom * 1.9 - reach);
+                // Phép của Doom: năng lượng xanh lá pha đen quét qua bề mặt
+                if (uDoom.z > 0.001) {
+                    vec2 wave = doomWave(n, (noise3(s * 5.0) - 0.5) * 0.35);
                     vec3 dq = s * 3.2 + vec3(0.0, uTime * 0.22, uTime * 0.13);
                     float f1 = fbm3(dq + 2.2 * fbm3(dq * 1.4 - uTime * 0.10));
                     float vein = pow(1.0 - abs(2.0 * f1 - 0.95), 16.0);
@@ -182,19 +189,19 @@ const Battleworld = (() => {
                     vec3 dark = surf * vec3(0.10, 0.26, 0.14) + vec3(0.0, 0.006, 0.002);
                     vec3 doom = dark + vec3(0.005, 0.30, 0.06) * haze * 0.30 + vec3(0.10, 1.0, 0.26) * vein * 0.62;
                     doom += vec3(0.12, 1.0, 0.30) * seam * 0.6 + vec3(0.04, 0.8, 0.20) * fres * 0.8;
-                    float front = exp(-pow((uDoom * 1.9 - reach - 0.12) * 9.0, 2.0)) * step(uDoom, 0.97);
-                    surf = mix(surf, doom, cov) + vec3(0.12, 1.0, 0.30) * front * 0.7;
+                    surf = mix(surf, doom, wave.x) + vec3(0.12, 1.0, 0.30) * wave.y * 0.8;
                 }
                 col = mix(col, surf, smoothstep(PR + aa, PR - aa, r));
             }
             if (r > PR - aa && PR > 0.02) {
                 float side = 0.25 + 0.75 * smoothstep(-0.7, 0.9, dot(p / max(r, 0.01), L.xy));
                 vec3 air = mix(fire(0.65), vec3(0.32, 0.56, 1.0), smoothstep(6.0, 9.0, uT) * 0.75);
-                if (uDoom > 0.001) {
+                if (uDoom.z > 0.001) {
                     float lick = fbm3(vec3(p / max(r, 0.01) * 2.6, uTime * 0.6 - r * 2.2));
-                    air = mix(air, vec3(0.10, 1.0, 0.32), uDoom);
-                    side = mix(side, 1.0, uDoom);
-                    col += vec3(0.06, 0.85, 0.25) * uDoom * smoothstep(0.35, 0.8, lick) * exp(-(r - PR) * 4.2) * 0.9;
+                    vec2 wave = doomWave(vec3(p / max(r, 0.01), 0.0), (lick - 0.47) * 0.4);
+                    air = mix(air, vec3(0.10, 1.0, 0.32), min(wave.x + wave.y, 1.0));
+                    side = mix(side, 1.0, wave.x);
+                    col += vec3(0.06, 0.85, 0.25) * min(wave.x + wave.y, 1.4) * smoothstep(0.35, 0.8, lick) * exp(-(r - PR) * 4.2) * 0.9;
                 }
                 col += air * exp(-(r - PR) * 11.0) * side * 0.65;
             }
@@ -401,7 +408,7 @@ const Battleworld = (() => {
             const m = mul(pose, axisAngle(0, 0, 1, tilt));
             gl.uniformMatrix3fv(u.uRot, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
             gl.uniform1f(u.uTheme, o.theme);
-            gl.uniform1f(u.uDoom, Skirmish.doomLevel());
+            gl.uniform3fv(u.uDoom, Skirmish.doomSweep());
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         } else {
             drawFlatPlanet(o, PR, smooth(2.9, 5, k));

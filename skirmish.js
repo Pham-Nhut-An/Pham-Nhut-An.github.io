@@ -1,4 +1,4 @@
-/* Sự kiện trên Battleworld: thỉnh thoảng hai nhân vật bay ra đánh nhau, thỉnh thoảng phép của Doom phủ kín hành tinh.
+/* Sự kiện trên Battleworld: thỉnh thoảng hai nhân vật bay ra đánh nhau, thỉnh thoảng phép của Doom quét nhanh qua phủ kín hành tinh.
    Các cặp đấu lấy theo Avengers: Doomsday. Màu năng lượng theo phim: Doom xanh lá pha đen, Thor sét trắng xanh,
    Cyclops tia đỏ, Gambit tím, Thập Luân của Shang-Chi vàng cam, Human Torch lửa cam. */
 const Skirmish = (() => {
@@ -14,7 +14,7 @@ const Skirmish = (() => {
     };
     const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
     const ENTER = 1.5, ROUNDS = 7, ROUND = 1.45, EXIT = 1.9;
-    const FIGHT_LEN = ENTER + ROUNDS * ROUND + EXIT, DOOM_LEN = 10;
+    const FIGHT_LEN = ENTER + ROUNDS * ROUND + EXIT, DOOM_LEN = 3.4;
 
     let event = null, wait = 0, turn = 0, fightNo = 0, clock = 0;
     let sparks = [], rings = [];
@@ -54,8 +54,9 @@ const Skirmish = (() => {
         }
     }
 
-    // 0..1: phép của Doom đang phủ bao nhiêu phần hành tinh
-    const doomLevel = () => (event && event.kind === 'doom' ? smooth(0.6, 4.2, event.t) * (1 - smooth(7.6, DOOM_LEN, event.t)) * cut : 0);
+    // Phép của Doom quét ngang hành tinh: [mép trước, mép sau, độ đậm]. Mép đi từ 0 (rìa trái) tới 1 (rìa phải),
+    // vùng nằm giữa hai mép là vùng đang bị phủ
+    const doomSweep = () => (event && event.kind === 'doom' ? [smooth(0, 1.2, event.t), smooth(1.9, DOOM_LEN, event.t), cut] : [0, 0, 0]);
 
     function burst(x, y, rgb, n, power) {
         for (let i = 0; i < n; i++) {
@@ -210,7 +211,7 @@ const Skirmish = (() => {
     }
 
     // ---------------------------------------------------------------- nhân vật
-    function drawFigure(c, f, attack, guard, raise = 0) {
+    function drawFigure(c, f, attack, guard) {
         const s = 0.24 * f.s;
         if (s < 0.004) return;
         c.save();
@@ -241,7 +242,7 @@ const Skirmish = (() => {
         limb([[-0.02, 0.08], [-0.05, 0.27], [-0.13, 0.45 + wave * 0.4]], 0.10, f.suit);
         limb([[0.03, 0.08], [0.09, 0.24], [0.02, 0.42 - wave * 0.4]], 0.10, f.suit);
         const reach = Math.max(attack, guard);
-        limb([[-0.07, -0.20], [-0.17, mix(-0.03, -0.34, raise)], [-0.12 - raise * 0.12, mix(0.10, -0.52, raise)]], 0.075, f.suit);
+        limb([[-0.07, -0.20], [-0.17, -0.03], [-0.12, 0.10]], 0.075, f.suit);
         c.fillStyle = f.tunic || f.suit;
         c.beginPath();
         c.moveTo(-0.12, -0.26);
@@ -252,8 +253,8 @@ const Skirmish = (() => {
         c.fill();
         limb([[-0.05, 0.06], [0.06, 0.06]], 0.035, f.trim);
         limb([[-0.08, -0.22], [0.09, -0.22]], 0.03, f.trim);
-        const hand = raise ? [0.22, mix(0.05, -0.52, raise)] : [mix(0.15, 0.36, reach), mix(0.10, -0.15, reach)];
-        limb([[0.09, -0.20], [mix(0.17, 0.22, reach), mix(-0.04, -0.18, reach) - raise * 0.3], hand], 0.075, f.suit);
+        const hand = [mix(0.15, 0.36, reach), mix(0.10, -0.15, reach)];
+        limb([[0.09, -0.20], [mix(0.17, 0.22, reach), mix(-0.04, -0.18, reach)], hand], 0.075, f.suit);
         c.fillStyle = f.hair;
         c.beginPath();
         c.arc(-0.01, -0.385, f.hood ? 0.135 : 0.105, 0, Math.PI * 2);
@@ -281,7 +282,6 @@ const Skirmish = (() => {
             for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(hand[0] - i * 0.05, hand[1] - i * 0.02, 0.02, 0.055, 0.2, 0, Math.PI * 2); c.stroke(); }
         }
         c.globalCompositeOperation = 'lighter';
-        if (raise) { orb(c, hand[0], hand[1], 0.30, f.rgb, raise * 0.9); orb(c, -0.24, -0.52, 0.30, f.rgb, raise * 0.9); }
         if (f.flame) for (let i = 0; i < 7; i++) {
             const q = (clock * 1.8 + i / 7) % 1;
             orb(c, -0.05 - q * 0.38, 0.30 - i * 0.09 - q * 0.22, 0.16 * (1 - q), i % 2 ? [255, 206, 80] : f.rgb, 0.7 * (1 - q));
@@ -387,35 +387,12 @@ const Skirmish = (() => {
         for (const f of event.f) drawLabel(o, PR, f, smooth(0.9, 1.8, t) * (1 - smooth(4.5, 5.6, t)));
     }
 
-    function drawDoom(o, PR) {
-        const c = o.ctx, t = event.t, level = doomLevel();
-        const f = event.f || (event.f = { ...HEROES.doom, seed: 1, dir: 1, x: 0, y: 0 });
-        const come = smooth(0, 1.3, t), go = smooth(8.4, DOOM_LEN, t);
-        f.s = 1.6 * come * (1 - go);
-        f.y = mix(0.35, 0.0, come) + Math.sin(t * 1.7) * 0.02 - go * 0.2;
-        c.save();
-        c.translate(o.cx, o.cy);
-        c.scale(PR, PR);
-        c.globalCompositeOperation = 'lighter';
-        c.lineCap = c.lineJoin = 'round';
-        // Hồ quang xanh bò trên bề mặt và bắn ra ngoài khí quyển
-        const arcs = Math.round(level * 6);
-        for (let i = 0; i < arcs; i++) {
-            const n = Math.floor(clock * 11) + i * 37, h = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin(n * 78.233) * 12543.123) % 1;
-            const a = h * Math.PI * 2, r0 = i % 2 ? 0.98 : 0.25, r1 = i % 2 ? 1.12 + h2 * 0.18 : 0.95;
-            glowLine(c, bolt([Math.cos(a) * r0, Math.sin(a) * r0], [Math.cos(a + 0.5) * r1, Math.sin(a + 0.5) * r1], 0.16), f.rgb, 0.0045, level * 0.8);
-        }
-        drawFigure(c, f, 0, 0, smooth(0.7, 1.8, t) * (1 - go));
-        c.restore();
-        drawLabel(o, PR, { ...f, y: f.y - 0.12 }, smooth(1, 1.8, t) * (1 - smooth(4.5, 5.6, t)));
-    }
-
     function draw(o, PR) {
         const c = o.ctx;
-        if (event) {
+        if (event && event.kind === 'fight') {   // phép của Doom vẽ trong shader của battleworld.js
             c.save();
             c.globalAlpha = cut;
-            event.kind === 'doom' ? drawDoom(o, PR) : drawFight(o, PR);
+            drawFight(o, PR);
             c.restore();
         }
         c.save();
@@ -546,7 +523,7 @@ const Skirmish = (() => {
     return {
         drawTimeSpell,
         fadeOut() { cutting = true; },
-        reset, step, draw, begin, doomLevel,
+        reset, step, draw, begin, doomSweep,
         seek(v) { if (event) event.t = v; }
     };
 })();
