@@ -1,0 +1,430 @@
+/* Sự kiện trên Battleworld: thỉnh thoảng hai nhân vật bay ra đánh nhau, thỉnh thoảng phép của Doom phủ kín hành tinh.
+   Các cặp đấu lấy theo Avengers: Doomsday. Màu năng lượng theo phim: Doom xanh lá pha đen, Thor sét trắng xanh,
+   Cyclops tia đỏ, Gambit tím, Thập Luân của Shang-Chi vàng cam, Human Torch lửa cam. */
+const Skirmish = (() => {
+    const HEROES = {
+        thor:    { name: 'THOR', rgb: [150, 205, 255], suit: '#3a4256', trim: '#c9d3e2', cape: '#a3202c', hair: '#d9b26a', skin: '#e0b592', power: 'lightning' },
+        cap:     { name: 'CAPTAIN AMERICA', rgb: [140, 185, 255], suit: '#27467f', trim: '#d8dde6', hair: '#27467f', skin: '#e0b592', power: 'shield' },
+        cyclops: { name: 'CYCLOPS', rgb: [255, 48, 40], suit: '#233a78', trim: '#e4b23c', hair: '#4a2f22', skin: '#e0b592', visor: '#ff3a30', power: 'beam' },
+        gambit:  { name: 'GAMBIT', rgb: [214, 84, 255], suit: '#5b2350', trim: '#8a6a4a', cape: '#6b4a33', hair: '#5a3826', skin: '#e0b592', power: 'cards' },
+        shang:   { name: 'SHANG-CHI', rgb: [255, 184, 60], suit: '#8c1f22', trim: '#1c1c22', hair: '#17151a', skin: '#e2b48c', power: 'rings' },
+        torch:   { name: 'HUMAN TORCH', rgb: [255, 134, 36], suit: '#ff8a2a', trim: '#ffe08a', hair: '#ffd76a', skin: '#ffb04a', flame: true, power: 'fire' },
+        doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
+    };
+    const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
+    const ENTER = 1.5, ROUNDS = 7, ROUND = 1.45, EXIT = 1.5;
+    const FIGHT_LEN = ENTER + ROUNDS * ROUND + EXIT, DOOM_LEN = 10;
+
+    let event = null, wait = 0, turn = 0, fightNo = 0, clock = 0;
+    let sparks = [], rings = [];
+
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+    const mix = (a, b, k) => a + (b - a) * k;
+    const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+
+    function reset() { event = null; wait = 4.5; turn = 0; sparks = []; rings = []; fightNo = Math.floor(Math.random() * FIGHTS.length); }
+
+    function begin(kind, n) {
+        if (kind === 'doom') { event = { kind, t: 0 }; if (window.Music) Music.boom(0.35); return; }
+        const pair = FIGHTS[n ?? fightNo++ % FIGHTS.length];
+        const flip = Math.random() < 0.5 ? 1 : -1;
+        event = {
+            kind: 'fight', t: 0, hits: 0,
+            f: pair.map((id, i) => ({ ...HEROES[id], side: (i ? 1 : -1) * flip, seed: Math.random() * 9, x: 0, y: 0, s: 0, trail: [] }))
+        };
+    }
+
+    // ready: hành tinh đã ráp xong
+    function step(dt, ready) {
+        clock += dt;
+        for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt * p.decay; }
+        sparks = sparks.filter(p => p.life > 0);
+        for (const r of rings) r.t += dt;
+        rings = rings.filter(r => r.t < 0.7);
+        if (!ready) return;
+        if (event) {
+            event.t += dt;
+            if (event.t > (event.kind === 'doom' ? DOOM_LEN : FIGHT_LEN)) { event = null; wait = 6 + Math.random() * 5; }
+        } else if ((wait -= dt) <= 0) {
+            begin(turn++ % 3 === 2 ? 'doom' : 'fight');   // cứ hai trận đánh thì tới một lần Doom
+        }
+    }
+
+    // 0..1: phép của Doom đang phủ bao nhiêu phần hành tinh
+    const doomLevel = () => (event && event.kind === 'doom' ? smooth(0.6, 4.2, event.t) * (1 - smooth(7.6, DOOM_LEN, event.t)) : 0);
+
+    function burst(x, y, rgb, n, power) {
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2, v = (0.15 + Math.random()) * power;
+            sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 1.2 + Math.random() * 1.8, r: 0.006 + Math.random() * 0.011, rgb });
+        }
+    }
+
+    // ---------------------------------------------------------------- nét vẽ năng lượng
+    // Tọa độ tính theo bán kính hành tinh, gốc là tâm hành tinh
+    function glowLine(c, pts, rgb, w, alpha = 1) {
+        for (const [k, a, col] of [[5, 0.16, rgb], [2.4, 0.42, rgb], [0.9, 1, [255, 255, 255]]]) {
+            c.beginPath();
+            pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+            c.strokeStyle = rgba(col, a * alpha);
+            c.lineWidth = w * k;
+            c.stroke();
+        }
+    }
+
+    function bolt(a, b, jag) {
+        const n = 9, pts = [], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+        for (let i = 0; i <= n; i++) {
+            const k = i / n, off = i % n ? (Math.random() - 0.5) * jag : 0;
+            pts.push([a[0] + dx * k - (dy / len) * off, a[1] + dy * k + (dx / len) * off]);
+        }
+        return pts;
+    }
+
+    function orb(c, x, y, r, rgb, alpha = 1) {
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+        g.addColorStop(0.25, rgba(rgb, 0.85 * alpha));
+        g.addColorStop(1, rgba(rgb, 0));
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+    }
+
+    // k: 0..1 trong lúc ra đòn; a: người đánh, b: người đỡ
+    function drawAttack(c, a, b, k) {
+        const from = [a.x + a.dir * 0.055, a.y - 0.02], to = [b.x + b.dir * 0.09, b.y];
+        const at = q => [mix(from[0], to[0], q), mix(from[1], to[1], q)];
+        const fade = 1 - smooth(0.75, 1, k);
+        c.lineCap = c.lineJoin = 'round';
+        switch (a.power) {
+        case 'lightning': {
+            glowLine(c, bolt(from, to, 0.20), a.rgb, 0.009, fade);
+            glowLine(c, bolt(from, to, 0.30), a.rgb, 0.004, fade * 0.8);
+            const m = at(0.35 + Math.random() * 0.4);
+            glowLine(c, bolt(m, [m[0] + (Math.random() - 0.5) * 0.5, m[1] + (Math.random() - 0.5) * 0.5], 0.12), a.rgb, 0.004, fade * 0.7);
+            glowLine(c, bolt([a.x, a.y - 0.75], [a.x, a.y - 0.1], 0.16), a.rgb, 0.006, fade * (1 - k));
+            break;
+        }
+        case 'beam': {
+            const eye = [a.x + a.dir * 0.022, a.y - 0.092];
+            glowLine(c, [eye, [mix(eye[0], to[0], smooth(0, 0.18, k)), mix(eye[1], to[1], smooth(0, 0.18, k))]], a.rgb, 0.017 * (0.85 + Math.random() * 0.3), fade);
+            break;
+        }
+        case 'cards':
+            for (let i = 0; i < 4; i++) {
+                const q = clamp01(k * 1.7 - i * 0.16);
+                if (q <= 0 || q >= 1) continue;
+                const p = at(q), y = p[1] + Math.sin(q * Math.PI) * (i - 1.5) * 0.13;
+                glowLine(c, [[p[0] - a.dir * 0.12, y], [p[0], y]], a.rgb, 0.005, 0.7);
+                c.save();
+                c.translate(p[0], y);
+                c.rotate(clock * 16 + i);
+                c.fillStyle = '#ffe9ff';
+                c.fillRect(-0.013, -0.019, 0.026, 0.038);
+                c.restore();
+                orb(c, p[0], y, 0.055, a.rgb, 0.8);
+            }
+            break;
+        case 'rings':
+            for (let i = 0; i < 5; i++) {
+                const q = Math.sin(clamp01(k * 1.25 - i * 0.055) * Math.PI);
+                const p = at(q), y = p[1] + Math.sin(clock * 9 + i * 1.3) * 0.045 * q;
+                for (const [w, al, col] of [[0.024, 0.35, a.rgb], [0.009, 1, [255, 236, 180]]]) {
+                    c.strokeStyle = rgba(col, al);
+                    c.lineWidth = w;
+                    c.beginPath();
+                    c.ellipse(p[0], y, 0.018, 0.036, 0, 0, Math.PI * 2);
+                    c.stroke();
+                }
+            }
+            glowLine(c, [from, at(Math.sin(clamp01(k * 1.25) * Math.PI))], a.rgb, 0.004, fade * 0.6);
+            break;
+        case 'fire':
+            for (let i = 0; i < 30; i++) {
+                const q = (i / 30 + clock * 1.6) % 1;
+                if (q > k * 2.4) continue;
+                const p = at(q), w = 0.02 + q * 0.06;
+                orb(c, p[0], p[1] + Math.sin(clock * 20 + i * 2) * w * 0.7, w * 1.25, i % 3 ? a.rgb : [255, 214, 96], 0.55 * fade);
+            }
+            break;
+        case 'shield': {
+            const q = Math.sin(k * Math.PI), p = at(q);
+            glowLine(c, [at(Math.max(0, q - 0.22)), p], a.rgb, 0.006, 0.55);
+            c.save();
+            c.translate(p[0], p[1]);
+            drawShield(c, 0.042, 0.45);
+            c.restore();
+            break;
+        }
+        case 'magic': {
+            const q = smooth(0, 0.6, k), p = at(q);
+            for (let i = 3; i > 0; i--) {     // khói đen pha xanh kéo theo quả cầu năng lượng
+                const s = at(Math.max(0, q - i * 0.07));
+                c.globalCompositeOperation = 'source-over';
+                c.fillStyle = `rgba(4, 18, 9, ${0.30 * fade})`;
+                c.beginPath();
+                c.arc(s[0], s[1] + Math.sin(clock * 12 + i) * 0.02, 0.05 + i * 0.012, 0, Math.PI * 2);
+                c.fill();
+                c.globalCompositeOperation = 'lighter';
+            }
+            glowLine(c, bolt(from, p, 0.13), a.rgb, 0.006, fade);
+            orb(c, p[0], p[1], 0.12, a.rgb, fade);
+            break;
+        }
+        }
+    }
+
+    function drawShield(c, r, squash) {
+        c.save();
+        c.globalCompositeOperation = 'source-over';
+        c.scale(1, squash);
+        for (const [k, col] of [[1, '#b3262f'], [0.76, '#e6e9ee'], [0.55, '#b3262f'], [0.34, '#24458a']]) {
+            c.fillStyle = col;
+            c.beginPath();
+            c.arc(0, 0, r * k, 0, Math.PI * 2);
+            c.fill();
+        }
+        c.restore();
+    }
+
+    // Lá chắn năng lượng của người đỡ
+    function drawGuard(c, f, k) {
+        const al = Math.sin(clamp01(k) * Math.PI);
+        if (al < 0.02) return;
+        if (f.power === 'shield') return;    // Captain America đỡ bằng khiên, vẽ cùng nhân vật
+        c.strokeStyle = rgba(f.rgb, al * 0.9);
+        c.lineWidth = 0.008;
+        const a0 = f.dir > 0 ? -1 : Math.PI - 1;
+        for (const r of [0.13, 0.155]) {
+            c.beginPath();
+            c.arc(f.x, f.y, r, a0, a0 + 2);
+            c.stroke();
+        }
+        orb(c, f.x + f.dir * 0.12, f.y, 0.10, f.rgb, al * 0.35);
+    }
+
+    // ---------------------------------------------------------------- nhân vật
+    function drawFigure(c, f, attack, guard, raise = 0) {
+        const s = 0.24 * f.s;
+        if (s < 0.004) return;
+        c.save();
+        c.translate(f.x, f.y);
+        c.scale(s * f.dir, s);
+        c.rotate(clamp01(Math.abs(f.vx || 0)) * 0.7);
+        c.globalCompositeOperation = 'lighter';
+        orb(c, 0, 0, f.flame ? 1.0 : 0.75, f.rgb, f.flame ? 0.75 : 0.32);
+        c.globalCompositeOperation = 'source-over';
+        c.lineCap = c.lineJoin = 'round';
+        const wave = Math.sin(clock * 7 + f.seed) * 0.06;
+        if (f.cape) {
+            c.fillStyle = f.cape;
+            c.beginPath();
+            c.moveTo(0.07, -0.27);
+            c.quadraticCurveTo(-0.22, -0.12, -0.34 + wave, 0.42);
+            c.lineTo(-0.02, 0.36 - wave);
+            c.closePath();
+            c.fill();
+        }
+        const limb = (pts, w, col) => {
+            c.strokeStyle = col;
+            c.lineWidth = w;
+            c.beginPath();
+            pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+            c.stroke();
+        };
+        limb([[-0.02, 0.08], [-0.05, 0.27], [-0.13, 0.45 + wave * 0.4]], 0.10, f.suit);
+        limb([[0.03, 0.08], [0.09, 0.24], [0.02, 0.42 - wave * 0.4]], 0.10, f.suit);
+        const reach = Math.max(attack, guard);
+        limb([[-0.07, -0.20], [-0.17, mix(-0.03, -0.34, raise)], [-0.12 - raise * 0.12, mix(0.10, -0.52, raise)]], 0.075, f.suit);
+        c.fillStyle = f.tunic || f.suit;
+        c.beginPath();
+        c.moveTo(-0.12, -0.26);
+        c.lineTo(0.13, -0.26);
+        c.lineTo(0.08, 0.10);
+        c.lineTo(-0.07, 0.10);
+        c.closePath();
+        c.fill();
+        limb([[-0.05, 0.06], [0.06, 0.06]], 0.035, f.trim);
+        limb([[-0.08, -0.22], [0.09, -0.22]], 0.03, f.trim);
+        const hand = raise ? [0.22, mix(0.05, -0.52, raise)] : [mix(0.15, 0.36, reach), mix(0.10, -0.15, reach)];
+        limb([[0.09, -0.20], [mix(0.17, 0.22, reach), mix(-0.04, -0.18, reach) - raise * 0.3], hand], 0.075, f.suit);
+        c.fillStyle = f.hair;
+        c.beginPath();
+        c.arc(-0.01, -0.385, f.hood ? 0.135 : 0.105, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = f.skin;
+        c.beginPath();
+        c.arc(0.03, -0.37, f.hood ? 0.07 : 0.08, 0, Math.PI * 2);
+        c.fill();
+        if (f.visor) limb([[0.02, -0.385], [0.10, -0.385]], 0.035, f.visor);
+        if (f.hood) limb([[0.03, -0.385], [0.08, -0.385]], 0.025, '#4dff88');
+        if (f.power === 'lightning') {        // rìu Stormbreaker
+            limb([[hand[0] - 0.02, hand[1] + 0.14], [hand[0] + 0.05, hand[1] - 0.24]], 0.03, '#7a5a3c');
+            limb([[hand[0] - 0.05, hand[1] - 0.24], [hand[0] + 0.15, hand[1] - 0.18]], 0.10, '#c3ccd8');
+        }
+        if (f.power === 'shield' && !attack) {
+            c.save();
+            c.translate(hand[0] + 0.02, hand[1]);
+            c.scale(mix(0.7, 0.45, guard), 1);
+            drawShield(c, 0.22, 1);
+            c.restore();
+        }
+        if (f.power === 'rings' && !attack) {
+            c.strokeStyle = rgba(f.rgb, 0.95);
+            c.lineWidth = 0.022;
+            for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(hand[0] - i * 0.05, hand[1] - i * 0.02, 0.02, 0.055, 0.2, 0, Math.PI * 2); c.stroke(); }
+        }
+        c.globalCompositeOperation = 'lighter';
+        if (raise) { orb(c, hand[0], hand[1], 0.30, f.rgb, raise * 0.9); orb(c, -0.24, -0.52, 0.30, f.rgb, raise * 0.9); }
+        if (f.flame) for (let i = 0; i < 7; i++) {
+            const q = (clock * 1.8 + i / 7) % 1;
+            orb(c, -0.05 - q * 0.38, 0.30 - i * 0.09 - q * 0.22, 0.16 * (1 - q), i % 2 ? [255, 206, 80] : f.rgb, 0.7 * (1 - q));
+        }
+        c.restore();
+    }
+
+    function drawTrail(c, f) {
+        for (let i = 1; i < f.trail.length; i++) {
+            const k = i / f.trail.length;
+            c.strokeStyle = rgba(f.rgb, k * k * 0.5);
+            c.lineWidth = 0.045 * k * f.s;
+            c.beginPath();
+            c.moveTo(...f.trail[i - 1]);
+            c.lineTo(...f.trail[i]);
+            c.stroke();
+        }
+    }
+
+    function drawLabel(o, PR, f, alpha) {
+        if (alpha < 0.02) return;
+        const c = o.ctx;
+        c.save();
+        c.globalAlpha = alpha;
+        c.font = '600 10px "JetBrains Mono", monospace';
+        c.textAlign = 'center';
+        const half = c.measureText(f.name).width / 2 + 8;
+        const x = Math.max(half, Math.min(o.width - half, o.cx + f.x * PR));
+        c.shadowColor = 'rgba(0, 0, 0, 0.95)';
+        c.shadowBlur = 6;
+        c.fillStyle = rgba(f.rgb.map(v => Math.round(mix(v, 255, 0.35))), 1);
+        c.fillText(f.name, x, o.cy + (f.y - 0.17) * PR);
+        c.restore();
+    }
+
+    function drawFight(o, PR) {
+        const c = o.ctx, t = event.t, [a, b] = event.f;
+        const wide = Math.min(1.28, o.width / 2 / PR - 0.16);
+        const round = Math.floor((t - ENTER) / ROUND), k = ((t - ENTER) / ROUND) % 1;
+        const fighting = t >= ENTER && round < ROUNDS;
+        const clash = fighting && round % 3 === 2;
+        const attacker = fighting && !clash ? event.f[(round - Math.floor(round / 3)) % 2] : null;
+        const leave = smooth(ENTER + ROUNDS * ROUND, FIGHT_LEN, t);
+
+        for (const f of event.f) {
+            // Vị trí đứng: hai bên hành tinh, đổi độ cao theo từng hiệp, thỉnh thoảng đổi bên
+            const hop = Math.max(0, round) + smooth(0.8, 1, fighting ? k : 0);
+            const swap = Math.cos(smooth(0, 1, clamp01((hop - 2.8) * 1.0)) * Math.PI) * Math.cos(smooth(0, 1, clamp01((hop - 5.8) * 1.0)) * Math.PI);
+            let x = f.side * wide * swap * (0.80 + 0.12 * Math.sin(t * 0.9 + f.seed));
+            let y = -0.12 + 0.44 * Math.sin(hop * 1.25 + f.seed) + 0.05 * Math.sin(t * 2.6 + f.seed);
+            if (clash) { const d = Math.sin(smooth(0.05, 0.85, k) * Math.PI); x = mix(x, f.side * swap * 0.07, d); y = mix(y, -0.12, d); }
+            const come = smooth(0, ENTER, t);
+            f.s = come * (1 - leave);
+            x = mix(f.side * 0.25, x, come) + f.side * swap * leave * 1.1;
+            y = mix(0.25, y, come) - Math.sin(come * Math.PI) * 0.35 - leave * 1.0;
+            f.vx = (x - f.x) * 22;
+            f.x = x;
+            f.y = y;
+            f.trail.push([x, y]);
+            if (f.trail.length > 16) f.trail.shift();
+        }
+        a.dir = b.x >= a.x ? 1 : -1;
+        b.dir = -a.dir;
+
+        // Tâm đòn đánh chạm nhau: tia lửa và sóng nhỏ, mỗi hiệp một lần
+        if (fighting && event.hits <= round && k > (clash ? 0.44 : 0.48)) {
+            event.hits = round + 1;
+            if (clash) {
+                for (const f of event.f) burst(0, -0.12, f.rgb, 26, 1.5);
+                rings.push({ x: 0, y: -0.12, t: 0, rgb: a.rgb, size: 0.6 }, { x: 0, y: -0.12, t: -0.08, rgb: b.rgb, size: 0.45 });
+            } else {
+                const d = attacker === a ? b : a;
+                burst(d.x + d.dir * 0.08, d.y, attacker.rgb, 24, 1.0);
+                rings.push({ x: d.x + d.dir * 0.08, y: d.y, t: 0, rgb: attacker.rgb, size: 0.3 });
+            }
+        }
+
+        c.save();
+        c.translate(o.cx, o.cy);
+        c.scale(PR, PR);
+        c.globalCompositeOperation = 'lighter';
+        for (const f of event.f) drawTrail(c, f);
+        const attackK = attacker ? clamp01((k - 0.18) / 0.62) : 0;
+        for (const f of event.f) {
+            const striking = attacker === f && attackK > 0 && attackK < 1;
+            const defending = attacker && attacker !== f ? smooth(0.25, 0.45, k) * (1 - smooth(0.75, 0.95, k)) : 0;
+            drawFigure(c, f, striking || clash ? 1 : 0, defending);
+            c.globalCompositeOperation = 'lighter';
+            if (defending) drawGuard(c, f, (k - 0.3) / 0.55);
+        }
+        if (attacker && attackK > 0 && attackK < 1) drawAttack(c, attacker, attacker === a ? b : a, attackK);
+        c.restore();
+        for (const f of event.f) drawLabel(o, PR, f, smooth(0.9, 1.8, t) * (1 - smooth(4.5, 5.6, t)));
+    }
+
+    function drawDoom(o, PR) {
+        const c = o.ctx, t = event.t, level = doomLevel();
+        const f = event.f || (event.f = { ...HEROES.doom, seed: 1, dir: 1, x: 0, y: 0 });
+        const come = smooth(0, 1.3, t), go = smooth(8.4, DOOM_LEN, t);
+        f.s = 1.6 * come * (1 - go);
+        f.y = mix(0.35, 0.0, come) + Math.sin(t * 1.7) * 0.02 - go * 0.2;
+        c.save();
+        c.translate(o.cx, o.cy);
+        c.scale(PR, PR);
+        c.globalCompositeOperation = 'lighter';
+        c.lineCap = c.lineJoin = 'round';
+        // Hồ quang xanh bò trên bề mặt và bắn ra ngoài khí quyển
+        const arcs = Math.round(level * 6);
+        for (let i = 0; i < arcs; i++) {
+            const n = Math.floor(clock * 11) + i * 37, h = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin(n * 78.233) * 12543.123) % 1;
+            const a = h * Math.PI * 2, r0 = i % 2 ? 0.98 : 0.25, r1 = i % 2 ? 1.12 + h2 * 0.18 : 0.95;
+            glowLine(c, bolt([Math.cos(a) * r0, Math.sin(a) * r0], [Math.cos(a + 0.5) * r1, Math.sin(a + 0.5) * r1], 0.16), f.rgb, 0.0045, level * 0.8);
+        }
+        drawFigure(c, f, 0, 0, smooth(0.7, 1.8, t) * (1 - go));
+        c.restore();
+        drawLabel(o, PR, { ...f, y: f.y - 0.12 }, smooth(1, 1.8, t) * (1 - smooth(4.5, 5.6, t)));
+    }
+
+    function draw(o, PR) {
+        if (event) event.kind === 'doom' ? drawDoom(o, PR) : drawFight(o, PR);
+        const c = o.ctx;
+        c.save();
+        c.translate(o.cx, o.cy);
+        c.scale(PR, PR);
+        c.globalCompositeOperation = 'lighter';
+        for (const r of rings) {
+            if (r.t < 0) continue;
+            const k = r.t / 0.7;
+            orb(c, r.x, r.y, r.size * 0.6 * (1 - k) + 0.01, r.rgb, (1 - k) * 0.8);
+            c.strokeStyle = rgba(r.rgb, (1 - k) * 0.9);
+            c.lineWidth = 0.016 * (1 - k) + 0.002;
+            c.beginPath();
+            c.arc(r.x, r.y, r.size * (1 - Math.pow(1 - k, 3)), 0, Math.PI * 2);
+            c.stroke();
+        }
+        for (const p of sparks) {
+            c.fillStyle = rgba(p.rgb, p.life);
+            c.beginPath();
+            c.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+            c.fill();
+        }
+        c.restore();
+    }
+
+    return {
+        reset, step, draw, begin, doomLevel,
+        seek(v) { if (event) event.t = v; }
+    };
+})();

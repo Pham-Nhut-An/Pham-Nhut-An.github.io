@@ -14,6 +14,7 @@ const Battleworld = (() => {
         uniform float uT;      // giây kể từ vụ nổ
         uniform vec3 uRot;     // xoay ngang, xoay dọc, nghiêng trục
         uniform float uTheme;
+        uniform float uDoom;   // 0..1: phép của Doom phủ hành tinh
 
         float hash21(vec2 p) {
             p = fract(p * vec2(123.34, 456.21));
@@ -176,11 +177,31 @@ const Battleworld = (() => {
 
                 float fres = pow(1.0 - n.z, 3.0);
                 surf += mix(vec3(0.40, 0.62, 1.0), fire(0.7), 0.25) * fres * (0.12 + 0.9 * day) * settle;
+                // Phép của Doom: năng lượng xanh lá pha đen loang từ một điểm ra khắp bề mặt
+                if (uDoom > 0.001) {
+                    float reach = distance(n + (noise3(s * 5.0) - 0.5) * 0.35, vec3(0.0, 0.0, 1.0));
+                    float cov = smoothstep(0.0, 0.28, uDoom * 1.9 - reach);
+                    vec3 dq = s * 3.2 + vec3(0.0, uTime * 0.22, uTime * 0.13);
+                    float f1 = fbm3(dq + 2.2 * fbm3(dq * 1.4 - uTime * 0.10));
+                    float vein = pow(1.0 - abs(2.0 * f1 - 0.95), 16.0);
+                    float haze = smoothstep(0.42, 0.78, f1);
+                    vec3 dark = surf * vec3(0.10, 0.26, 0.14) + vec3(0.0, 0.006, 0.002);
+                    vec3 doom = dark + vec3(0.005, 0.30, 0.06) * haze * 0.30 + vec3(0.10, 1.0, 0.26) * vein * 0.62;
+                    doom += vec3(0.12, 1.0, 0.30) * seam * 0.6 + vec3(0.04, 0.8, 0.20) * fres * 0.8;
+                    float front = exp(-pow((uDoom * 1.9 - reach - 0.12) * 9.0, 2.0)) * step(uDoom, 0.97);
+                    surf = mix(surf, doom, cov) + vec3(0.12, 1.0, 0.30) * front * 0.7;
+                }
                 col = mix(col, surf, smoothstep(PR + aa, PR - aa, r));
             }
             if (r > PR - aa && PR > 0.02) {
                 float side = 0.25 + 0.75 * smoothstep(-0.7, 0.9, dot(p / max(r, 0.01), L.xy));
                 vec3 air = mix(fire(0.65), vec3(0.32, 0.56, 1.0), smoothstep(6.0, 9.0, uT) * 0.75);
+                if (uDoom > 0.001) {
+                    float lick = fbm3(vec3(p / max(r, 0.01) * 2.6, uTime * 0.6 - r * 2.2));
+                    air = mix(air, vec3(0.10, 1.0, 0.32), uDoom);
+                    side = mix(side, 1.0, uDoom);
+                    col += vec3(0.06, 0.85, 0.25) * uDoom * smoothstep(0.35, 0.8, lick) * exp(-(r - PR) * 4.2) * 0.9;
+                }
                 col += air * exp(-(r - PR) * 11.0) * side * 0.65;
             }
 
@@ -215,13 +236,14 @@ const Battleworld = (() => {
         gl.bindAttribLocation(pr, 0, 'aPos');
         gl.linkProgram(pr);
         if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return console.error('Battleworld link:', gl.getProgramInfoLog(pr));
-        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uT', 'uRot', 'uTheme'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
+        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uT', 'uRot', 'uTheme', 'uDoom'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
         program = pr;
     }
 
     function start(skip) {
         if (active) return;
         active = true;
+        Skirmish.reset();
         banged = announced = false;
         yaw = 0; pitch = 0.25; spinV = 0;
         t = skip || reduceMotion.matches ? DONE + 3 : -0.7;
@@ -258,6 +280,7 @@ const Battleworld = (() => {
         if (!announced && t >= DONE) { announced = true; updatePlanetHUD(false); }
         yaw += dt * 0.10 + spinV;
         spinV *= 0.94;
+        if (!reduceMotion.matches) Skirmish.step(dt, t >= DONE);
     }
 
     function drag(dx, dy) {
@@ -279,11 +302,13 @@ const Battleworld = (() => {
             gl.uniform1f(u.uT, k);
             gl.uniform3f(u.uRot, yaw, pitch, o.roll);
             gl.uniform1f(u.uTheme, o.theme);
+            gl.uniform1f(u.uDoom, Skirmish.doomLevel());
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         } else {
             drawFlatPlanet(o, PR, smooth(2.9, 5, k));
         }
         drawShards(o, PR, k);
+        Skirmish.draw(o, PR);
         drawTitle(o, k);
     }
 

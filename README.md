@@ -4,6 +4,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 
 - `index.html`: toàn bộ nội dung và hố đen WebGL.
 - `battleworld.js`: cảnh kết khi cả sáu hành tinh bị nuốt. Mở thẳng bằng `/#battleworld`.
+- `skirmish.js`: các trận đánh và phép của Doom trên Battleworld. Màu và cặp đấu nằm ở `HEROES`, `FIGHTS` đầu file.
 - `music.js`: trình phát nhạc.
 - `i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
 - `style.css`: CSS build sẵn từ Tailwind v3. Nếu thêm class Tailwind mới vào `index.html` thì phải build lại.

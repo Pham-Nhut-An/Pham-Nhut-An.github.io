@@ -141,7 +141,7 @@ const Music = (() => {
     }
 
     // Tiếng nổ của hố đen, chỉ khi đang bật nhạc
-    function boom() {
+    function boom(level = 1) {
         if (!playing || !volume) return;
         ensureContext();
         ctx.resume();
@@ -153,10 +153,10 @@ const Music = (() => {
         f.type = 'lowpass';
         f.frequency.setValueAtTime(1400, at);
         f.frequency.exponentialRampToValueAtTime(60, at + 2.6);
-        g.gain.value = 0.55;
+        g.gain.value = 0.55 * level;
         n.connect(f).connect(g).connect(master);
         n.start(at);
-        thump(at, 0.8, 110, 24, 2.4, master);
+        thump(at, 0.8 * level, 110, 24, 2.4, master);
     }
 
     function paint() {
