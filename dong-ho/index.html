@@ -51,7 +51,7 @@ button,.pill,input[type=time] { min-height:44px; padding:0 16px; border-radius:9
 button { cursor:pointer; } .pill { display:inline-flex; align-items:center; text-decoration:none; font-weight:400; font-size:13px; }
 button:hover,.pill:hover { border-color:rgba(255,255,255,.36); }
 button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b0e02; }
-input[type=time] { font-family:var(--mono); }
+input[type=time] { font-family:var(--mono); -webkit-appearance:none; appearance:none; min-width:104px; line-height:42px; }
 button:focus-visible,.pill:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 label { display:flex; align-items:center; gap:10px; margin-top:14px; font-size:14px; color:var(--muted); }
 [hidden] { display:none !important; }
@@ -111,6 +111,6 @@ label { display:flex; align-items:center; gap:10px; margin-top:14px; font-size:1
 </div>
 <script src="../i18n.js?v=4"></script>
 <script src="dong-ho.js?v=1"></script>
-<script src="cua-so-noi.js?v=1"></script>
+<script src="cua-so-noi.js?v=2"></script>
 </body>
 </html>

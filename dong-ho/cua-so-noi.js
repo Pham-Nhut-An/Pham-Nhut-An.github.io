@@ -40,7 +40,7 @@ const Pip = (() => {
                             atom('stsc', zero(4), u32(1), u32(1), u32(n), u32(1)),
                             atom('stsz', zero(8), u32(n), chunks.flatMap(c => u32(c.data.length))),
                             atom('stco', zero(4), u32(1), u32(at)))))));
-        const head = atom('ftyp', 'isom', u32(512), 'isomiso2mp41'), offset = head.length + moov(0).length + 8;
+        const head = atom('ftyp', 'isom', u32(512), 'isomiso2avc1mp41'), offset = head.length + moov(0).length + 8;
         return new Blob([head, moov(offset), atom('mdat', ...chunks.map(c => c.data))], { type: 'video/mp4' });
     }
 
@@ -58,13 +58,28 @@ const Pip = (() => {
         c.fillText(open ? T('TỚI GIỜ!', 'GO!') : soon ? String(left) : '-' + clockText(left), W / 2, soon ? 204 : 190, W - 24);
         if (soon && !open) c.fillRect(0, H - 10, W * left / 60, 10);
     }
+    // Safari báo đọc được VP9 trong MP4 nhưng không phát được file, nên máy Apple phải dùng H.264.
+    // Kiểu nào nén xong mà không nạp được thì bỏ luôn, thử kiểu còn lại
+    let codecs = video.webkitSupportsPresentationMode ? ['avc1.42001f', 'vp09.00.10.08'] : ['vp09.00.10.08', 'avc1.42001f'];
     async function pickCodec() {
-        for (const codec of ['vp09.00.10.08', 'avc1.42001f']) {
+        for (const codec of codecs) {
             const config = { codec, width: W, height: H, bitrate: 400000, framerate: 30, ...(codec.startsWith('avc1') ? { avc: { format: 'avc' } } : {}) };
-            const type = `video/mp4; codecs="${codec}"`;
-            try { if (video.canPlayType(type) && (await VideoEncoder.isConfigSupported(config)).supported) return config; } catch (e) { /* thử kiểu sau */ }
+            try { if (video.canPlayType(`video/mp4; codecs="${codec}"`) && (await VideoEncoder.isConfigSupported(config)).supported) return config; } catch (e) { /* thử kiểu sau */ }
         }
-        throw new Error('không có bộ nén video');
+        throw new Error(T('máy này không nén hoặc không phát được video đồng hồ.', 'this device cannot encode or play the clock video.'));
+    }
+    // Nạp video và chờ có hình. Trả về false khi máy không đọc được file
+    function load(blob) {
+        const old = video.src;
+        return new Promise(resolve => {
+            const done = ok => { clearTimeout(timer); video.removeEventListener('loadeddata', good); video.removeEventListener('error', bad); if (old) URL.revokeObjectURL(old); resolve(ok); };
+            const good = () => done(true), bad = () => done(false), timer = setTimeout(bad, 8000);
+            video.addEventListener('loadeddata', good);
+            video.addEventListener('error', bad);
+            video.src = URL.createObjectURL(blob);
+            box.hidden = false;
+            video.play().catch(e => { if (e.name === 'NotAllowedError') good(); });   // chờ người dùng bấm lần nữa
+        });
     }
     async function build() {
         const mine = ++job, key = goal + lang;
@@ -104,14 +119,16 @@ const Pip = (() => {
             await enc.flush();
             enc.close();
             if (mine !== job) return false;
-            const old = video.src;
+            if (chunks.length !== total) throw new Error(T('bộ nén làm rơi hình.', 'the encoder dropped frames.'));
+            if (!await load(mp4(chunks, { ...config, ...decoder }))) {
+                builtFor = '';
+                codecs = codecs.filter(x => x !== config.codec);
+                return build();
+            }
             start = from;
             length = total;
             builtFor = key;
-            video.src = URL.createObjectURL(mp4(chunks, { ...config, ...decoder }));
-            if (old) URL.revokeObjectURL(old);
-            box.hidden = false;
-            await video.play();
+            building = false;
             align(true);
             return true;
         } finally {
@@ -140,10 +157,11 @@ const Pip = (() => {
             if (isOpen()) { document.exitPictureInPicture ? await document.exitPictureInPicture() : video.webkitSetPresentationMode('inline'); return; }
             const fresh = builtFor === goal + lang && now() < start + length * 1000 - 60e3;
             if (!fresh && !await build()) return;
-            if (video.paused) await video.play();
+            await video.play();
             await open();
             msg.textContent = T('Giờ bạn mở Shopee lên, đồng hồ vẫn nằm trên màn hình.', 'Now open your shopping app, the clock stays on screen.');
         } catch (e) {
+            if (e.name !== 'NotAllowedError') builtFor = '';   // lần bấm sau dựng lại từ đầu
             msg.textContent = e.name === 'NotAllowedError' && builtFor
                 ? T('Đã dựng xong. Bấm thêm lần nữa để bật cửa sổ nổi.', 'Ready. Tap once more to open the floating window.')
                 : T('Không bật được cửa sổ nổi: ', 'Could not open the floating window: ') + e.message;
