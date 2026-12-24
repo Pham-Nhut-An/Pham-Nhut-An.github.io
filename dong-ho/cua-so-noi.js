@@ -2,11 +2,11 @@
    Điện thoại dừng JavaScript của trang khi bạn chuyển app, nên không vẽ đồng hồ trực tiếp được. Thay vào đó trang
    dựng sẵn một video, mỗi khung hình là một giây của giờ thật, rồi phát từ đúng giây hiện tại. Hệ điều hành tự phát video đó. */
 const Pip = (() => {
-    const W = 480, H = 240, LONGEST = 3600;   // giây
+    const W = 480, H = 208, LENGTH = 3600;   // giây
     const box = $('pipBox'), video = $('pipVideo'), btn = $('pip'), msg = $('pipMsg');
     const canPip = !!(video.requestPictureInPicture && document.pictureInPictureEnabled !== false)
         || !!(video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture'));
-    let start = 0, length = 0, builtFor = '', job = 0, building = false, status = '';
+    let start = 0, built = false, job = 0, building = false, status = '';
 
     // ------------------------------------------------ đóng gói MP4: mỗi mẫu dài đúng 1 giây
     const u32 = n => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255], u16 = n => [n >> 8, n & 255], zero = n => Array(n).fill(0);
@@ -46,17 +46,13 @@ const Pip = (() => {
 
     // ------------------------------------------------ vẽ và nén
     function drawFrame(c, t) {
-        const target = t >= goal + 10e3 ? goal + DAY : goal, left = (target - t) / 1000, open = left <= 0, soon = left <= 60;
         c.fillStyle = '#04050a';
         c.fillRect(0, 0, W, H);
-        c.textAlign = 'center';
         c.fillStyle = '#ffffff';
-        c.font = '600 88px "JetBrains Mono", monospace';
-        c.fillText(clockText(Math.floor((t + VN) % DAY / 1000)), W / 2, 104, W - 24);
-        c.fillStyle = open ? '#6fdc9f' : '#ff9d3b';
-        c.font = `600 ${soon ? 84 : 58}px "JetBrains Mono", monospace`;
-        c.fillText(open ? T('TỚI GIỜ!', 'GO!') : soon ? String(left) : '-' + clockText(left), W / 2, soon ? 204 : 190, W - 24);
-        if (soon && !open) c.fillRect(0, H - 10, W * left / 60, 10);
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = '600 96px "JetBrains Mono", monospace';
+        c.fillText(clockText(Math.floor((t + VN) % DAY / 1000)), W / 2, H / 2 + 4, W - 16);
     }
     // Safari báo đọc được VP9 trong MP4 nhưng không phát được file, nên máy Apple phải dùng H.264.
     // Kiểu nào nén xong mà không nạp được thì bỏ luôn, thử kiểu còn lại
@@ -82,19 +78,17 @@ const Pip = (() => {
         });
     }
     async function build() {
-        const mine = ++job, key = goal + lang;
+        const mine = ++job;
         building = true;
         paint();
         try {
             const config = await pickCodec();
-            await document.fonts.load('600 88px "JetBrains Mono"').catch(() => {});
+            await document.fonts.load('600 96px "JetBrains Mono"').catch(() => {});
             const canvas = document.createElement('canvas'), c = canvas.getContext('2d'), chunks = [];
             canvas.width = W;
             canvas.height = H;
             let decoder = null, failed = null;
             const from = Math.floor(now() / 1000) * 1000;
-            // Sắp tới giờ thì chỉ dựng tới quá giờ sale 2 phút cho nhanh
-            const total = Math.min(LONGEST, Math.max(300, Math.ceil((goal - from) / 1000) + 120));
             const enc = new VideoEncoder({
                 output(chunk, meta) {
                     if (meta && meta.decoderConfig) decoder = decoder || meta.decoderConfig;
@@ -105,7 +99,7 @@ const Pip = (() => {
                 error(e) { failed = e; }
             });
             enc.configure(config);
-            for (let i = 0; i < total; i++) {
+            for (let i = 0; i < LENGTH; i++) {
                 drawFrame(c, from + i * 1000);
                 // Báo với bộ nén là 30 hình/giây cho nhẹ, thời lượng thật 1 giây ghi trong file MP4
                 const f = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / 30) });
@@ -114,20 +108,19 @@ const Pip = (() => {
                 while (enc.encodeQueueSize > 12 && !failed) await sleep(1);
                 if (failed) throw failed;
                 if (mine !== job) { enc.close(); return false; }
-                if (i % 90 === 0) { status = Math.round(i / total * 100) + '%'; paint(); }
+                if (i % 90 === 0) { status = Math.round(i / LENGTH * 100) + '%'; paint(); }
             }
             await enc.flush();
             enc.close();
             if (mine !== job) return false;
-            if (chunks.length !== total) throw new Error(T('bộ nén làm rơi hình.', 'the encoder dropped frames.'));
+            if (chunks.length !== LENGTH) throw new Error(T('bộ nén làm rơi hình.', 'the encoder dropped frames.'));
             if (!await load(mp4(chunks, { ...config, ...decoder }))) {
-                builtFor = '';
+                built = false;
                 codecs = codecs.filter(x => x !== config.codec);
                 return build();
             }
             start = from;
-            length = total;
-            builtFor = key;
+            built = true;
             building = false;
             align(true);
             return true;
@@ -136,14 +129,34 @@ const Pip = (() => {
         }
     }
 
-    // Kéo video về đúng giờ. Chỉ chỉnh tốc độ khi trang đang hiện, vì lúc trang bị dừng thì không ai trả tốc độ về 1
+    // Kéo video về đúng giờ khi lệch nhiều: vừa nạp xong, hoặc vừa bị tạm dừng
     function align(force) {
-        if (!builtFor || building || video.readyState < 1) return;
+        if (!built || building || video.readyState < 1) return;
         const err = (now() - start) / 1000 - video.currentTime;
-        if (err + video.currentTime > length - 2) return;
-        if (force || Math.abs(err) > 0.4) { video.playbackRate = 1; video.currentTime += err + (force ? 0.03 : 0); }
-        else video.playbackRate = document.hidden || Math.abs(err) < 0.03 ? 1 : 1 + Math.max(-0.1, Math.min(0.1, err * 0.7));
+        if (err + video.currentTime > LENGTH - 2 || !(force || Math.abs(err) > 0.4)) return;
+        video.currentTime += err;
+        tries = 5;
+        shown = -1;
     }
+    // Chỉnh tinh: currentTime có thể lệch với hình đang hiện cả trăm mili giây, nên đo ngay lúc hình nhảy giây rồi tua
+    // bù phần lệch. Không đổi tốc độ phát, vì mỗi lần đổi hình lại giật
+    let shown = -1, lateBefore = NaN, tries = 0;
+    function watch(at, frame) {
+        const sec = Math.round(frame.mediaTime);
+        if (built && !building && sec === shown + 1) {
+            const late = (performance.timeOrigin + frame.expectedDisplayTime + offset - start) / 1000 - sec;
+            const steady = Math.abs(late - lateBefore) < 0.025;
+            lateBefore = late;
+            if (steady && tries > 0 && Math.abs(late) > 0.035 && Math.abs(late) < 0.4) {
+                tries--;
+                lateBefore = NaN;
+                video.currentTime += late;
+            }
+        }
+        shown = sec;
+        video.requestVideoFrameCallback(watch);
+    }
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(watch);
 
     const isOpen = () => document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture';
     async function open() {
@@ -155,14 +168,14 @@ const Pip = (() => {
         msg.textContent = '';
         try {
             if (isOpen()) { document.exitPictureInPicture ? await document.exitPictureInPicture() : video.webkitSetPresentationMode('inline'); return; }
-            const fresh = builtFor === goal + lang && now() < start + length * 1000 - 60e3;
+            const fresh = built && now() < start + LENGTH * 1000 - 5 * 60e3;
             if (!fresh && !await build()) return;
             await video.play();
             await open();
             msg.textContent = T('Giờ bạn mở Shopee lên, đồng hồ vẫn nằm trên màn hình.', 'Now open your shopping app, the clock stays on screen.');
         } catch (e) {
-            if (e.name !== 'NotAllowedError') builtFor = '';   // lần bấm sau dựng lại từ đầu
-            msg.textContent = e.name === 'NotAllowedError' && builtFor
+            if (e.name !== 'NotAllowedError') built = false;   // lần bấm sau dựng lại từ đầu
+            msg.textContent = e.name === 'NotAllowedError' && built
                 ? T('Đã dựng xong. Bấm thêm lần nữa để bật cửa sổ nổi.', 'Ready. Tap once more to open the floating window.')
                 : T('Không bật được cửa sổ nổi: ', 'Could not open the floating window: ') + e.message;
         }
@@ -180,12 +193,7 @@ const Pip = (() => {
     for (const e of ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']) video.addEventListener(e, paint);
     video.addEventListener('play', () => align(false));
     video.addEventListener('ended', () => { build().catch(() => {}); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) video.playbackRate = 1; });
     setInterval(() => align(false), 500);
 
-    return {
-        paint,
-        // Đổi giờ sale hay ngôn ngữ thì dựng lại video đang chạy
-        refresh() { if (builtFor && builtFor !== goal + lang) build().catch(() => {}); }
-    };
+    return { paint };
 })();

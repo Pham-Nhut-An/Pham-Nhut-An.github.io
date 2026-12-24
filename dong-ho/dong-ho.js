@@ -105,7 +105,6 @@ function setGoal(sec) {
     paintGoal();
     if (soundOn) scheduleBeeps();
     keepAwake();
-    Pip.refresh();
 }
 function paintGoal() {
     const today = Math.floor((now() + VN) / DAY) === Math.floor((goal + VN) / DAY);
@@ -205,7 +204,7 @@ function upkeep() {
     // Máy vừa ngủ dậy hoặc vừa bị chỉnh giờ thì hai đồng hồ trong máy lệch nhau: lấy lại giờ chuẩn
     if (!syncing && (local() - lastSync > (sync.state === 'ok' ? RESYNC : 20e3) || Math.abs(Date.now() - local() - skew) > 200)) synchronize();
 }
-function refreshDynamicText() { shownSec = shownDay = -1; paintSync(); paint(); Pip.paint(); Pip.refresh(); }
+function refreshDynamicText() { shownSec = shownDay = -1; paintSync(); paint(); Pip.paint(); }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { upkeep(); if (wake) keepAwake(); } });
 addEventListener('online', synchronize);
