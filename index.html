@@ -24,7 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
     <!-- CSS đã build sẵn từ Tailwind (xem README) -->
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
 
     <style>
         :root {
@@ -131,6 +131,9 @@
             outline-offset: 2px;
         }
 
+        #music-pill.is-playing { color: var(--accent-primary); border-color: var(--accent-primary); }
+        #music-volume { accent-color: var(--accent-primary); }
+
         /* Zen Mode Smooth Hide */
         .ui-fade {
             transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
@@ -189,18 +192,18 @@
             <!-- Left: Minimal Brand Logo -->
             <div class="pointer-events-auto ui-fade ui-hide-zen glass-pill px-3.5 py-2 rounded-full flex items-center gap-2.5">
                 <span class="w-2 h-2 rounded-full accent-bg animate-pulse"></span>
-                <span class="font-mono text-[11px] sm:text-xs font-semibold tracking-wider text-white/95">JARDANI-PHAM.WORK</span>
+                <span class="font-mono text-[11px] sm:text-xs font-semibold tracking-wider text-white/95">JARDANI<span class="hidden sm:inline">-PHAM.WORK</span></span>
             </div>
 
             <!-- Center: Compact Glass Navigation Pills -->
             <nav class="pointer-events-auto ui-fade ui-hide-zen glass-pill p-1 rounded-full flex items-center gap-1 order-3 xl:order-2 no-scrollbar w-full xl:w-auto justify-between sm:justify-center overflow-x-auto">
-                <button onclick="openPanel('home')" data-panel="home" class="nav-btn active px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap">
+                <button onclick="openPanel('home')" data-panel="home" class="nav-btn active px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap" data-en="Explore">
                     Khám phá
                 </button>
                 <button onclick="openPanel('now')" data-panel="now" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap">
                     Now
                 </button>
-                <button onclick="openPanel('projects')" data-panel="projects" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap">
+                <button onclick="openPanel('projects')" data-panel="projects" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap" data-en="Projects">
                     Dự án
                 </button>
                 <button onclick="openPanel('gear')" data-panel="gear" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap">
@@ -209,21 +212,21 @@
                 <button onclick="openPanel('media')" data-panel="media" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap">
                     Media<span class="hidden sm:inline">&nbsp;Log</span>
                 </button>
-                <button onclick="openPanel('contact')" data-panel="contact" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap">
+                <button onclick="openPanel('contact')" data-panel="contact" class="nav-btn px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-slate-300 hover:text-white border border-transparent transition cursor-pointer whitespace-nowrap" data-en="Contact">
                     Liên hệ
                 </button>
             </nav>
 
             <!-- Right: Telemetry & Control Pills -->
-            <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2 order-2 xl:order-3">
+            <div class="pointer-events-auto flex flex-wrap items-center gap-1 sm:gap-2 order-2 xl:order-3">
                 <!-- Planet Counter -->
-                <div id="asteroid-counter-pill" class="ui-fade ui-hide-zen glass-pill px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/90 flex items-center gap-2 transition">
+                <div id="asteroid-counter-pill" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/90 flex items-center gap-2 transition">
                     <span class="w-1.5 h-1.5 rounded-full accent-bg"></span>
-                    <span><span class="hidden sm:inline">HÀNH TINH: </span><span id="asteroid-counter-text">6/6</span></span>
+                    <span><span class="hidden sm:inline" data-en="PLANETS: ">HÀNH TINH: </span><span id="asteroid-counter-text">6/6</span></span>
                 </div>
 
                 <!-- Angle Toggle: Chéo (-18°) / Ngang (0°) -->
-                <button onclick="toggleDiskAngle()" title="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" aria-label="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" class="ui-fade ui-hide-zen glass-pill px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
+                <button onclick="toggleDiskAngle()" title="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" data-en-title="Tilt the accretion disk (Slanted / Level)" aria-label="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
                     <svg class="w-3.5 h-3.5 accent-text" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <ellipse cx="12" cy="12" rx="10" ry="3.2" transform="rotate(-18 12 12)"></ellipse>
                         <circle cx="12" cy="12" r="2.6" fill="currentColor"></circle>
@@ -232,13 +235,42 @@
                 </button>
 
                 <!-- Theme Toggle: Gargantua / Singularity -->
-                <button onclick="toggleTheme()" title="Đổi tông màu hố đen (Gargantua / Singularity)" aria-label="Đổi tông màu hố đen (Gargantua / Singularity)" class="ui-fade ui-hide-zen glass-pill px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
+                <button onclick="toggleTheme()" title="Đổi tông màu hố đen (Gargantua / Singularity)" data-en-title="Change colours (Gargantua / Singularity)" aria-label="Đổi tông màu hố đen (Gargantua / Singularity)" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
                     <span class="w-2 h-2 rounded-full accent-bg"></span>
                     <span id="theme-label" class="hidden sm:inline">Gargantua</span>
                 </button>
 
+                <!-- Music -->
+                <div class="relative ui-fade ui-hide-zen">
+                    <button id="music-pill" onclick="Music.togglePanel()" title="Nhạc" data-en-title="Music" aria-label="Nhạc" aria-expanded="false" aria-controls="music-panel" class="glass-pill p-2 rounded-full text-white/85 hover:text-white hover:border-white/25 transition cursor-pointer flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                    </button>
+                    <div id="music-panel" class="hidden glass-panel fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-28 sm:top-12 sm:w-72 p-4 rounded-2xl z-20 space-y-3">
+                        <div class="flex items-baseline justify-between gap-3">
+                            <span id="music-title" class="font-display font-semibold text-white text-sm truncate"></span>
+                            <span id="music-count" class="font-mono text-[11px] text-slate-400 shrink-0"></span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="Music.next(-1)" title="Bài trước" data-en-title="Previous" class="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5v14L8 12zM5 5h2v14H5z" /></svg></button>
+                            <button id="music-toggle" onclick="Music.toggle()" class="p-2 rounded-full bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">
+                                <svg id="music-play-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
+                                <svg id="music-pause-icon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+                            </button>
+                            <button onclick="Music.next()" title="Bài tiếp" data-en-title="Next" class="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l11-7zM17 5h2v14h-2z" /></svg></button>
+                            <input id="music-volume" type="range" min="0" max="1" step="0.01" oninput="Music.setVolume(+this.value)" title="Âm lượng" data-en-title="Volume" class="flex-1 min-w-0">
+                        </div>
+                        <label class="block text-center px-3 py-1.5 rounded-full text-xs font-mono bg-white/[0.06] border border-white/10 hover:border-white/30 text-slate-200 transition cursor-pointer">
+                            <span data-en="Play files from your device">Mở nhạc từ máy bạn</span>
+                            <input type="file" accept="audio/*" multiple class="hidden" onchange="Music.openFiles(this.files); this.value = ''">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Language -->
+                <button onclick="toggleLanguage()" title="Chuyển sang tiếng Anh" data-en-title="Switch to Vietnamese" class="ui-fade ui-hide-zen glass-pill px-2.5 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 transition cursor-pointer"><span id="lang-label">VI</span></button>
+
                 <!-- Zen Mode Toggle -->
-                <button onclick="toggleZenMode()" title="Chế độ Zen (Ẩn/Hiện giao diện)" aria-label="Chế độ Zen (Ẩn/Hiện giao diện)" class="glass-pill p-2 rounded-full text-white/85 hover:text-white hover:border-white/25 transition cursor-pointer flex items-center justify-center">
+                <button onclick="toggleZenMode()" title="Chế độ Zen (Ẩn/Hiện giao diện)" data-en-title="Zen mode (hide / show interface)" aria-label="Chế độ Zen (Ẩn/Hiện giao diện)" class="glass-pill p-2 rounded-full text-white/85 hover:text-white hover:border-white/25 transition cursor-pointer flex items-center justify-center">
                     <svg id="zen-icon-open" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -259,10 +291,13 @@
                 <h1 class="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-[0.22em] text-white/95 drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
                     PHẠM NHỰT AN
                 </h1>
-                <p class="mt-1 font-sans text-xs sm:text-sm text-slate-300/85 tracking-wide">
+                <p class="mt-1 font-sans text-xs sm:text-sm text-slate-300/85 tracking-wide" data-en="Digital space · Data Science &amp; Tech Tinkerer">
                     Không gian kỹ thuật số · Data Science &amp; Tech Tinkerer
                 </p>
             </div>
+
+            <!-- Hiện ra khi Battleworld đã ráp xong -->
+            <button id="rebuild-btn" onclick="rebuildSolarSystem()" data-en="Rebuild the Solar System" class="hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Tạo lại Hệ Mặt Trời</button>
 
             <!-- Subtle Bottom Interaction Hint -->
             <div class="glass-pill px-3.5 py-1.5 rounded-full flex items-center gap-2 text-[10px] sm:text-[11px] font-mono text-slate-300/85 max-w-[95vw]">
@@ -283,7 +318,7 @@
                     <span class="w-2 h-2 rounded-full accent-bg"></span>
                     <h2 id="panel-title" class="font-display text-lg sm:text-xl font-semibold text-white tracking-wide">Now</h2>
                 </div>
-                <button onclick="openPanel('home')" class="p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer" title="Đóng" aria-label="Đóng">
+                <button onclick="openPanel('home')" class="p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer" title="Đóng" data-en-title="Close" aria-label="Đóng">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -296,23 +331,22 @@
                 <!-- 1. NOW PANEL -->
                 <div id="content-now" class="panel-section hidden space-y-4">
                     <p class="text-slate-300">
-                        Chào mừng bạn ghé thăm <span class="font-mono accent-text">jardani-pham.work</span> — góc không gian kỹ thuật số nhỏ của mình. Thay vì nhồi nhét những bài tập đại học khô khan, đây là nơi ghi lại những thứ mình đang thực sự mày mò, nghe, chơi và trải nghiệm ở hiện tại.
-                    </p>
+                        <span data-en="Welcome to">Chào mừng bạn ghé thăm</span> <span class="font-mono accent-text">jardani-pham.work</span> <span data-en="— my small corner of the internet. Instead of dry coursework, this is where I keep what I am really tinkering with, listening to, playing and collecting.">— góc không gian kỹ thuật số nhỏ của mình. Thay vì nhồi nhét những bài tập đại học khô khan, đây là nơi ghi lại những thứ mình đang thực sự mày mò, nghe, chơi và trải nghiệm ở hiện tại.</span></p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">AI &amp; Data Science</div>
-                            <h3 class="font-display font-semibold text-white mb-1">Mày mò mô hình &amp; Dữ liệu</h3>
-                            <p class="text-xs text-slate-400">Nghiên cứu Machine Learning, trực quan hóa dữ liệu và thử nghiệm các công cụ AI phục vụ workflow cá nhân.</p>
+                            <h3 class="font-display font-semibold text-white mb-1" data-en="Tinkering with models &amp; data">Mày mò mô hình &amp; Dữ liệu</h3>
+                            <p class="text-xs text-slate-400" data-en="Studying machine learning, visualising data and trying out AI tools for my own workflow.">Nghiên cứu Machine Learning, trực quan hóa dữ liệu và thử nghiệm các công cụ AI phục vụ workflow cá nhân.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">Creative Web</div>
-                            <h3 class="font-display font-semibold text-white mb-1">Vọc WebGL &amp; Vũ trụ</h3>
-                            <p class="text-xs text-slate-400">Tự xây dựng giao diện hố đen Gargantua chạy trực tiếp bằng GLSL Shader kết hợp tương tác vật lý hệ hành tinh.</p>
+                            <h3 class="font-display font-semibold text-white mb-1" data-en="Playing with WebGL &amp; space">Vọc WebGL &amp; Vũ trụ</h3>
+                            <p class="text-xs text-slate-400" data-en="A home-made Gargantua black hole running live in a GLSL shader, with a planetary system you can play with.">Tự xây dựng giao diện hố đen Gargantua chạy trực tiếp bằng GLSL Shader kết hợp tương tác vật lý hệ hành tinh.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 sm:col-span-2">
-                            <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">Buổi tối thư giãn</div>
-                            <h3 class="font-display font-semibold text-white mb-1">Nhạc Lossless &amp; Game Sinh Tồn</h3>
-                            <p class="text-xs text-slate-400">Đeo tai nghe IEM nghe nhạc qua DAP vào đêm muộn, hoặc rủ bạn bè cày Project Zomboid / Sons of the Forest xả stress.</p>
+                            <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5" data-en="Evenings off">Buổi tối thư giãn</div>
+                            <h3 class="font-display font-semibold text-white mb-1" data-en="Lossless music &amp; survival games">Nhạc Lossless &amp; Game Sinh Tồn</h3>
+                            <p class="text-xs text-slate-400" data-en="Late-night listening with IEMs and a DAP, or unwinding with friends in Project Zomboid / Sons of the Forest.">Đeo tai nghe IEM nghe nhạc qua DAP vào đêm muộn, hoặc rủ bạn bè cày Project Zomboid / Sons of the Forest xả stress.</p>
                         </div>
                     </div>
                 </div>
@@ -321,25 +355,25 @@
                 <div id="content-projects" class="panel-section hidden space-y-3.5">
                     <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                         <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">Web Bluetooth</div>
-                        <h3 class="font-display font-semibold text-white mb-1">Ảnh cho sạc Anker</h3>
-                        <p class="text-xs text-slate-400">Đưa ảnh bất kỳ lên màn hình pin sạc dự phòng Anker Prime A110A qua Bluetooth, ngay trong trình duyệt. App của Anker chỉ cho chọn hình có sẵn. Cần Chrome hoặc Edge trên máy tính.</p>
+                        <h3 class="font-display font-semibold text-white mb-1" data-en="Custom images for Anker">Ảnh cho sạc Anker</h3>
+                        <p class="text-xs text-slate-400" data-en="Put any image on the Anker Prime A110A power bank&#x27;s screen over Bluetooth, straight from the browser. Anker&#x27;s own app only offers preset pictures. Needs Chrome or Edge on a computer.">Đưa ảnh bất kỳ lên màn hình pin sạc dự phòng Anker Prime A110A qua Bluetooth, ngay trong trình duyệt. App của Anker chỉ cho chọn hình có sẵn. Cần Chrome hoặc Edge trên máy tính.</p>
                         <div class="flex flex-wrap gap-2 mt-3">
-                            <a href="https://jardani-pham.work/anker-a110a-image/" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition">Mở app ↗</a>
-                            <a href="https://github.com/Pham-Nhut-An/anker-a110a-image" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-mono bg-white/[0.06] border border-white/10 hover:border-white/30 text-slate-200 transition">Mã nguồn ↗</a>
+                            <a href="https://jardani-pham.work/anker-a110a-image/" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition" data-en="Open app ↗">Mở app ↗</a>
+                            <a href="https://github.com/Pham-Nhut-An/anker-a110a-image" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-mono bg-white/[0.06] border border-white/10 hover:border-white/30 text-slate-200 transition" data-en="Source ↗">Mã nguồn ↗</a>
                         </div>
                     </article>
                     <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                         <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">WebGL · GLSL</div>
-                        <h3 class="font-display font-semibold text-white mb-1">Hố đen Gargantua</h3>
-                        <p class="text-xs text-slate-400">Chính là trang bạn đang xem: hố đen vẽ bằng shader, sáu hành tinh kéo thả được và một cái kết không mấy vui cho chúng.</p>
+                        <h3 class="font-display font-semibold text-white mb-1" data-en="Gargantua black hole">Hố đen Gargantua</h3>
+                        <p class="text-xs text-slate-400" data-en="The page you&#x27;re looking at. Drag all six planets into the black hole and see what happens.">Chính là trang bạn đang xem. Kéo cả sáu hành tinh vào hố đen để xem chuyện gì xảy ra.</p>
                     </article>
                 </div>
 
                 <!-- 2. GEAR LAB PANEL -->
                 <div id="content-gear" class="panel-section hidden space-y-4">
                     <div class="flex flex-wrap gap-2">
-                        <button onclick="filterGear('all', this)" class="filter-pill active px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 transition cursor-pointer">Tất cả</button>
-                        <button onclick="filterGear('power', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Nguồn &amp; Sạc</button>
+                        <button onclick="filterGear('all', this)" class="filter-pill active px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 transition cursor-pointer" data-en="All">Tất cả</button>
+                        <button onclick="filterGear('power', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer" data-en="Power &amp; Charging">Nguồn &amp; Sạc</button>
                         <button onclick="filterGear('audio', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Audio</button>
                         <button onclick="filterGear('setup', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Setup &amp; Rubik</button>
                     </div>
@@ -348,51 +382,51 @@
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="power">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">CUKTECH 30 / 10 / 6 Ultra</h3>
-                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">Pin dự phòng</span>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text" data-en="Power bank">Pin dự phòng</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Dàn pin dự phòng công suất cao, màn hình hiển thị công suất/dòng điện trực quan, xả tải ổn định cho cả laptop lẫn điện thoại.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="High-output power banks with clear power and current readouts, steady enough for both laptops and phones.">Dàn pin dự phòng công suất cao, màn hình hiển thị công suất/dòng điện trực quan, xả tải ổn định cho cả laptop lẫn điện thoại.</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="power">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">AOHI 170W &amp; Anker Nano OTA 45W</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">PD 3.2 · UFCS · SCP</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Củ sạc đa giao thức (PD 3.2, UFCS, SCP), hỗ trợ cập nhật OTA và cân gọn toàn bộ hệ sinh thái thiết bị trên bàn làm việc.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="Multi-protocol chargers (PD 3.2, UFCS, SCP) with OTA updates that cover every device on my desk.">Củ sạc đa giao thức (PD 3.2, UFCS, SCP), hỗ trợ cập nhật OTA và cân gọn toàn bộ hệ sinh thái thiết bị trên bàn làm việc.</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="power">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">Anker Prime A110A</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">26K · 300W</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Pin sạc dự phòng có màn hình, đổi được hình nền bằng app nhỏ mình tự viết (xem mục Dự án).</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="A power bank with a screen. I change its wallpaper with a small app I wrote (see Projects).">Pin sạc dự phòng có màn hình, đổi được hình nền bằng app nhỏ mình tự viết (xem mục Dự án).</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="audio">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">Myer-Audio SLIIVO SL224 + DAP</h3>
-                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">IEM · Kỹ thuật</span>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text" data-en="IEM · Technical">IEM · Kỹ thuật</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Combo thiên kỹ thuật, độ chi tiết cao, tách lớp nhạc cụ rõ ràng và âm trường thoáng cho những phiên nghe nhạc lossless đêm khuya.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="A technical pairing: high detail, clean instrument separation and an airy soundstage for late-night lossless sessions.">Combo thiên kỹ thuật, độ chi tiết cao, tách lớp nhạc cụ rõ ràng và âm trường thoáng cho những phiên nghe nhạc lossless đêm khuya.</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="setup">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">ASUS ROG Zephyrus G15</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">USB-C DP 1.4</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Cỗ máy chính chạy code AI/Data, xuất màn hình rời trực tiếp qua cổng USB-C DisplayPort 1.4 gọn gàng và tối ưu hiệu năng GPU.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="My main AI/data machine, driving an external display straight over USB-C DisplayPort 1.4 to get the most out of the GPU.">Cỗ máy chính chạy code AI/Data, xuất màn hình rời trực tiếp qua cổng USB-C DisplayPort 1.4 gọn gàng và tối ưu hiệu năng GPU.</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="setup">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">Razer Viper V4 Pro</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">Mouse</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Chuột không dây siêu nhẹ, cảm biến chính xác cho cả làm việc hàng ngày lẫn những pha xử lý nhanh trong game.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="An ultra-light wireless mouse with a precise sensor, for daily work and quick plays in games.">Chuột không dây siêu nhẹ, cảm biến chính xác cho cả làm việc hàng ngày lẫn những pha xử lý nhanh trong game.</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="setup">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">GAN 11 M Pro &amp; V100</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">Speedcube</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5">Hai khối Rubik nam châm luôn nằm sẵn trên bàn để xoay tay thư giãn mỗi khi chờ model train xong.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="Two magnetic cubes that live on my desk for whenever a model is still training.">Hai khối Rubik nam châm luôn nằm sẵn trên bàn để xoay tay thư giãn mỗi khi chờ model train xong.</p>
                         </div>
                     </div>
                 </div>
@@ -403,32 +437,32 @@
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase mb-1.5">Game PC</div>
                             <h3 class="font-display font-semibold text-white mb-1">GTA V · Zomboid · Sons of the Forest</h3>
-                            <p class="text-xs text-slate-400">Đam mê dòng game sinh tồn khắc nghiệt và thế giới mở tự do khám phá cùng anh em.</p>
+                            <p class="text-xs text-slate-400" data-en="Harsh survival games and open worlds to roam with friends.">Đam mê dòng game sinh tồn khắc nghiệt và thế giới mở tự do khám phá cùng anh em.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
-                            <div class="font-mono text-[11px] accent-text uppercase mb-1.5">Điện ảnh</div>
+                            <div class="font-mono text-[11px] accent-text uppercase mb-1.5" data-en="Film">Điện ảnh</div>
                             <h3 class="font-display font-semibold text-white mb-1">Interstellar &amp; MCU / Avengers</h3>
-                            <p class="text-xs text-slate-400">Nguồn cảm hứng trực tiếp cho hố đen Gargantua trên trang này, cùng những khoảnh khắc điện ảnh bùng nổ của vũ trụ Marvel.</p>
+                            <p class="text-xs text-slate-400" data-en="The direct inspiration for this page&#x27;s Gargantua, plus the Marvel universe&#x27;s most explosive moments.">Nguồn cảm hứng trực tiếp cho hố đen Gargantua trên trang này, cùng những khoảnh khắc điện ảnh bùng nổ của vũ trụ Marvel.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase mb-1.5">Visual Archive</div>
                             <h3 class="font-display font-semibold text-white mb-1">Concert &amp; Concept</h3>
-                            <p class="text-xs text-slate-400">Kho lưu trữ nhỏ dành cho những khung hình ánh sáng sân khấu concert và các bộ ảnh concept cá nhân (đang cập nhật).</p>
+                            <p class="text-xs text-slate-400" data-en="A small archive of concert lighting shots and personal concept shoots (in progress).">Kho lưu trữ nhỏ dành cho những khung hình ánh sáng sân khấu concert và các bộ ảnh concept cá nhân (đang cập nhật).</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- 4. CONTACT PANEL -->
                 <div id="content-contact" class="panel-section hidden space-y-4">
-                    <p class="text-slate-300">
+                    <p class="text-slate-300" data-en="Into chargers, IEMs or AI/data too, or just want to say hi? Drop me an email below!">
                         Cùng gu chơi đồ sạc, tai nghe IEM, AI/Data hay đơn giản là muốn kết nối giao lưu? Nhắn mình qua email bên dưới nhé!
                     </p>
                     <div class="p-4 rounded-2xl bg-white/[0.05] border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div>
-                            <div class="text-[11px] font-mono text-slate-400">Email trực tiếp</div>
+                            <div class="text-[11px] font-mono text-slate-400" data-en="Direct email">Email trực tiếp</div>
                             <div class="font-mono text-sm sm:text-base text-white font-medium mt-0.5">phamnhutan@jardani-pham.work</div>
                         </div>
-                        <button onclick="copyEmail()" class="px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer shrink-0">
+                        <button onclick="copyEmail()" class="px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer shrink-0" data-en="Copy email">
                             Sao chép Email
                         </button>
                     </div>
@@ -678,6 +712,9 @@
     <!-- ==========================================================================
          MAIN INTERACTIVE ENGINE — WEBGL SYNC + 6 SOLAR SYSTEM PLANETS + CASSINI RINGS
          ========================================================================== -->
+    <script src="i18n.js?v=2"></script>
+    <script src="music.js?v=2"></script>
+    <script src="battleworld.js?v=2"></script>
     <script>
         // ======================================================================
         // 1. UI NAVIGATION, THEME, ANGLE & ZEN MODE CONTROLLERS
@@ -690,12 +727,20 @@
         let activePanel = 'home';
 
         const PANEL_TITLES = {
-            now: 'Now — Hiện tại',
-            projects: 'Dự án — Làm cho vui',
-            gear: 'Gear Lab — Đồ chơi & Thông số',
-            media: 'Media Log — Game · Phim · Ảnh',
-            contact: 'Liên hệ — Kết nối'
+            now: ['Now — Hiện tại', 'Now'],
+            projects: ['Dự án — Làm cho vui', 'Projects — Just for fun'],
+            gear: ['Gear Lab — Đồ chơi & Thông số', 'Gear Lab — Toys & Specs'],
+            media: ['Media Log — Game · Phim · Ảnh', 'Media Log — Games · Films · Photos'],
+            contact: ['Liên hệ — Kết nối', 'Contact — Say hi']
         };
+
+        // Các dòng chữ do JavaScript ghi, gọi lại mỗi khi đổi ngôn ngữ
+        function refreshDynamicText() {
+            document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
+            document.getElementById('toast').textContent = T('Đã sao chép', 'Copied') + ' phamnhutan@jardani-pham.work';
+            if (activePanel !== 'home') document.getElementById('panel-title').textContent = T(...PANEL_TITLES[activePanel]);
+            updatePlanetHUD(false);
+        }
 
         function openPanel(panelName) {
             activePanel = panelName;
@@ -717,7 +762,8 @@
             document.querySelectorAll('.panel-section').forEach(sec => sec.classList.add('hidden'));
             const targetSec = document.getElementById('content-' + panelName);
             if (targetSec) targetSec.classList.remove('hidden');
-            if (titleEl) titleEl.textContent = PANEL_TITLES[panelName] || '';
+            if (titleEl) titleEl.textContent = T(...PANEL_TITLES[panelName]);
+            Music.togglePanel(false);
 
             backdrop.classList.remove('opacity-0', 'pointer-events-none', 'invisible');
             container.classList.remove('scale-95');
@@ -739,8 +785,7 @@
         function toggleDiskAngle() {
             isDiagonal = !isDiagonal;
             targetTilt = isDiagonal ? (-18 * Math.PI / 180) : 0;
-            const label = document.getElementById('angle-label');
-            if (label) label.textContent = isDiagonal ? 'Góc: Chéo' : 'Góc: Ngang';
+            refreshDynamicText();
         }
 
         function toggleTheme() {
@@ -851,6 +896,7 @@
                 }
 
                 gl.useProgram(glProgram);
+                Battleworld.init(gl, vsSource);
 
                 const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
                 const buf = gl.createBuffer();
@@ -1280,7 +1326,7 @@
         const PLANET_SPECS = [
             {
                 type: 'venus',
-                name: 'SAO KIM',
+                name: ['SAO KIM', 'VENUS'],
                 radius: 16,
                 rFactor: 2.05,
                 spinSpeed: 0.22,
@@ -1290,7 +1336,7 @@
             },
             {
                 type: 'earth',
-                name: 'TRÁI ĐẤT',
+                name: ['TRÁI ĐẤT', 'EARTH'],
                 radius: 17,
                 rFactor: 2.48,
                 spinSpeed: 0.45,
@@ -1300,7 +1346,7 @@
             },
             {
                 type: 'mars',
-                name: 'SAO HỎA',
+                name: ['SAO HỎA', 'MARS'],
                 radius: 14,
                 rFactor: 2.90,
                 spinSpeed: 0.40,
@@ -1310,7 +1356,7 @@
             },
             {
                 type: 'jupiter',
-                name: 'SAO MỘC',
+                name: ['SAO MỘC', 'JUPITER'],
                 radius: 24,
                 rFactor: 3.38,
                 spinSpeed: 0.68,
@@ -1320,7 +1366,7 @@
             },
             {
                 type: 'saturn',
-                name: 'SAO THỔ',
+                name: ['SAO THỔ', 'SATURN'],
                 radius: 22,
                 rFactor: 3.92,
                 spinSpeed: 0.58,
@@ -1331,7 +1377,7 @@
             },
             {
                 type: 'neptune',
-                name: 'SAO HẢI VƯƠNG',
+                name: ['SAO HẢI VƯƠNG', 'NEPTUNE'],
                 radius: 17,
                 rFactor: 4.42,
                 spinSpeed: 0.50,
@@ -1383,9 +1429,17 @@
                     ? `${remainingPlanets}/${TOTAL_PLANETS}`
                     : `0/${TOTAL_PLANETS}`;
             }
-            if (hintEl && remainingPlanets === 0) {
-                hintEl.textContent = 'TẤT CẢ HÀNH TINH ĐÃ BỊ NUỐT CHỬNG — Tải lại trang để tái tạo Hệ Mặt Trời';
+            const touch = window.matchMedia('(pointer: coarse)').matches;
+            if (Battleworld.done) {
+                hintEl.textContent = T('BATTLEWORLD • Kéo để xoay hành tinh', 'BATTLEWORLD • Drag to spin the planet');
+            } else if (remainingPlanets === 0) {
+                hintEl.textContent = T('Hố đen quá tải…', 'The black hole is overloading…');
+            } else if (touch) {
+                hintEl.textContent = T('Kéo cả 6 hành tinh vào hố đen • Giữ để tăng trọng lực', 'Drag all 6 planets into the black hole • Hold for gravity');
+            } else {
+                hintEl.textContent = T('Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo cả 6 hành tinh vào hố đen', 'Move: Look around • Hold empty space: Gravity Surge • Drag all 6 planets into the black hole');
             }
+            document.getElementById('rebuild-btn').classList.toggle('hidden', !Battleworld.done);
             if (animatePulse && pillEl) {
                 pillEl.classList.remove('counter-pulse');
                 void pillEl.offsetWidth;
@@ -1393,9 +1447,13 @@
             }
         }
 
-        const HINT_TOUCH = 'Kéo hành tinh vào hố đen • Giữ để tăng trọng lực';
-        if (window.matchMedia('(pointer: coarse)').matches) {
-            document.getElementById('interaction-hint-text').textContent = HINT_TOUCH;
+        function rebuildSolarSystem() {
+            Battleworld.stop();
+            sparks.length = 0;
+            shockwaves.length = 0;
+            flare = 1.6;
+            history.replaceState(null, '', location.pathname + location.search);
+            initPlanets();
         }
 
         function initPlanets() {
@@ -1498,6 +1556,11 @@
             mouse.targetX = (clientX / Math.max(1, width)) * 2 - 1;
             mouse.targetY = (clientY / Math.max(1, height)) * 2 - 1;
 
+            if (Battleworld.active) {
+                if (mouse.down) Battleworld.drag(pointer.vx, pointer.vy);
+                fxCanvas.style.cursor = mouse.down ? 'grabbing' : 'grab';
+                return;
+            }
             if (draggedPlanet) {
                 fxCanvas.style.cursor = 'grabbing';
                 return;
@@ -1731,7 +1794,7 @@
                 fxCtx.font = '600 10px "JetBrains Mono", monospace';
                 fxCtx.textAlign = 'center';
                 fxCtx.fillStyle = '#ffffff';
-                fxCtx.fillText(`${p.name} • Kéo vào hố đen`, 0, -retR - 8);
+                fxCtx.fillText(`${T(...p.name)} • ${T('Kéo vào hố đen', 'Drag into the black hole')}`, 0, -retR - 8);
             }
 
             fxCtx.restore();
@@ -1785,6 +1848,8 @@
             lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
             time += 0.016;
+            Battleworld.step(Math.min(elapsed, 100) / 1000);
+            const charge = Battleworld.active && !Battleworld.exploded ? Battleworld.chargeState() : null;
 
             // Smooth transitions for camera parallax, tilt, theme, surge & flare
             mouse.x += (mouse.targetX - mouse.x) * 0.055;
@@ -1792,15 +1857,16 @@
             currentTilt += (targetTilt - currentTilt) * 0.08;
             currentTheme += (currentThemeTarget - currentTheme) * 0.07;
 
-            const surgeTarget = (mouse.down && !draggedPlanet) ? 1.0 : 0.0;
+            const surgeTarget = (mouse.down && !draggedPlanet && !Battleworld.active) ? 1.0 : 0.0;
             surge += (surgeTarget - surge) * 0.08;
             flare *= 0.94;
 
             // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
             const minDim = Math.min(width, height);
-            const cx = width * 0.5 - mouse.x * 20.0;
-            const cy = height * 0.45 - mouse.y * 14.0;
-            const R = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);
+            const shake = charge ? charge.shake : 0;
+            const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
+            const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
+            const R = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03) * (charge ? charge.scale : 1);
             const pitch = Math.max(0.13, Math.min(0.28, 0.185 + mouse.y * 0.055));
             const planetPitch = Math.max(0.22, Math.min(0.38, pitch * 1.44));
             const roll = currentTilt + mouse.x * 0.04;
@@ -1816,15 +1882,21 @@
             // ------------------------------------------------------------------
             // LAYER 1: RENDER WEBGL GARGANTUA SHADER
             // ------------------------------------------------------------------
+            if (Battleworld.exploded) {
+                fxCtx.clearRect(0, 0, width, height);
+                Battleworld.render(webglReady ? gl : null, { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time, roll, theme: currentTheme });
+                return;
+            }
             if (webglReady && gl) {
+                gl.useProgram(glProgram);
                 gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
                 gl.uniform2f(uniforms.uCenter, cx * glDpr, glCanvas.height - cy * glDpr);
                 gl.uniform1f(uniforms.uRadius, R * glDpr);
                 gl.uniform1f(uniforms.uTime, time);
                 gl.uniform1f(uniforms.uTilt, currentTilt);
                 gl.uniform2f(uniforms.uMouse, mouse.x, mouse.y);
-                gl.uniform1f(uniforms.uSurge, surge);
-                gl.uniform1f(uniforms.uFlare, flare);
+                gl.uniform1f(uniforms.uSurge, charge ? charge.surge : surge);
+                gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
                 gl.uniform1f(uniforms.uTheme, currentTheme);
                 gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -1925,6 +1997,7 @@
                         remainingPlanets = Math.max(0, remainingPlanets - 1);
                         updatePlanetHUD(true);
                         flare = 1.0;
+                        if (remainingPlanets === 0) Battleworld.start();
 
                         shockwaves.push({
                             x: cx,
@@ -2102,6 +2175,14 @@
             webglReady = initWebGL();
             resizeCanvases();
             initPlanets();
+            applyLanguage();
+            refreshDynamicText();
+            if (location.hash === '#battleworld') {
+                planets.forEach(p => { p.state = 'consumed'; });
+                remainingPlanets = 0;
+                Battleworld.start();
+                updatePlanetHUD(false);
+            }
             requestAnimationFrame(animate);
         };
     </script>

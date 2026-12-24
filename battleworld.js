@@ -1,0 +1,375 @@
+/* Cảnh kết: khi cả sáu hành tinh bị nuốt, hố đen nổ, co lại rồi ráp các mảnh thế giới thành Battleworld.
+   Mở thẳng cảnh này bằng địa chỉ jardani-pham.work/#battleworld */
+const Battleworld = (() => {
+    const BANG = 1.5;          // giây: thời điểm nổ, tính từ lúc bắt đầu cảnh
+    const DONE = BANG + 7.4;   // giây: hành tinh ráp xong
+    const SHARD_COLORS = ['#3f7d3a', '#a8452c', '#e9e6dc', '#c79a4b', '#5b4a86', '#2f6f9c', '#4a4f5c', '#8fc3d6'];
+
+    const FRAG = `
+        precision highp float;
+        uniform vec2 uResolution;
+        uniform vec2 uCenter;
+        uniform float uRadius;
+        uniform float uTime;
+        uniform float uT;      // giây kể từ vụ nổ
+        uniform vec3 uRot;     // xoay ngang, xoay dọc, nghiêng trục
+        uniform float uTheme;
+
+        float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+        }
+        float hash11(float n) { return fract(sin(n * 12.9898 + 4.1) * 43758.5453); }
+        float hash31(vec3 p) {
+            p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+            p += dot(p, p.yzx + 33.33);
+            return fract((p.x + p.y) * p.z);
+        }
+        float noise3(vec3 p) {
+            vec3 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+                mix(mix(hash31(i), hash31(i + vec3(1, 0, 0)), f.x), mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
+                mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x), mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y),
+                f.z);
+        }
+        float fbm3(vec3 p) {
+            float v = 0.0, a = 0.5;
+            for (int i = 0; i < 4; i++) { v += a * noise3(p); p = p * 2.03 + 17.1; a *= 0.5; }
+            return v;
+        }
+        mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+        vec3 fire(float t) {
+            t = clamp(t, 0.0, 1.5);
+            vec3 g = mix(vec3(0.10, 0.015, 0.004), vec3(0.85, 0.24, 0.04), smoothstep(0.0, 0.4, t));
+            g = mix(g, vec3(1.0, 0.70, 0.26), smoothstep(0.35, 0.8, t));
+            g = mix(g, vec3(1.0, 0.97, 0.88), smoothstep(0.75, 1.3, t));
+            vec3 b = mix(vec3(0.01, 0.03, 0.12), vec3(0.06, 0.36, 0.85), smoothstep(0.0, 0.4, t));
+            b = mix(b, vec3(0.35, 0.84, 1.0), smoothstep(0.35, 0.8, t));
+            b = mix(b, vec3(0.94, 0.99, 1.0), smoothstep(0.75, 1.3, t));
+            return mix(g, b, uTheme);
+        }
+
+        vec3 stars(vec2 uv) {
+            vec3 c = vec3(0.0);
+            for (int k = 0; k < 2; k++) {
+                float sc = k == 0 ? 38.0 : 72.0;
+                vec2 g = fract(uv * sc) - 0.5, id = floor(uv * sc);
+                float h = hash21(id + float(k) * 19.7);
+                if (h > 0.86) {
+                    vec2 o = vec2(hash21(id * 1.31) - 0.5, hash21(id * 2.17) - 0.5) * 0.65;
+                    float tw = 0.65 + 0.35 * sin(uTime * (1.5 + h * 3.0) + h * 60.0);
+                    c += mix(vec3(0.78, 0.88, 1.0), vec3(1.0, 0.88, 0.72), fract(h * 31.1))
+                        * smoothstep(k == 0 ? 0.048 : 0.032, 0.0, length(g - o)) * tw * (0.45 + 0.55 * fract(h * 17.3));
+                }
+            }
+            return c;
+        }
+
+        // Mỗi vùng đất là mảnh còn lại của một thế giới khác nhau
+        vec3 domain(float kind, vec3 s, float h, out float lights) {
+            lights = 0.0;
+            float fine = noise3(s * 42.0) * 0.6 + noise3(s * 90.0) * 0.4;
+            if (kind < 0.5) return mix(vec3(0.05, 0.17, 0.06), vec3(0.25, 0.42, 0.14), h * 0.8 + fine * 0.4);          // rừng nguyên sinh
+            if (kind < 1.5) return mix(vec3(0.27, 0.06, 0.03), vec3(0.70, 0.27, 0.13), h * 0.8 + pow(fine, 4.0));     // hoang mạc đỏ
+            if (kind < 2.5) return mix(vec3(0.60, 0.61, 0.63), vec3(0.98, 0.97, 0.93), h * 0.6 + fine * 0.5);         // vương quốc trắng
+            if (kind < 3.5) return mix(vec3(0.42, 0.27, 0.10), vec3(0.88, 0.68, 0.36), 0.5 + 0.5 * sin(h * 22.0));    // sa mạc cát vàng
+            if (kind < 4.5) return mix(vec3(0.12, 0.08, 0.24), vec3(0.33, 0.40, 0.44), h * 0.8 + fine * 0.3);         // rừng phép thuật
+            if (kind < 5.5) {                                                                                       // biển và quần đảo
+                float land = smoothstep(0.54, 0.60, h);
+                return mix(mix(vec3(0.02, 0.10, 0.24), vec3(0.05, 0.32, 0.44), h * 1.3), vec3(0.36, 0.42, 0.20), land);
+            }
+            if (kind < 6.5) {                                                                                       // siêu đô thị
+                vec3 c = abs(fract(s * 24.0) - 0.5);
+                float street = smoothstep(0.40, 0.48, max(c.x, max(c.y, c.z)));
+                lights = street * (0.35 + 0.65 * fine) + step(0.90, hash31(floor(s * 60.0))) * 0.7;
+                return mix(vec3(0.10, 0.12, 0.15), vec3(0.28, 0.31, 0.36), fine);
+            }
+            return mix(vec3(0.36, 0.56, 0.66), vec3(0.86, 0.95, 0.98), h * 0.7 + fine * 0.3);                        // băng nguyên
+        }
+
+        void main() {
+            vec2 p = (gl_FragCoord.xy - uCenter) / uRadius;
+            float r = length(p);
+            vec3 col = stars((gl_FragCoord.xy - uCenter) / uResolution.y);
+            vec3 L = normalize(vec3(-0.62, 0.48, 0.62));
+
+            // Quả cầu lửa: bung ra rồi bị hút ngược về tâm
+            float E = 3.3 * (1.0 - exp(-uT * 1.9));
+            E = mix(E, 0.85, smoothstep(2.1, 4.5, uT));
+            float cloudAmt = 1.0 - smoothstep(3.7, 5.4, uT);
+            if (cloudAmt > 0.001) {
+                float sw = uT * 0.25 + smoothstep(2.0, 4.5, uT) * (2.2 / (0.6 + r));
+                vec2 q = rot(sw) * p / max(E, 0.05);
+                vec3 q3 = vec3(rot(0.6) * q * 2.2, uT * 0.35);
+                vec3 warp = vec3(fbm3(q3 + 5.2), fbm3(q3 + 11.7), 0.0);
+                float n = fbm3(q3 * 1.3 + warp * 2.4);
+                float n2 = fbm3(vec3(rot(2.1) * q * 5.0, 9.0 - uT * 0.5) + warp * 3.0);
+                float d = smoothstep(0.92, 0.12, length(q) + (n - 0.47) * 0.95);
+                float heat = d * (0.35 + 0.95 * n2) * (1.25 * exp(-uT * 0.45) + 0.45);
+                col = mix(col, fire(heat) * heat * 1.7, d * cloudAmt);
+            }
+
+            // Sóng xung kích
+            float ringR = 8.5 * (1.0 - exp(-uT * 0.75));
+            float ring = exp(-pow((r - ringR) / (0.10 + uT * 0.10), 2.0)) * exp(-uT * 1.1);
+            col += fire(0.85) * ring * 1.1;
+
+            // Battleworld
+            float PR = smoothstep(2.9, 5.0, uT);
+            float form = smoothstep(3.9, 7.2, uT);
+            float aa = 1.5 / uRadius;
+            if (PR > 0.02 && r < PR + aa) {
+                vec2 q = p / PR;
+                vec3 n = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
+                vec3 s = n;
+                s.xy = rot(-uRot.z) * s.xy;
+                s.yz = rot(uRot.y) * s.yz;
+                s.xz = rot(uRot.x) * s.xz;
+
+                // Voronoi trên mặt cầu, bẻ cong bằng nhiễu để đường ghép lởm chởm
+                vec3 w = s + (vec3(noise3(s * 4.0), noise3(s * 4.0 + 31.0), noise3(s * 4.0 + 67.0)) - 0.5) * 0.26
+                           + (vec3(noise3(s * 15.0), noise3(s * 15.0 + 31.0), noise3(s * 15.0 + 67.0)) - 0.5) * 0.07;
+                float b1 = 9.0, b2 = 9.0, id = 0.0;
+                for (int i = 0; i < 44; i++) {
+                    float fi = float(i);
+                    float y = 1.0 - 2.0 * (fi + 0.5) / 44.0;
+                    float a = fi * 2.39996 + hash11(fi) * 0.7;
+                    vec3 c = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
+                    float d = distance(w, c);
+                    if (d < b1) { b2 = b1; b1 = d; id = fi; } else if (d < b2) { b2 = d; }
+                }
+                float edge = b2 - b1;
+
+                float h = fbm3(s * 9.0 + id * 3.7);
+                vec3 Ls = L;
+                Ls.xy = rot(-uRot.z) * Ls.xy;
+                Ls.yz = rot(uRot.y) * Ls.yz;
+                Ls.xz = rot(uRot.x) * Ls.xz;
+                float hL = fbm3((s + Ls * 0.012) * 9.0 + id * 3.7);
+                float lights;
+                vec3 alb = domain(floor(fract(id * 0.0675) * 8.0), s, h, lights);
+
+                float ndl = dot(n, L);
+                float day = smoothstep(-0.12, 0.55, ndl);
+                float bump = clamp(1.0 + (h - hL) * 5.0, 0.5, 1.5);
+                float cliff = smoothstep(0.0, 0.05, edge);
+                alb = mix(vec3(dot(alb, vec3(0.3, 0.6, 0.1))), alb, 0.80);
+                vec3 surf = alb * (vec3(0.045, 0.055, 0.085) + 0.62 * day * bump) * mix(0.35, 1.0, cliff);
+                surf += vec3(1.0, 0.78, 0.42) * lights * (1.0 - day) * smoothstep(0.08, 0.45, n.z) * 0.9;
+
+                float cl = smoothstep(0.54, 0.74, fbm3(s * 3.4 + vec3(uTime * 0.018, 0.0, 4.0)));
+                surf = mix(surf, vec3(0.92, 0.95, 1.0) * (0.03 + 0.6 * day), cl * 0.5);
+
+                // Từng mảnh được đặt vào, phần chưa ráp vẫn là dung nham
+                float placed = smoothstep(0.0, 0.10, form * 1.12 - hash11(id + 3.0));
+                float m = fbm3(s * 4.0 + vec3(0.0, uT * 0.15, 0.0));
+                vec3 molten = fire(m * 1.5) * (0.5 + m);
+                surf = mix(molten, surf, placed);
+
+                float settle = smoothstep(6.8, 9.5, uT);
+                float seam = exp(-edge * mix(26.0, 70.0, settle));
+                float pulse = 0.8 + 0.2 * sin(uTime * 1.3 + id);
+                surf += fire(0.75) * seam * smoothstep(0.05, 0.35, n.z) * placed * mix(1.7, 0.62 * pulse, settle);
+
+                float fres = pow(1.0 - n.z, 3.0);
+                surf += mix(vec3(0.40, 0.62, 1.0), fire(0.7), 0.25) * fres * (0.12 + 0.9 * day) * settle;
+                col = mix(col, surf, smoothstep(PR + aa, PR - aa, r));
+            }
+            if (r > PR - aa && PR > 0.02) {
+                float side = 0.25 + 0.75 * smoothstep(-0.7, 0.9, dot(p / max(r, 0.01), L.xy));
+                vec3 air = mix(fire(0.65), vec3(0.32, 0.56, 1.0), smoothstep(6.0, 9.0, uT) * 0.75);
+                col += air * exp(-(r - PR) * 11.0) * side * 0.65;
+            }
+
+            col += vec3(1.0, 0.96, 0.9) * exp(-uT * 2.4) * (0.35 + 1.3 * exp(-r * 0.35));
+            col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+            gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+    `;
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let program = null, u = {};
+    let active = false, t = 0, banged = false, announced = false;
+    let yaw = 0, pitch = 0.25, spinV = 0;
+    let shards = [];
+
+    const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+    function init(gl, vertSource) {
+        const make = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return sh;
+            console.error('Battleworld shader:', gl.getShaderInfoLog(sh));
+            return null;
+        };
+        const vs = make(gl.VERTEX_SHADER, vertSource), fs = make(gl.FRAGMENT_SHADER, FRAG);
+        if (!vs || !fs) return;
+        const pr = gl.createProgram();
+        gl.attachShader(pr, vs);
+        gl.attachShader(pr, fs);
+        gl.bindAttribLocation(pr, 0, 'aPos');
+        gl.linkProgram(pr);
+        if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return console.error('Battleworld link:', gl.getProgramInfoLog(pr));
+        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uT', 'uRot', 'uTheme'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
+        program = pr;
+    }
+
+    function start(skip) {
+        if (active) return;
+        active = true;
+        banged = announced = false;
+        yaw = 0; pitch = 0.25; spinV = 0;
+        t = skip || reduceMotion.matches ? DONE + 3 : -0.7;
+        if (t > 0) banged = true;
+        shards = Array.from({ length: 110 }, (_, i) => ({
+            ang: Math.random() * Math.PI * 2,
+            far: 1.6 + Math.random() * 3.6,
+            delay: Math.random() * 1.7,
+            size: 3 + Math.random() * 9,
+            spin: (Math.random() - 0.5) * 5,
+            belt: i < 34,
+            orbit: 1.42 + Math.random() * 0.55,
+            speed: 0.10 + Math.random() * 0.08,
+            color: SHARD_COLORS[i % SHARD_COLORS.length],
+            pts: Array.from({ length: 5 }, (_, k) => {
+                const a = (k / 5) * Math.PI * 2, d = 0.55 + Math.random() * 0.45;
+                return [Math.cos(a) * d, Math.sin(a) * d];
+            })
+        }));
+    }
+
+    function stop() { active = false; shards = []; }
+
+    // Trước vụ nổ: hố đen quá tải, rung rồi sụp vào tâm
+    function chargeState() {
+        const k = smooth(0, BANG, t), crush = smooth(BANG - 0.42, BANG, t);
+        return { surge: k * 1.5, flare: k * k * 1.6, scale: (1 + 0.10 * k) * (1 - 0.86 * crush), shake: k * k * 7 };
+    }
+
+    function step(dt) {
+        if (!active) return;
+        t += dt;
+        if (!banged && t >= BANG) { banged = true; if (window.Music) Music.boom(); }
+        if (!announced && t >= DONE) { announced = true; updatePlanetHUD(false); }
+        yaw += dt * 0.10 + spinV;
+        spinV *= 0.94;
+    }
+
+    function drag(dx, dy) {
+        spinV = dx * 0.0011;
+        yaw += dx * 0.004;
+        pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.005));
+    }
+
+    const radius = (w, h) => Math.min(Math.min(w, h) * 0.36, h * 0.255);
+
+    function render(gl, o) {
+        const PR = radius(o.width, o.height), k = t - BANG;
+        if (gl && program) {
+            gl.useProgram(program);
+            gl.uniform2f(u.uResolution, o.canvas.width, o.canvas.height);
+            gl.uniform2f(u.uCenter, o.cx * o.dpr, o.canvas.height - o.cy * o.dpr);
+            gl.uniform1f(u.uRadius, PR * o.dpr);
+            gl.uniform1f(u.uTime, o.time);
+            gl.uniform1f(u.uT, k);
+            gl.uniform3f(u.uRot, yaw, pitch, o.roll);
+            gl.uniform1f(u.uTheme, o.theme);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        } else {
+            drawFlatPlanet(o, PR, smooth(2.9, 5, k));
+        }
+        drawShards(o, PR, k);
+        drawTitle(o, k);
+    }
+
+    // Khi trình duyệt không có WebGL
+    function drawFlatPlanet(o, PR, grow) {
+        const c = o.ctx;
+        c.fillStyle = '#020307';
+        c.fillRect(0, 0, o.width, o.height);
+        if (grow < 0.02) return;
+        c.save();
+        c.translate(o.cx, o.cy);
+        c.beginPath();
+        c.arc(0, 0, PR * grow, 0, Math.PI * 2);
+        c.clip();
+        for (let i = 0; i < 26; i++) {
+            c.fillStyle = SHARD_COLORS[i % 8];
+            c.fillRect(((i % 6) - 3) * PR * 0.36, (Math.floor(i / 6) - 2.5) * PR * 0.42, PR * 0.34, PR * 0.40);
+        }
+        const g = c.createRadialGradient(-PR * 0.5, -PR * 0.4, PR * 0.1, 0, 0, PR * 1.1);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,8,0.92)');
+        c.fillStyle = g;
+        c.fillRect(-PR, -PR, PR * 2, PR * 2);
+        c.restore();
+    }
+
+    function drawShards(o, PR, k) {
+        const c = o.ctx, cosT = Math.cos(o.roll), sinT = Math.sin(o.roll);
+        for (const s of shards) {
+            const out = (1 - Math.exp(-k * 2.1)) * s.far;
+            const pull = smooth(2.1 + s.delay, 4.6 + s.delay, k);
+            const a = s.ang + k * 0.05 + pull * 1.9 + (s.belt ? Math.max(0, k - 4) * s.speed : 0);
+            let x = Math.cos(a) * out, y = Math.sin(a) * out, front = true, fade = 1;
+            if (s.belt) {
+                const bx = Math.cos(a) * s.orbit, by = Math.sin(a) * s.orbit * 0.24;
+                x += (bx * cosT - by * sinT - x) * pull;
+                y += (bx * sinT + by * cosT - y) * pull;
+                front = pull < 0.6 || Math.sin(a) > 0;
+            } else {
+                x *= 1 - pull * 0.82;
+                y *= 1 - pull * 0.82;
+                fade = 1 - smooth(0.7, 1, pull);
+            }
+            if (fade <= 0.01 || (!front && Math.hypot(x, y) < 1.01)) continue;
+            const size = s.size * (PR / 190) * (s.belt ? 1 - pull * 0.45 : 1) * (front ? 1 : 0.8);
+            c.save();
+            c.globalAlpha = fade * (front ? 1 : 0.6);
+            c.translate(o.cx + x * PR, o.cy + y * PR);
+            c.rotate(k * s.spin * (1 - pull * 0.8));
+            c.beginPath();
+            s.pts.forEach(([px, py], i) => (i ? c.lineTo(px * size, py * size) : c.moveTo(px * size, py * size)));
+            c.closePath();
+            c.fillStyle = s.color;
+            c.fill();
+            c.fillStyle = 'rgba(4, 5, 12, 0.45)';
+            c.fill();
+            const hot = 1 - smooth(3.5, 7, k);
+            c.strokeStyle = o.theme > 0.5 ? `rgba(125, 211, 252, ${0.25 + hot * 0.7})` : `rgba(255, 176, 84, ${0.25 + hot * 0.7})`;
+            c.lineWidth = 1;
+            c.stroke();
+            c.restore();
+        }
+    }
+
+    function drawTitle(o, k) {
+        const alpha = smooth(6.6, 7.8, k) * (1 - smooth(10.6, 12, k));
+        if (alpha < 0.01) return;
+        const c = o.ctx, size = Math.min(58, o.width * 0.078);
+        c.save();
+        c.globalAlpha = alpha;
+        c.font = `700 ${size}px "Space Grotesk", sans-serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        if ('letterSpacing' in c) c.letterSpacing = `${size * 0.26}px`;
+        c.shadowColor = 'rgba(0, 0, 0, 0.9)';
+        c.shadowBlur = 26;
+        c.fillStyle = '#ffffff';
+        c.fillText('BATTLEWORLD', o.cx + size * 0.13, o.cy);
+        c.restore();
+    }
+
+    return {
+        init, start, stop, step, drag, render, chargeState,
+        get active() { return active; },
+        get exploded() { return active && banged; },
+        get done() { return active && announced; },
+        seek(v) { t = v; banged = v >= BANG; }
+    };
+})();

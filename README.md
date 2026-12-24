@@ -3,6 +3,9 @@
 Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự án nhỏ.
 
 - `index.html`: toàn bộ nội dung và hố đen WebGL.
+- `battleworld.js`: cảnh kết khi cả sáu hành tinh bị nuốt. Mở thẳng bằng `/#battleworld`.
+- `music.js`: trình phát nhạc.
+- `i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
 - `style.css`: CSS build sẵn từ Tailwind v3. Nếu thêm class Tailwind mới vào `index.html` thì phải build lại.
 - `og.jpg`: ảnh hiện ra khi chia sẻ link.
 - `CNAME`: tên miền cho GitHub Pages.
@@ -10,6 +13,14 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 ## Thêm dự án
 
 Trong `index.html`, tìm `content-projects`, chép một khối `<article>` rồi đổi nội dung. Dùng lại các class có sẵn thì không cần build lại CSS.
+
+## Thêm nhạc
+
+Bỏ file vào thư mục `music/`, rồi thêm một dòng vào `MY_TRACKS` ở đầu `music.js`. Chỉ đăng nhạc bạn có quyền chia sẻ, vì ai vào web cũng tải được file.
+
+## Dịch sang tiếng Anh
+
+Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin chào</p>`. Sửa câu nào thì sửa cả hai.
 
 ## Build lại CSS
 
