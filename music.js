@@ -99,6 +99,7 @@ const Music = (() => {
     }
 
     function play() {
+        Links.close();   // chỉ phát một nguồn một lúc
         halt();
         playing = true;
         const track = list[index];
@@ -123,6 +124,7 @@ const Music = (() => {
     }
 
     function pause() { playing = false; halt(); paint(); }
+    function stop() { if (playing) pause(); }
     function toggle() { playing ? pause() : play(); }
     function next(step = 1) { index = (index + step + list.length) % list.length; play(); }
 
@@ -166,7 +168,7 @@ const Music = (() => {
         $('music-play-icon').classList.toggle('hidden', playing);
         $('music-pause-icon').classList.toggle('hidden', !playing);
         $('music-toggle').setAttribute('aria-label', playing ? T('Tạm dừng', 'Pause') : T('Phát nhạc', 'Play'));
-        $('music-pill').classList.toggle('is-playing', playing);
+        $('music-pill').classList.toggle('is-playing', playing || Links.active);
     }
 
     function togglePanel(show) {
@@ -181,6 +183,6 @@ const Music = (() => {
         paint();
     });
 
-    return { toggle, next, setVolume, openFiles, boom, togglePanel, paint };
+    return { toggle, stop, next, setVolume, openFiles, boom, togglePanel, paint };
 })();
 window.Music = Music;

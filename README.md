@@ -7,6 +7,8 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `title.js`: tựa phim BATTLEWORLD. Các mốc thời gian nằm ở dòng `IN`, `SWEEP`, `OUT`, `END`.
 - `skirmish.js`: các trận đánh, phép của Doom và cảnh Doctor Strange quay ngược thời gian trên Battleworld. Màu và cặp đấu nằm ở `HEROES`, `FIGHTS` đầu file.
 - `music.js`: trình phát nhạc.
+- `pomodoro.js`: đồng hồ Pomodoro trong khung nhạc. Bốn phiên học thì nghỉ dài gấp ba.
+- `links.js`: phát nhạc bằng link YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3. Link muốn ai vào web cũng thấy thì thêm vào `MY_LINKS`.
 - `i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
 - `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
 - `style.css`: CSS build sẵn từ Tailwind v3. Nếu thêm class Tailwind mới vào `index.html` thì phải build lại.
