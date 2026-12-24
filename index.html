@@ -354,6 +354,14 @@
                 <!-- DỰ ÁN: thêm dự án mới bằng cách chép một khối <article> -->
                 <div id="content-projects" class="panel-section hidden space-y-3.5">
                     <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+                        <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">Web Audio · Time sync</div>
+                        <h3 class="font-display font-semibold text-white mb-1" data-en="Sale countdown clock">Đồng hồ săn sale</h3>
+                        <p class="text-xs text-slate-400" data-en="Vietnam time matched to a network time source, so a wrong device clock doesn&#x27;t matter. Pick when the sale opens and it counts down, beeping for the last 10 seconds.">Giờ Việt Nam khớp với giờ chuẩn trên mạng, nên máy chạy sai giờ cũng không sao. Chọn giờ mở sale để đếm ngược, có tiếng bíp 10 giây cuối.</p>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <a href="dong-ho/" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition" data-en="Open clock ↗">Mở đồng hồ ↗</a>
+                        </div>
+                    </article>
+                    <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                         <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">Web Bluetooth</div>
                         <h3 class="font-display font-semibold text-white mb-1" data-en="Custom images for Anker">Ảnh cho sạc Anker</h3>
                         <p class="text-xs text-slate-400" data-en="Put any image on the Anker Prime A110A power bank&#x27;s screen over Bluetooth, straight from the browser. Anker&#x27;s own app only offers preset pictures. Needs Chrome or Edge on a computer.">Đưa ảnh bất kỳ lên màn hình pin sạc dự phòng Anker Prime A110A qua Bluetooth, ngay trong trình duyệt. App của Anker chỉ cho chọn hình có sẵn. Cần Chrome hoặc Edge trên máy tính.</p>
@@ -712,7 +720,7 @@
     <!-- ==========================================================================
          MAIN INTERACTIVE ENGINE — WEBGL SYNC + 6 SOLAR SYSTEM PLANETS + CASSINI RINGS
          ========================================================================== -->
-    <script src="i18n.js?v=3"></script>
+    <script src="i18n.js?v=4"></script>
     <script src="music.js?v=3"></script>
     <script src="skirmish.js?v=6"></script>
     <script src="battleworld.js?v=7"></script>
@@ -737,6 +745,7 @@
 
         // Các dòng chữ do JavaScript ghi, gọi lại mỗi khi đổi ngôn ngữ
         function refreshDynamicText() {
+            Music.paint();
             document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
             document.getElementById('toast').textContent = T('Đã sao chép', 'Copied') + ' phamnhutan@jardani-pham.work';
             if (activePanel !== 'home') document.getElementById('panel-title').textContent = T(...PANEL_TITLES[activePanel]);

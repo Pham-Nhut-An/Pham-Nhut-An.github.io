@@ -26,6 +26,5 @@ function toggleLanguage() {
     lang = lang === 'en' ? 'vi' : 'en';
     try { localStorage.setItem('lang', lang); } catch (e) { /* chế độ riêng tư */ }
     applyLanguage();
-    refreshDynamicText();
-    Music.paint();
+    refreshDynamicText();   // mỗi trang tự định nghĩa
 }

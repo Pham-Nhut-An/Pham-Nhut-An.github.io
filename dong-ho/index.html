@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đồng hồ săn sale</title>
+<meta name="description" content="Giờ Việt Nam khớp với giờ chuẩn trên mạng, kèm đếm ngược tới giờ mở sale.">
+<link rel="canonical" href="https://jardani-pham.work/dong-ho/">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#04050a">
+<meta property="og:title" content="Đồng hồ săn sale">
+<meta property="og:description" content="Giờ Việt Nam khớp với giờ chuẩn trên mạng, kèm đếm ngược tới giờ mở sale.">
+<meta property="og:image" content="https://jardani-pham.work/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme:dark; --bg:#04050a; --ink:#f1f4f9; --muted:#9aa5b8; --line:rgba(255,255,255,.12); --panel:rgba(9,12,20,.94); --accent:#ff9d3b; --glow:rgba(255,157,59,.38); --ok:#6fdc9f; --warn:#ffc864; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100dvh; background:var(--bg); color:var(--ink); font:15px/1.6 "Be Vietnam Pro",system-ui,sans-serif; overflow-x:clip; }
+h1,h2 { font-family:"Space Grotesk","Be Vietnam Pro",sans-serif; font-weight:600; margin:0; }
+h1 { font-size:clamp(28px,3.4vw,38px); line-height:1.15; letter-spacing:-.02em; }
+h2 { font-size:18px; }
+p { margin:0; }
+.muted { color:var(--muted); }
+.wrap { max-width:1120px; min-height:100dvh; margin:0 auto; padding:18px 20px 32px; display:flex; flex-direction:column; }
+.top { display:flex; justify-content:space-between; gap:12px; }
+main { flex:1; display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:32px 56px; align-items:center; padding:24px 0; }
+
+/* Mặt đồng hồ: hố đen ở giữa, một hành tinh bay đúng một vòng mỗi phút */
+.dial { position:relative; width:min(100%,540px,72dvh); aspect-ratio:1; margin:0 auto; container-type:inline-size; }
+.dial::before { content:""; position:absolute; inset:15.5%; border-radius:50%; background:#000; box-shadow:0 0 0 2px #ffe9c4,0 0 26px 5px rgba(255,170,80,.75),0 0 90px 22px rgba(240,100,20,.35),inset 0 0 30px rgba(255,140,50,.16); }
+.dial svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.tick { stroke:rgba(255,255,255,.26); stroke-width:.35; } .tick.big { stroke:rgba(255,255,255,.75); stroke-width:.6; }
+#arc { fill:none; stroke:var(--accent); stroke-width:.9; stroke-linecap:round; opacity:.85; }
+.face { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; text-align:center; }
+#time { font:600 13.2cqw/1 var(--mono); letter-spacing:-.05em; white-space:nowrap; }
+#tenth { font:500 5.4cqw/1 var(--mono); color:var(--accent); margin-top:2cqw; }
+#date { font-size:max(12px,2.7cqw); color:var(--muted); margin-top:2.6cqw; }
+
+.side { display:grid; gap:22px; }
+.intro { display:grid; gap:10px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:24px; }
+.panel > * { padding:20px 24px; } .panel > * + * { border-top:1px solid var(--line); }
+#left { font:600 clamp(42px,5.4vw,62px)/1.1 var(--mono); letter-spacing:-.05em; margin:6px 0 16px; white-space:nowrap; }
+.soon #left { color:var(--accent); text-shadow:0 0 28px var(--glow); }
+.now #left { color:var(--ok); text-shadow:0 0 28px rgba(111,220,159,.4); }
+.chips,.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+#chips { gap:6px; } #chips button { padding:0 13px; }
+button,.pill,input[type=time] { min-height:44px; padding:0 16px; border-radius:99px; border:1px solid var(--line); background:rgba(255,255,255,.05); color:var(--ink); font:600 14px/1 "Be Vietnam Pro",system-ui,sans-serif; }
+button { cursor:pointer; } .pill { display:inline-flex; align-items:center; text-decoration:none; font-weight:400; font-size:13px; }
+button:hover,.pill:hover { border-color:rgba(255,255,255,.36); }
+button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b0e02; }
+input[type=time] { font-family:var(--mono); }
+button:focus-visible,.pill:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+label { display:flex; align-items:center; gap:10px; margin-top:14px; font-size:14px; color:var(--muted); }
+[hidden] { display:none !important; }
+#pip { width:100%; background:var(--ink); border-color:var(--ink); color:#0a0d14; } #pip:disabled { opacity:.6; cursor:wait; }
+#pipMsg:not(:empty) { margin-top:12px; }
+#pipVideo { display:block; width:min(100%,260px); height:auto; margin:14px auto 0; border-radius:14px; border:1px solid var(--line); }
+.sync button { flex:none; }
+.sync { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.sync p { font-size:14px; } #state { color:var(--muted); } #state.ok { color:var(--ok); } #state.warn { color:var(--warn); }
+.note { font-size:13px; }
+@media (max-width:860px) {
+  main { grid-template-columns:minmax(0,1fr); gap:26px; align-items:start; padding:18px 0; }
+  .dial { width:min(100%,430px); } .intro { display:none; } #time { font-size:13.4cqw; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="pill" href="https://jardani-pham.work/">← jardani-pham.work</a>
+    <button class="pill" onclick="toggleLanguage()" title="Đổi ngôn ngữ" data-en-title="Change language"><span id="lang-label">VI</span></button>
+  </header>
+  <main>
+    <div class="dial">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true"><g id="ticks"></g><path id="arc"/><circle id="planet" r="2" fill="#ffd89b"/></svg>
+      <div class="face"><div id="time">--:--:--</div><div id="tenth">.0</div><div id="date"></div></div>
+    </div>
+    <div class="side">
+      <div class="intro">
+        <h1 data-en="Sale countdown clock">Đồng hồ săn sale</h1>
+        <p class="muted" data-en="Vietnam time (UTC+7), matched to a network time source instead of your device's clock.">Giờ Việt Nam (UTC+7), khớp với giờ chuẩn trên mạng chứ không theo giờ máy bạn.</p>
+      </div>
+      <div class="panel" id="panel">
+        <section>
+          <h2 id="goalText"></h2>
+          <div id="left" role="timer">--:--:--</div>
+          <div class="chips" id="chips"></div>
+          <label><span data-en="Another time">Giờ khác</span><input type="time" id="custom" step="1"></label>
+        </section>
+        <section>
+          <button id="pip"></button>
+          <p id="pipMsg" class="muted note" role="status"></p>
+          <div id="pipBox" hidden><video id="pipVideo" muted playsinline width="480" height="240"></video></div>
+        </section>
+        <section class="row">
+          <button id="sound" aria-pressed="false" data-en="Beep for the last 10 seconds">Kêu bíp 10 giây cuối</button>
+          <button id="test" data-en="Test sound">Nghe thử</button>
+        </section>
+        <section class="sync">
+          <p><span id="state" role="status"></span> <span id="drift" class="muted"></span></p>
+          <button id="resync" data-en="Sync again">Đồng bộ lại</button>
+        </section>
+      </div>
+      <p class="muted note" data-en="Each shop opens its sale by its own server clock, so it can be slightly earlier or later than this one.">Mỗi sàn mở bán theo giờ máy chủ của họ, nên có thể sớm hoặc muộn hơn đồng hồ này một chút.</p>
+    </div>
+  </main>
+</div>
+<script src="../i18n.js?v=4"></script>
+<script src="dong-ho.js?v=1"></script>
+<script src="cua-so-noi.js?v=1"></script>
+</body>
+</html>
