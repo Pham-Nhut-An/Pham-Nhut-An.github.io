@@ -217,6 +217,11 @@ const Battleworld = (() => {
     let yaw = 0, pitch = 0.25, spinV = 0;
     let shards = [];
 
+    // Tua ngược: Doctor Strange niệm phép, cảnh chạy lùi về lúc hố đen còn nguyên, rồi sáu hành tinh quay ra
+    const CAST = 2.0, BACK = 4.6, UNCHARGE = 1.1, FROM = 9.6;
+    const SPELL = { cast: CAST, undone: CAST + BACK + UNCHARGE, total: CAST + BACK + UNCHARGE + 4.2 };
+    let rt = -1, flash = 0, onRebuilt = null;
+
     const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
     function init(gl, vertSource) {
@@ -243,6 +248,8 @@ const Battleworld = (() => {
     function start(skip) {
         if (active) return;
         active = true;
+        rt = -1;
+        flash = 0;
         Skirmish.reset();
         banged = announced = false;
         yaw = 0; pitch = 0.25; spinV = 0;
@@ -267,6 +274,44 @@ const Battleworld = (() => {
 
     function stop() { active = false; shards = []; }
 
+    function rewind(done) {
+        if (!active || rt >= 0) return;
+        if (reduceMotion.matches) { stop(); done(); return; }
+        rt = 0;
+        onRebuilt = done;
+        Skirmish.fadeOut();
+        // Vành đai mảnh vỡ đang quay theo t, nên giữ nguyên góc của nó khi kéo t về mốc bắt đầu tua
+        const k = t - BANG, skip = Math.max(0, k - FROM);
+        for (const s of shards) { s.ang += skip * (0.05 + (s.belt ? s.speed : 0)); s.turn = skip * s.spin * 0.2; }
+        t = Math.min(t, BANG + FROM);
+    }
+
+    function stepRewind(dt) {
+        rt += dt;
+        flash *= Math.pow(0.03, dt);
+        if (rt < CAST) { yaw += dt * 0.10 * (1 - rt / CAST); return; }
+        if (rt < CAST + BACK) {
+            const q = (rt - CAST) / BACK;
+            t = BANG + FROM * (1 - (0.45 * smooth(0, 1, q) + 0.55 * q));
+            yaw -= dt * 1.5 * smooth(0, 0.25, q);
+        } else if (active) {
+            if (banged) { banged = false; flash = 1; if (window.Music) Music.boom(0.5); }
+            t = BANG * (1 - (rt - CAST - BACK) / UNCHARGE);
+            if (rt >= SPELL.undone) { stop(); onRebuilt(); }
+        }
+        if (rt >= SPELL.total) { rt = -1; flash = 0; }
+    }
+
+    // Vẽ đè lên mọi cảnh trong lúc tua, kể cả khi hố đen đã trở lại
+    function overlay(o) {
+        if (rt < 0) return;
+        if (flash > 0.01) {
+            o.ctx.fillStyle = `rgba(255, 250, 238, ${flash * 0.6})`;
+            o.ctx.fillRect(0, 0, o.width, o.height);
+        }
+        Skirmish.drawTimeSpell(o, radius(o.width, o.height), rt, SPELL);
+    }
+
     // Trước vụ nổ: hố đen quá tải, rung rồi sụp vào tâm
     function chargeState() {
         const k = smooth(0, BANG, t), crush = smooth(BANG - 0.42, BANG, t);
@@ -274,6 +319,11 @@ const Battleworld = (() => {
     }
 
     function step(dt) {
+        if (rt >= 0) {
+            stepRewind(dt);
+            Skirmish.step(dt, false);
+            return;
+        }
         if (!active) return;
         t += dt;
         if (!banged && t >= BANG) { banged = true; if (window.Music) Music.boom(); }
@@ -309,7 +359,8 @@ const Battleworld = (() => {
         }
         drawShards(o, PR, k);
         Skirmish.draw(o, PR);
-        drawTitle(o, k);
+        if (rt < 0) drawTitle(o, k);
+        overlay(o);
     }
 
     // Khi trình duyệt không có WebGL
@@ -357,7 +408,7 @@ const Battleworld = (() => {
             c.save();
             c.globalAlpha = fade * (front ? 1 : 0.6);
             c.translate(o.cx + x * PR, o.cy + y * PR);
-            c.rotate(k * s.spin * (1 - pull * 0.8));
+            c.rotate(k * s.spin * (1 - pull * 0.8) + (s.turn || 0));
             c.beginPath();
             s.pts.forEach(([px, py], i) => (i ? c.lineTo(px * size, py * size) : c.moveTo(px * size, py * size)));
             c.closePath();
@@ -391,10 +442,11 @@ const Battleworld = (() => {
     }
 
     return {
-        init, start, stop, step, drag, render, chargeState,
+        init, start, stop, rewind, overlay, step, drag, render, chargeState,
         get active() { return active; },
         get exploded() { return active && banged; },
-        get done() { return active && announced; },
+        get done() { return active && announced && rt < 0; },
+        get rewinding() { return active && rt >= 0; },
         seek(v) { t = v; banged = v >= BANG; }
     };
 })();

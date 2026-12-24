@@ -9,6 +9,7 @@ const Skirmish = (() => {
         gambit:  { name: 'GAMBIT', rgb: [214, 84, 255], suit: '#5b2350', trim: '#8a6a4a', cape: '#6b4a33', hair: '#5a3826', skin: '#e0b592', power: 'cards' },
         shang:   { name: 'SHANG-CHI', rgb: [255, 184, 60], suit: '#8c1f22', trim: '#1c1c22', hair: '#17151a', skin: '#e2b48c', power: 'rings' },
         torch:   { name: 'HUMAN TORCH', rgb: [255, 134, 36], suit: '#ff8a2a', trim: '#ffe08a', hair: '#ffd76a', skin: '#ffb04a', flame: true, power: 'fire' },
+        strange: { name: 'DOCTOR STRANGE', rgb: [255, 150, 50], suit: '#24406b', tunic: '#1d3459', trim: '#c79a4b', cape: '#a81f2b', hair: '#5b4640', skin: '#e0b592', power: 'time' },
         doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
     };
     const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
@@ -17,13 +18,14 @@ const Skirmish = (() => {
 
     let event = null, wait = 0, turn = 0, fightNo = 0, clock = 0;
     let sparks = [], rings = [];
+    let cut = 1, cutting = false;   // làm mờ dần trận đang diễn ra khi bắt đầu tua ngược
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
     const mix = (a, b, k) => a + (b - a) * k;
     const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
 
-    function reset() { event = null; wait = 4.5; turn = 0; sparks = []; rings = []; fightNo = Math.floor(Math.random() * FIGHTS.length); }
+    function reset() { event = null; cut = 1; cutting = false; wait = 4.5; turn = 0; sparks = []; rings = []; fightNo = Math.floor(Math.random() * FIGHTS.length); }
 
     function begin(kind, n) {
         if (kind === 'doom') { event = { kind, t: 0 }; if (window.Music) Music.boom(0.35); return; }
@@ -42,7 +44,8 @@ const Skirmish = (() => {
         sparks = sparks.filter(p => p.life > 0);
         for (const r of rings) r.t += dt;
         rings = rings.filter(r => r.t < 0.7);
-        if (!ready) return;
+        if (cutting) { cut = Math.max(0, cut - dt * 1.4); if (!cut) event = null; }
+        if (!ready || cutting) return;
         if (event) {
             event.t += dt;
             if (event.t > (event.kind === 'doom' ? DOOM_LEN : FIGHT_LEN)) { event = null; wait = 6 + Math.random() * 5; }
@@ -52,7 +55,7 @@ const Skirmish = (() => {
     }
 
     // 0..1: phép của Doom đang phủ bao nhiêu phần hành tinh
-    const doomLevel = () => (event && event.kind === 'doom' ? smooth(0.6, 4.2, event.t) * (1 - smooth(7.6, DOOM_LEN, event.t)) : 0);
+    const doomLevel = () => (event && event.kind === 'doom' ? smooth(0.6, 4.2, event.t) * (1 - smooth(7.6, DOOM_LEN, event.t)) * cut : 0);
 
     function burst(x, y, rgb, n, power) {
         for (let i = 0; i < n; i++) {
@@ -302,7 +305,7 @@ const Skirmish = (() => {
         if (alpha < 0.02) return;
         const c = o.ctx;
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha *= alpha;
         c.font = '600 10px "JetBrains Mono", monospace';
         c.textAlign = 'center';
         const half = c.measureText(f.name).width / 2 + 8;
@@ -408,8 +411,13 @@ const Skirmish = (() => {
     }
 
     function draw(o, PR) {
-        if (event) event.kind === 'doom' ? drawDoom(o, PR) : drawFight(o, PR);
         const c = o.ctx;
+        if (event) {
+            c.save();
+            c.globalAlpha = cut;
+            event.kind === 'doom' ? drawDoom(o, PR) : drawFight(o, PR);
+            c.restore();
+        }
         c.save();
         c.translate(o.cx, o.cy);
         c.scale(PR, PR);
@@ -433,7 +441,111 @@ const Skirmish = (() => {
         c.restore();
     }
 
+    // ---------------------------------------------------------------- Doctor Strange
+    const TIME = [120, 255, 120], ELDRITCH = [255, 150, 50];
+
+    // Vòng phép: hai vòng tròn, hai hình vuông lồng nhau và các vạch khắc. draw: 0..1 vẽ dần
+    function mandala(c, x, y, r, rgb, rot, alpha, draw = 1, squash = 1) {
+        if (alpha < 0.01 || draw < 0.01) return;
+        c.save();
+        c.translate(x, y);
+        c.scale(squash, 1);
+        c.rotate(rot);
+        for (const [w, a, col] of [[0.030, 0.22, rgb], [0.007, 0.95, rgb.map(v => Math.round(mix(v, 255, 0.4)))]]) {
+            c.strokeStyle = rgba(col, a * alpha);
+            c.lineWidth = w * Math.sqrt(r) * 1.1;
+            for (const q of [1, 0.88, 0.5]) { c.beginPath(); c.arc(0, 0, r * q, 0, Math.PI * 2 * draw); c.stroke(); }
+            for (let s = 0; s < 2; s++) {
+                c.beginPath();
+                for (let i = 0; i <= 4 * draw; i++) { const a2 = i * Math.PI / 2 + s * Math.PI / 4; c.lineTo(Math.cos(a2) * r * 0.88, Math.sin(a2) * r * 0.88); }
+                c.stroke();
+            }
+            for (let i = 0; i < 24 * draw; i++) {
+                const a2 = i * Math.PI / 12;
+                c.beginPath();
+                c.moveTo(Math.cos(a2) * r * 0.90, Math.sin(a2) * r * 0.90);
+                c.lineTo(Math.cos(a2) * r * 0.98, Math.sin(a2) * r * 0.98);
+                c.stroke();
+            }
+        }
+        c.restore();
+    }
+
+    // Vòng thời gian bao quanh hành tinh, có vạch giờ và hai kim quay ngược
+    function timeDial(c, r, rot, alpha, draw) {
+        if (alpha < 0.01) return;
+        c.save();
+        for (const [w, a, col] of [[0.045, 0.18, TIME], [0.009, 0.9, [205, 255, 190]]]) {
+            c.strokeStyle = rgba(col, a * alpha);
+            c.lineWidth = w;
+            for (const q of [1, 1.10]) { c.beginPath(); c.arc(0, 0, r * q, rot, rot - Math.PI * 2 * draw, true); c.stroke(); }
+            for (let i = 0; i < 60 * draw; i++) {
+                const a2 = rot - i * Math.PI / 30, big = i % 5 === 0;
+                c.beginPath();
+                c.moveTo(Math.cos(a2) * r * (big ? 0.96 : 1.03), Math.sin(a2) * r * (big ? 0.96 : 1.03));
+                c.lineTo(Math.cos(a2) * r * (big ? 1.10 : 1.07), Math.sin(a2) * r * (big ? 1.10 : 1.07));
+                c.stroke();
+            }
+            for (const [len, speed] of [[0.82, 7], [0.55, 1.6]]) {
+                const a2 = -Math.PI / 2 + rot * speed;
+                c.globalAlpha = 0.55 * draw;
+                c.beginPath();
+                c.moveTo(0, 0);
+                c.lineTo(Math.cos(a2) * r * len, Math.sin(a2) * r * len);
+                c.stroke();
+                c.globalAlpha = 1;
+            }
+        }
+        c.restore();
+    }
+
+    // Cổng dịch chuyển: vòng tia lửa cam xoáy
+    function portal(c, x, y, r, open) {
+        if (open < 0.02) return;
+        const R = r * open;
+        orb(c, x, y, R * 1.25, ELDRITCH, 0.16 * open);
+        for (let i = 0; i < 46; i++) {
+            const a = i / 46 * Math.PI * 2 - clock * 5, j = Math.random(), l = 0.05 + j * 0.13;
+            const px = x + Math.cos(a) * R * 0.62, py = y + Math.sin(a) * R;
+            c.strokeStyle = rgba(j > 0.6 ? [255, 226, 150] : ELDRITCH, 0.45 + j * 0.5);
+            c.lineWidth = 0.007 + j * 0.006;
+            c.beginPath();
+            c.moveTo(px, py);
+            c.lineTo(px + (Math.sin(a) * 0.62 + Math.cos(a) * 0.4) * l, py + (-Math.cos(a) + Math.sin(a) * 0.4) * l);
+            c.stroke();
+        }
+    }
+
+    // rt: giây từ lúc bấm nút; p: các mốc { cast, undone, total }
+    function drawTimeSpell(o, PR, rt, p) {
+        const c = o.ctx, wide = Math.min(1.42, o.width / 2 / PR - 0.24);
+        const f = drawTimeSpell.f || (drawTimeSpell.f = { ...HEROES.strange, seed: 2, dir: 1, vx: 0 });
+        const leave = p.total - 1.5, x = -wide, y = 0.02 + Math.sin(rt * 1.6) * 0.03;
+        const casting = smooth(0.9, 1.7, rt) * (1 - smooth(leave - 0.5, leave, rt));
+        f.x = x;
+        f.y = y;
+        f.s = 1.45 * smooth(0.45, 0.95, rt) * (1 - smooth(leave + 0.35, leave + 0.8, rt));
+        c.save();
+        c.translate(o.cx, o.cy);
+        c.scale(PR, PR);
+        c.lineCap = c.lineJoin = 'round';
+        c.globalCompositeOperation = 'lighter';
+        const dial = smooth(1.0, p.cast + 0.2, rt), dialOff = 1 - smooth(p.undone, p.undone + 1.6, rt);
+        timeDial(c, 1.10 + (1 - dialOff) * 0.25, -Math.PI / 2 - Math.max(0, rt - 1) * 0.55, dial * dialOff, dial);
+        portal(c, x, y, 0.36, Math.max(smooth(0, 0.5, rt) * (1 - smooth(1.0, 1.5, rt)), smooth(leave, leave + 0.35, rt) * (1 - smooth(leave + 0.85, p.total, rt))));
+        drawFigure(c, f, casting, 0);
+        c.globalCompositeOperation = 'lighter';
+        orb(c, x + 0.01, y - 0.05, 0.06, TIME, casting);                               // Con mắt Agamotto
+        mandala(c, x + 0.17, y - 0.05, 0.17, TIME, -rt * 2.2, casting, casting, 0.55);
+        mandala(c, x + 0.05, y - 0.03, 0.27, ELDRITCH, rt * 0.9, casting * 0.55, casting, 0.75);
+        if (rt > p.cast && rt < p.undone) for (let i = 0; i < 2; i++) glowLine(c, bolt([x + 0.2, y - 0.05], [-0.55 + i * 0.2, (i - 0.5) * 0.5], 0.10), TIME, 0.0035, 0.45);
+        c.restore();
+        drawLabel(o, PR, { ...f, y: y - 0.16 }, smooth(0.9, 1.5, rt) * (1 - smooth(4.2, 5.2, rt)));
+    }
+
     return {
+        drawTimeSpell,
+        fadeOut() { cutting = true; },
         reset, step, draw, begin, doomLevel,
         seek(v) { if (event) event.t = v; }
     };
