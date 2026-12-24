@@ -39,7 +39,7 @@ const Links = (() => {
         }
         if (host === 'music.apple.com' && (m = path.match(/^\/([a-z]{2})\/(album|playlist|song|station|music-video)\/(?:([^/]+)\/)?([\w.-]+)\/?$/))) {
             const song = u.searchParams.get('i'), one = /^\d+$/.test(song || '') || m[2] === 'song' || m[2] === 'music-video';
-            return { app: 'Apple Music', name: words(m[3] || '') || T('Bài hát', 'Song'), src: `https://embed.music.apple.com${path}?${/^\d+$/.test(song || '') ? 'i=' + song + '&' : ''}theme=dark`, height: one ? 175 : 300 };
+            return { app: 'Apple Music', name: words(m[3] || '') || T('Bài hát', 'Song'), src: `https://embed.music.apple.com${path}?${/^\d+$/.test(song || '') ? 'i=' + song + '&' : ''}theme=dark`, height: one ? 175 : 380 };
         }
         if (host === 'open.spotify.com' && (m = path.match(/^\/(?:intl-[\w-]+\/)?(?:embed\/)?(track|album|playlist|artist|episode|show)\/(\w{22})/))) {
             const clean = `https://open.spotify.com/${m[1]}/${m[2]}`;
@@ -51,7 +51,7 @@ const Links = (() => {
         }
         if (host === 'zingmp3.vn' && (m = path.match(/^\/(bai-hat|album|playlist|embed\/song|embed\/album)\/(?:([^/]+)\/)?(\w{8,12})(?:\.html)?$/))) {
             const one = /song|bai-hat/.test(m[1]);
-            return { app: 'Zing MP3', name: words(m[2] || '') || T('Bài hát', 'Song'), src: `https://zingmp3.vn/embed/${one ? 'song' : 'album'}/${m[3]}?start=true`, height: one ? 200 : 360 };
+            return { app: 'Zing MP3', name: words(m[2] || '') || T('Bài hát', 'Song'), src: `https://zingmp3.vn/embed/${one ? 'song' : 'album'}/${m[3]}?start=true`, height: one ? 200 : 220 };
         }
         if (/^(spotify\.link|on\.soundcloud\.com|deezer\.page\.link)$/.test(host)) return { why: T('Đây là link rút gọn. Hãy mở nó trong trình duyệt rồi chép link đầy đủ.', 'This is a short link. Open it in a browser and copy the full address.') };
         return null;
