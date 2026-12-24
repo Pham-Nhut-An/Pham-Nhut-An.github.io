@@ -214,7 +214,7 @@ const Battleworld = (() => {
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let program = null, u = {};
-    let active = false, t = 0, banged = false, announced = false;
+    let active = false, t = 0, banged = false, announced = false, titled = false;
 
     // Hướng của hành tinh là một ma trận xoay 3x3 (ghi theo hàng), không dùng góc ngang/dọc,
     // nên lật qua hai cực vẫn xoay tiếp được. Kéo chuột xoay quanh trục của màn hình.
@@ -271,7 +271,7 @@ const Battleworld = (() => {
     // Tua ngược: Doctor Strange niệm phép, cảnh chạy lùi về lúc hố đen còn nguyên, rồi sáu hành tinh quay ra
     const CAST = 2.0, BACK = 4.6, UNCHARGE = 1.1, FROM = 9.6;
     const SPELL = { cast: CAST, undone: CAST + BACK + UNCHARGE, total: CAST + BACK + UNCHARGE + 4.2 };
-    let rt = -1, flash = 0, onRebuilt = null;
+    let rt = -1, flash = 0, titleAt = 0, onRebuilt = null;
 
     const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
@@ -306,7 +306,9 @@ const Battleworld = (() => {
         pose = HOME;
         pull = { x: 0, y: 0 };
         fling = { x: 0, y: 0 };
-        t = skip || reduceMotion.matches ? DONE + 3 : -0.7;
+        t = skip || reduceMotion.matches ? DONE : -0.7;
+        Title.prepare();
+        titled = false;
         if (t > 0) banged = true;
         shards = Array.from({ length: 110 }, (_, i) => ({
             ang: Math.random() * Math.PI * 2,
@@ -334,6 +336,7 @@ const Battleworld = (() => {
         onRebuilt = done;
         Skirmish.fadeOut();
         // Vành đai mảnh vỡ đang quay theo t, nên giữ nguyên góc của nó khi kéo t về mốc bắt đầu tua
+        titleAt = t - BANG;
         const k = t - BANG, skip = Math.max(0, k - FROM);
         for (const s of shards) { s.ang += skip * (0.05 + (s.belt ? s.speed : 0)); s.turn = skip * s.spin * 0.2; }
         t = Math.min(t, BANG + FROM);
@@ -362,6 +365,7 @@ const Battleworld = (() => {
             o.ctx.fillStyle = `rgba(255, 250, 238, ${flash * 0.6})`;
             o.ctx.fillRect(0, 0, o.width, o.height);
         }
+        Title.draw(o, titleAt, 1 - smooth(0, 0.8, rt));   // bấm nút giữa lúc tựa phim đang hiện thì cho mờ đi
         Skirmish.drawTimeSpell(o, radius(o.width, o.height), rt, SPELL);
     }
 
@@ -371,7 +375,14 @@ const Battleworld = (() => {
         return { surge: k * 1.5, flare: k * k * 1.6, scale: (1 + 0.10 * k) * (1 - 0.86 * crush), shake: k * k * 7 };
     }
 
+    // Nhường màn hình cho tựa phim: menu và tên tạm mờ đi (xem body.cinema trong index.html)
+    function updateCinema() {
+        const k = t - BANG;
+        document.body.classList.toggle('cinema', active && rt < 0 && k > Title.START - 1 && k < Title.END - 1.6);
+    }
+
     function step(dt, held) {
+        updateCinema();
         if (rt >= 0) {
             stepRewind(dt);
             Skirmish.step(dt, false);
@@ -380,9 +391,10 @@ const Battleworld = (() => {
         if (!active) return;
         t += dt;
         if (!banged && t >= BANG) { banged = true; if (window.Music) Music.boom(); }
+        if (!titled && t >= BANG + Title.START) { titled = true; if (window.Music) Music.boom(0.45); }
         if (!announced && t >= DONE) { announced = true; updatePlanetHUD(false); }
         if (dt > 0) turn(dt, held);
-        if (!reduceMotion.matches) Skirmish.step(dt, t >= DONE);
+        if (!reduceMotion.matches) Skirmish.step(dt, t >= BANG + Title.END);   // chờ tựa phim tan hẳn rồi mới đánh nhau
     }
 
     function drag(dx, dy) {
@@ -415,7 +427,7 @@ const Battleworld = (() => {
         }
         drawShards(o, PR, k);
         Skirmish.draw(o, PR);
-        if (rt < 0) drawTitle(o, k);
+        if (rt < 0) Title.draw(o, k);
         overlay(o);
     }
 
@@ -478,23 +490,6 @@ const Battleworld = (() => {
             c.stroke();
             c.restore();
         }
-    }
-
-    function drawTitle(o, k) {
-        const alpha = smooth(6.6, 7.8, k) * (1 - smooth(10.6, 12, k));
-        if (alpha < 0.01) return;
-        const c = o.ctx, size = Math.min(58, o.width * 0.078);
-        c.save();
-        c.globalAlpha = alpha;
-        c.font = `700 ${size}px "Space Grotesk", sans-serif`;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        if ('letterSpacing' in c) c.letterSpacing = `${size * 0.26}px`;
-        c.shadowColor = 'rgba(0, 0, 0, 0.9)';
-        c.shadowBlur = 26;
-        c.fillStyle = '#ffffff';
-        c.fillText('BATTLEWORLD', o.cx + size * 0.13, o.cy);
-        c.restore();
     }
 
     return {

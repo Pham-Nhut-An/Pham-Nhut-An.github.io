@@ -4,6 +4,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 
 - `index.html`: toàn bộ nội dung và hố đen WebGL.
 - `battleworld.js`: cảnh kết khi cả sáu hành tinh bị nuốt. Mở thẳng bằng `/#battleworld`.
+- `title.js`: tựa phim BATTLEWORLD. Các mốc thời gian nằm ở dòng `IN`, `SWEEP`, `OUT`, `END`.
 - `skirmish.js`: các trận đánh, phép của Doom và cảnh Doctor Strange quay ngược thời gian trên Battleworld. Màu và cặp đấu nằm ở `HEROES`, `FIGHTS` đầu file.
 - `music.js`: trình phát nhạc.
 - `i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.

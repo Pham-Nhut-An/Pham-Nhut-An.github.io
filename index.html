@@ -21,7 +21,7 @@
     <!-- Google Fonts: Space Grotesk, Be Vietnam Pro, JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Cinzel:wght@700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
     <!-- CSS đã build sẵn từ Tailwind (xem README) -->
     <link rel="stylesheet" href="style.css?v=3">
@@ -142,6 +142,12 @@
             opacity: 0;
             pointer-events: none !important;
             transform: translateY(8px);
+        }
+
+        body.cinema .ui-hide-zen {
+            opacity: 0;
+            pointer-events: none !important;
+            transition-duration: 0.9s;
         }
 
         /* Active Nav Pill */
@@ -723,7 +729,8 @@
     <script src="i18n.js?v=4"></script>
     <script src="music.js?v=3"></script>
     <script src="skirmish.js?v=6"></script>
-    <script src="battleworld.js?v=7"></script>
+    <script src="title.js?v=1"></script>
+    <script src="battleworld.js?v=8"></script>
     <script>
         // ======================================================================
         // 1. UI NAVIGATION, THEME, ANGLE & ZEN MODE CONTROLLERS
