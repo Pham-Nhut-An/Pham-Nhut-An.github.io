@@ -12,7 +12,7 @@ const Skirmish = (() => {
         doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
     };
     const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
-    const ENTER = 1.5, ROUNDS = 7, ROUND = 1.45, EXIT = 1.5;
+    const ENTER = 1.5, ROUNDS = 7, ROUND = 1.45, EXIT = 1.9;
     const FIGHT_LEN = ENTER + ROUNDS * ROUND + EXIT, DOOM_LEN = 10;
 
     let event = null, wait = 0, turn = 0, fightNo = 0, clock = 0;
@@ -331,9 +331,19 @@ const Skirmish = (() => {
             let y = -0.12 + 0.44 * Math.sin(hop * 1.25 + f.seed) + 0.05 * Math.sin(t * 2.6 + f.seed);
             if (clash) { const d = Math.sin(smooth(0.05, 0.85, k) * Math.PI); x = mix(x, f.side * swap * 0.07, d); y = mix(y, -0.12, d); }
             const come = smooth(0, ENTER, t);
-            f.s = come * (1 - leave);
-            x = mix(f.side * 0.25, x, come) + f.side * swap * leave * 1.1;
-            y = mix(0.25, y, come) - Math.sin(come * Math.PI) * 0.35 - leave * 1.0;
+            f.s = come * (1 - smooth(0.3, 1, leave) * 0.94) * (leave < 0.985 ? 1 : 0);
+            x = mix(f.side * 0.25, x, come);
+            y = mix(0.25, y, come) - Math.sin(come * Math.PI) * 0.35;
+            // Xong trận thì lượn một vòng rồi lao về lại hành tinh, chỗ đáp lóe sáng
+            const homeX = f.side * swap * 0.38, homeY = f === a ? 0.10 : 0.28;
+            x = mix(x, homeX, leave);
+            y = mix(y, homeY, leave) - Math.sin(leave * Math.PI) * 0.32;
+            if (leave >= 0.985 && !f.landed) {
+                f.landed = true;
+                f.trail = [];
+                burst(homeX, homeY, f.rgb, 14, 0.45);
+                rings.push({ x: homeX, y: homeY, t: 0, rgb: f.rgb, size: 0.16 });
+            }
             f.vx = (x - f.x) * 22;
             f.x = x;
             f.y = y;
