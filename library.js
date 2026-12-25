@@ -6,7 +6,7 @@
 
    Mã truy cập chỉ nằm trong bộ nhớ của trang và hết hạn sau khoảng 1 giờ. Danh sách playlist được giữ lại
    trong trình duyệt này, nên lần sau nghe lại không cần đăng nhập; bấm ↻ mới cần. */
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '50071497549-t6u50gka6fgqhu9abf7s7fvjekpvph4t.apps.googleusercontent.com';
 
 const Library = (() => {
     const SCOPE = 'https://www.googleapis.com/auth/youtube.readonly', API = 'https://www.googleapis.com/youtube/v3/';
