@@ -26,6 +26,9 @@ const Links = (() => {
 
         if (['youtube.com', 'music.youtube.com', 'youtu.be', 'youtube-nocookie.com'].includes(host)) {
             const app = host === 'music.youtube.com' ? 'YouTube Music' : 'YouTube';
+            // Nhiều bài nối nhau: .../watch_videos?video_ids=a,b,c (library.js dùng cho playlist riêng tư)
+            const several = path === '/watch_videos' && (u.searchParams.get('video_ids') || '').split(',').filter(v => /^[\w-]{11}$/.test(v)).slice(0, 100);
+            if (several && several.length) return { app: 'YouTube Music', name: 'Playlist', src: `https://www.youtube.com/embed/${several[0]}?${new URLSearchParams({ autoplay: 1, playsinline: 1, rel: 0, ...(several[1] && { playlist: several.slice(1).join(',') }) })}`, height: 200 };
             const id = v => (/^[\w-]{11}$/.test(v || '') ? v : null);
             const video = id(host === 'youtu.be' ? path.slice(1) : u.searchParams.get('v') || (path.match(/^\/(?:shorts|live|embed)\/([\w-]{11})/) || [])[1]);
             let list = u.searchParams.get('list');
@@ -57,10 +60,12 @@ const Links = (() => {
         return null;
     }
 
+    const box = () => $('link-input');
     const say = text => { $('link-msg').textContent = text; };
     function store() { try { localStorage.setItem('musicLinks', JSON.stringify(saved)); } catch (e) { /* chế độ riêng tư */ } }
 
-    function open(url, title) {
+    // keep: ghi vào danh sách đã mở
+    function open(url, title, keep = true) {
         const x = read(url);
         if (!x || x.why) { say(x ? x.why : T('Chưa nhận ra link này. Dùng được: YouTube, YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3.', 'Link not recognised. Supported: YouTube, YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3.')); return false; }
         say('');
@@ -79,7 +84,7 @@ const Links = (() => {
         current = url;
         if (innerWidth < 640) Music.togglePanel(false);
         const mine = MY_LINKS.some(l => l.url === url), old = saved.find(l => l.url === url);
-        if (!mine && !old) {
+        if (keep && !mine && !old) {
             const item = { url, title: title || x.name };
             saved = [item, ...saved].slice(0, KEEP);
             store();
@@ -96,15 +101,19 @@ const Links = (() => {
         $('link-frame').replaceChildren();
         $('link-player').hidden = true;
         paint();
+        Library.paint();
         Music.paint();
     }
     function submit() {
         const box = $('link-input');
-        if (box.value.trim() && open(box.value)) box.value = '';
+        const text = box.value.trim();
+        if (!text) return;
+        if (!read(text) && !/:\/\/|^\S+\.\S+$/.test(text)) { say(''); Library.search(text); return; }    // không phải link thì là tên bài
+        if (open(text)) box.value = '';
     }
     function paint() {
         const box = $('link-input');
-        box.placeholder = T('Dán link YouTube Music, Apple Music…', 'Paste a YouTube Music, Apple Music… link');
+        box.placeholder = T('Gõ tên bài hoặc dán link', 'Type a song or paste a link');
         box.setAttribute('aria-label', box.placeholder);
         const row = (l, mine) => {
             const x = read(l.url), li = document.createElement('li'), go = document.createElement('button'), name = document.createElement('span'), app = document.createElement('small');
@@ -130,8 +139,8 @@ const Links = (() => {
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-        $('link-input').addEventListener('paste', () => setTimeout(submit, 0));
+        $('link-input').addEventListener('paste', () => setTimeout(() => { if (read(box().value)) submit(); }, 0));
         paint();
     });
-    return { read, open, close, submit, paint, get active() { return !!current; } };
+    return { read, open, close, submit, paint, get active() { return !!current; }, get url() { return current; } };
 })();
