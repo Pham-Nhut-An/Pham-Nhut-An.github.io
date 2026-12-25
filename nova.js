@@ -31,7 +31,7 @@ const Nova = (() => {
 
     // Hệ mới: thêm hành tinh hiếm nếu có, xáo thứ tự quỹ đạo, mỗi hành tinh to nhỏ hơn cũ một chút
     function shuffled() {
-        const specs = [...PLANET_SPECS, ...Comet.take()], last = specs.length - 1;
+        const specs = [...PLANET_SPECS, Exo.next(), ...Comet.take()], last = specs.length - 1;
         const orbits = specs.map((_, i) => [Math.random(), mix(2.05, 4.42 + (last - 5) * 0.06, i / last)]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
         return specs.map((p, i) => ({ ...p, rFactor: orbits[i], radius: p.radius * (0.85 + Math.random() * 0.35) }));
     }

@@ -257,7 +257,7 @@ function createPlanetTexture(type) {
         ctx.restore();
     }
 
-    if (Comet.paint(type, ctx, texW, texH)) return c;     // hành tinh hiếm
+    if (Comet.paint(type, ctx, texW, texH) || Exo.paint(type, ctx, texW, texH)) return c;     // hành tinh hiếm, hành tinh lạ có thật
 
     if (type === 'earth') {
         // Deep rich ocean base
@@ -682,7 +682,7 @@ const PLANET_SPECS = [
 let planets = [];
 let sparks = [];
 let shockwaves = [];
-let remainingPlanets = PLANET_SPECS.length;
+let remainingPlanets = 0;
 
 let hoveredPlanet = null;
 let draggedPlanet = null;
@@ -737,8 +737,15 @@ function updatePlanetHUD(animatePulse = true) {
     }
 }
 
+// Hệ đầu tiên: sáu hành tinh quen thuộc theo thứ tự, chen một hành tinh lạ có thật (exo.js) vào giữa
+function firstSystem() {
+    const specs = [...PLANET_SPECS];
+    specs.splice(2, 0, Exo.next());
+    return specs.map((p, i) => ({ ...p, rFactor: 2.05 + 2.42 * i / (specs.length - 1) }));
+}
+
 // specs: bộ hành tinh, nova.js đưa vào bộ đã xáo trộn
-function initPlanets(specs = PLANET_SPECS) {
+function initPlanets(specs = firstSystem()) {
     planets = [];
     remainingPlanets = specs.length;
 
@@ -983,9 +990,10 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     fxCtx.translate(p.sx, p.sy);
 
     // Spaghettification radial stretch toward Gargantua
-    if (p.stretch > 1.02) {
+    const stretch = p.stretch * (p.shape || 1);
+    if (stretch > 1.02) {
         fxCtx.rotate(angleToBH);
-        fxCtx.scale(p.stretch, 1 / Math.sqrt(p.stretch));
+        fxCtx.scale(stretch, 1 / Math.sqrt(stretch));
         fxCtx.rotate(-angleToBH);
     }
 
@@ -1006,7 +1014,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     // 2. Clipped Planet Sphere with Seamless Spinning Texture
     fxCtx.save();
     fxCtx.beginPath();
-    fxCtx.arc(0, 0, rad, 0, Math.PI * 2);
+    Exo.outline(fxCtx, p, rad, angleToBH);
     fxCtx.clip();
 
     const tex = planetTextures[p.type];
@@ -1101,7 +1109,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
         fxCtx.font = '600 10px "JetBrains Mono", monospace';
         fxCtx.textAlign = 'center';
         fxCtx.fillStyle = '#ffffff';
-        fxCtx.fillText(`${T(...p.name)} • ${T('Kéo vào hố đen', 'Drag into the black hole')}`, 0, -retR - 8);
+        if (!p.fact) fxCtx.fillText(`${T(...p.name)} • ${T('Kéo vào hố đen', 'Drag into the black hole')}`, 0, -retR - 8);
     }
 
     fxCtx.restore();
@@ -1432,6 +1440,7 @@ function animate(now = 0) {
 
         drawPlanet(p, cx, cy, pal, roll, R);
         Comet.drawRare(fxCtx, p);
+        Exo.draw(fxCtx, p, cx, cy);
         Nova.drawMolten(fxCtx, p);
         fxCtx.restore();
 
@@ -1459,11 +1468,13 @@ function animate(now = 0) {
         if (p.state === 'orbiting' && p.depthZ > 0) continue;
         drawPlanet(p, cx, cy, pal, roll, R);
         Comet.drawRare(fxCtx, p);
+        Exo.draw(fxCtx, p, cx, cy);
         Nova.drawMolten(fxCtx, p);
     }
     Nova.drawRubble(fxCtx, cx, cy, R, false);
     Comet.drawSeeds(fxCtx, cx, cy, R);
     Comet.draw(fxCtx);
+    Exo.labels(fxCtx, dt);
 
     // 5. Render Planet-Specific Plasma & Debris Sparks
     fxCtx.save();
