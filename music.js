@@ -132,7 +132,10 @@ const Music = (() => {
     function setVolume(v) {
         volume = v;
         audio.volume = v;
-        if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
+        if (master) {
+            master.gain.cancelScheduledValues(ctx.currentTime);
+            master.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
+        }
         try { localStorage.setItem('volume', v); } catch (e) { /* chế độ riêng tư */ }
     }
 
@@ -145,22 +148,12 @@ const Music = (() => {
 
     // Tiếng nổ, khi đang bật nhạc hoặc bật tiếng
     function boom(level = 1) {
-        if (Sfx.play('boom', { level })) return;    // đã bật tiếng thì sfx.js lo
-        if (!playing || !volume) return;
-        ensureContext();
-        ctx.resume();
-        const at = ctx.currentTime, len = ctx.sampleRate * 3;
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-        const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-        n.buffer = buf;
-        f.type = 'lowpass';
-        f.frequency.setValueAtTime(1400, at);
-        f.frequency.exponentialRampToValueAtTime(60, at + 2.6);
-        g.gain.value = 0.55 * level;
-        n.connect(f).connect(g).connect(master);
-        n.start(at);
-        thump(at, 0.8 * level, 110, 24, 2.4, master);
+        const music = playing && volume > 0;
+        if (!Sfx.play('boom', { level: Sfx.on ? level : level * Math.min(1, 0.4 + volume), force: music })) return;
+        if (music && master) {      // nhạc nhỏ lại nhường chỗ cho vụ nổ rồi to dần lên
+            master.gain.setTargetAtTime(volume * 0.15, ctx.currentTime, 0.03);
+            master.gain.setTargetAtTime(volume, ctx.currentTime + 1.4, 0.9);
+        }
     }
 
     function paint() {

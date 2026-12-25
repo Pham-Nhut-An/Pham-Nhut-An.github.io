@@ -3,7 +3,7 @@
    Gọi Sfx.play('tên', { x, level }): x là vị trí trái/phải (-1..1), level là độ to. Thêm tiếng mới thì thêm vào SOUNDS.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Sfx = (() => {
-    let ctx = null, out, echo, noise, on = false;
+    let ctx = null, out, echo, noise, blast, on = false;
     const last = {};
     try { on = localStorage.getItem('sfx') === '1'; } catch (e) { /* chế độ riêng tư */ }
 
@@ -25,6 +25,7 @@ const Sfx = (() => {
             const wet = ctx.createGain();
             wet.gain.value = 0.35;
             echo.connect(wet).connect(out);
+            blast = blastBus();
             noise = ctx.createBuffer(1, rate * 3, rate);
             const n = noise.getChannelData(0);
             for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
@@ -33,21 +34,46 @@ const Sfx = (() => {
         return true;
     }
 
+    // Đường riêng cho vụ nổ: bóp méo nhẹ để tiếng trầm vẫn nghe được trên loa điện thoại, dội vào một không gian rất rộng,
+    // không đi qua bộ nén chung vì bộ nén làm cú đập đầu bị xẹp
+    function blastBus() {
+        const rate = ctx.sampleRate, input = ctx.createGain(), shape = ctx.createWaveShaper(), hall = ctx.createConvolver(), wet = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+        shape.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 3.2));
+        shape.oversample = '2x';
+        const room = ctx.createBuffer(2, rate * 5, rate);
+        for (let ch = 0; ch < 2; ch++) {
+            const d = room.getChannelData(ch);
+            for (let i = 0, low = 0; i < d.length; i++) {
+                const k = i / d.length;
+                low += (Math.random() * 2 - 1 - low) * (0.5 * Math.pow(1 - k, 2) + 0.02);      // càng về sau càng đục
+                d[i] = low * Math.pow(1 - k, 2.6);
+            }
+        }
+        hall.buffer = room;
+        wet.gain.value = 0.7;
+        Object.entries({ threshold: -4, knee: 3, ratio: 14, attack: 0.002, release: 0.16 }).forEach(([k, v]) => { limit[k].value = v; });
+        input.gain.value = 0.5;
+        input.connect(shape).connect(limit).connect(ctx.destination);
+        shape.connect(hall).connect(wet).connect(limit);
+        return input;
+    }
+
     // Đường tiếng: to lên trong attack giây rồi nhỏ dần, lệch trái phải theo x
-    function lane(at, dur, peak, attack, x) {
+    function lane(at, dur, peak, attack, x, bus) {
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, at);
         g.gain.linearRampToValueAtTime(peak, at + attack);
         g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
         let end = g;
         if (ctx.createStereoPanner) { end = ctx.createStereoPanner(); end.pan.value = Math.max(-0.8, Math.min(0.8, x)); g.connect(end); }
+        if (bus) { end.connect(bus); return g; }
         end.connect(out);
         end.connect(echo);
         return g;
     }
 
     // Tiếng gió, tiếng nổ: nhiễu trắng qua bộ lọc trượt từ tần số f0 tới f1
-    function hiss(at, dur, peak, f0, f1, { type = 'bandpass', q = 1, attack = 0.01, x = 0 } = {}) {
+    function hiss(at, dur, peak, f0, f1, { type = 'bandpass', q = 1, attack = 0.01, x = 0, bus } = {}) {
         const s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
         s.buffer = noise;
         s.loop = true;
@@ -55,29 +81,44 @@ const Sfx = (() => {
         f.Q.value = q;
         f.frequency.setValueAtTime(f0, at);
         f.frequency.exponentialRampToValueAtTime(f1, at + dur);
-        s.connect(f).connect(lane(at, dur, peak, attack, x));
+        s.connect(f).connect(lane(at, dur, peak, attack, x, bus));
         s.start(at, Math.random() * 2);
         s.stop(at + dur + 0.05);
     }
 
     // Một nốt trượt từ f0 tới f1
-    function tone(at, dur, peak, f0, f1, { wave = 'sine', attack = 0.005, x = 0 } = {}) {
+    function tone(at, dur, peak, f0, f1, { wave = 'sine', attack = 0.005, x = 0, bus } = {}) {
         const o = ctx.createOscillator();
         o.type = wave;
         o.frequency.setValueAtTime(f0, at);
         o.frequency.exponentialRampToValueAtTime(f1, at + dur);
-        o.connect(lane(at, dur, peak, attack, x));
+        o.connect(lane(at, dur, peak, attack, x, bus));
         o.start(at);
         o.stop(at + dur + 0.05);
     }
 
     const SOUNDS = {
         boom(t, x, v) {
-            hiss(t, 2.4, 0.9 * v, 1500, 55, { type: 'lowpass', x });
-            tone(t, 1.8, 1.0 * v, 120, 24, { x });
+            const bus = blast;
+            hiss(t, 0.12, 1.6 * v, 5200, 1500, { type: 'highpass', attack: 0.001, x, bus });       // tiếng "rắc" xé tai lúc đầu
+            tone(t, 0.32, 2.0 * v, 230, 42, { attack: 0.002, x, bus });                            // cú đập
+            tone(t + 0.02, 2.6, 1.3 * v, 64, 27, { attack: 0.02, x, bus });                        // trầm kéo dài
+            tone(t, 0.9, 0.5 * v, 120, 48, { wave: 'triangle', attack: 0.004, x, bus });           // để loa nhỏ cũng nghe ra trầm
+            hiss(t, 1.3, 2.0 * v, 3800, 90, { type: 'lowpass', attack: 0.003, x, bus });           // khối lửa bung ra
+            tone(t + 0.15, 0.5, 1.2 * v, 120, 34, { attack: 0.004, x, bus });                      // cú đập thứ hai, cho vụ nổ to ra
+            hiss(t + 0.15, 1.8, 1.0 * v, 1500, 70, { type: 'lowpass', attack: 0.01, x, bus });
+            hiss(t + 0.2, 5, 1.1 * v, 170, 45, { type: 'lowpass', q: 2, attack: 0.5, x, bus });    // đất đá rền lâu dần
+            for (let i = 0; i < 26; i++) {                                                         // mảnh vụn lách tách bay ra hai bên
+                const at = t + 0.25 + Math.pow(Math.random(), 1.6) * 2.6;
+                hiss(at, 0.04 + Math.random() * 0.1, (0.1 + Math.random() * 0.28) * v, 900 + Math.random() * 3200, 500, { q: 2, attack: 0.002, x: Math.random() * 1.6 - 0.8, bus });
+            }
         },
         ready(t, x, v) { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.07, 0.6, 0.15 * v, f, f, { wave: 'triangle', x })); },
-        implode(t, x, v) {      // hút ngược: tiếng dâng dần rồi tắt phụt
+        implode(t, x, v) {      // hút ngược: tiếng dâng dần rồi tắt phụt, im hẳn một nhịp để cú nổ nghe to hơn
+            out.gain.setValueAtTime(0.7, t + 2.6);
+            out.gain.linearRampToValueAtTime(0.0001, t + 2.68);
+            out.gain.setValueAtTime(0.0001, t + 3.0);
+            out.gain.linearRampToValueAtTime(0.7, t + 3.2);
             hiss(t, 2.6, 0.8 * v, 140, 5200, { q: 0.9, attack: 2.45, x });
             tone(t, 2.6, 0.55 * v, 240, 30, { wave: 'sawtooth', attack: 2.3, x });
         },
@@ -107,9 +148,9 @@ const Sfx = (() => {
         }
     };
 
-    // Trả về true khi có phát tiếng
-    function play(name, { x = 0, level = 1 } = {}) {
-        if (!on || document.hidden || !wake()) return false;
+    // Trả về true khi có phát tiếng. force: phát cả khi nút tiếng đang tắt (vụ nổ khi đang nghe nhạc)
+    function play(name, { x = 0, level = 1, force = false } = {}) {
+        if ((!on && !force) || document.hidden || !wake()) return false;
         const t = ctx.currentTime;
         if (ctx.state !== 'running' && t === 0 && !navigator.userActivation?.hasBeenActive) return false;   // chưa được phép phát
         if (t - (last[name] ?? -1) < 0.045) return true;
