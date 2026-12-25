@@ -143,8 +143,9 @@ const Music = (() => {
         if (list.length > first) { index = first; play(); }
     }
 
-    // Tiếng nổ của hố đen, chỉ khi đang bật nhạc
+    // Tiếng nổ, khi đang bật nhạc hoặc bật tiếng
     function boom(level = 1) {
+        if (Sfx.play('boom', { level })) return;    // đã bật tiếng thì sfx.js lo
         if (!playing || !volume) return;
         ensureContext();
         ctx.resume();

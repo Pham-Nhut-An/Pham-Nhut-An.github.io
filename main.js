@@ -20,6 +20,7 @@ const PANEL_TITLES = {
 
 // Các dòng chữ do JavaScript ghi, gọi lại mỗi khi đổi ngôn ngữ
 function refreshDynamicText() {
+    Sfx.paint();
     Music.paint();
     Links.paint();
     Library.paint();
@@ -922,7 +923,7 @@ function handlePointerMove(clientX, clientY) {
 
     if (Battleworld.active) {
         if (mouse.down) Battleworld.drag(pointer.vx, pointer.vy);
-        fxCanvas.style.cursor = mouse.down ? 'grabbing' : Duel.active ? 'crosshair' : Skirmish.hover(clientX, clientY) ? 'pointer' : 'grab';
+        fxCanvas.style.cursor = mouse.down ? 'grabbing' : Duel.active || Eclipse.active ? 'crosshair' : Skirmish.hover(clientX, clientY) ? 'pointer' : 'grab';
         return;
     }
     if (draggedPlanet) {
@@ -1241,7 +1242,7 @@ function animate(now = 0) {
 
     // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
     const minDim = Math.min(width, height);
-    const shake = charge ? charge.shake : reduceShake.matches ? 0 : Incursion.shake();
+    const shake = charge ? charge.shake : reduceShake.matches ? 0 : Incursion.active ? Incursion.shake() : Skirmish.shake();
     const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
     const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const R = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03) * (charge ? charge.scale : 1);
@@ -1574,9 +1575,45 @@ function animate(now = 0) {
 // NÚT BẤM: thẻ có data-act="tênHàm" hoặc data-act="tênHàm:giá trị" thì gọi hàm tương ứng.
 // Không dùng onclick="..." trong HTML, vì chính sách bảo mật (CSP) của trang chặn hết mã viết thẳng vào thẻ.
 // ======================================================================
+// Mật mã ẩn: gõ chữ khi đang ở trang chủ (không gõ trong ô nhập). Tên nhân vật (thor, cap, loki...) gọi nhân vật đó ra đánh,
+// doom gọi phép xanh; sao: mưa thiên thạch, sen: kén cứu sinh, trum: Nguyệt Thực.
+const SECRETS = {
+    sao: () => Sky.shower(12),
+    sen: () => Sky.lotusPod(),
+    trum: () => Skirmish.summon('boss')
+};
+let typed = '', typedAt = 0;
+function secret(word) {
+    if (!Battleworld.done || Duel.active || Eclipse.active || reduceShake.matches) return false;
+    if (SECRETS[word]) SECRETS[word](); else if (!Skirmish.summon(word)) return false;
+    Sfx.play('ready', { level: 0.6 });
+    return true;
+}
+window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key) || activePanel !== 'home' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.timeStamp - typedAt > 1500) typed = '';
+    typedAt = e.timeStamp;
+    typed = (typed + e.key.toLowerCase()).slice(-10);
+    const words = [...Object.keys(SECRETS), ...Object.keys(Skirmish.kit.HEROES)].filter(w => typed.endsWith(w));
+    if (words.length && secret(words.sort((a, b) => b.length - a.length)[0])) typed = '';
+});
+// Điện thoại không có bàn phím: chạm nhanh năm lần vào tên thì ra một bất ngờ
+let knocks = 0, knockedAt = 0;
+function knock() {
+    const now = performance.now();
+    knocks = now - knockedAt < 700 ? knocks + 1 : 1;
+    knockedAt = now;
+    if (knocks < 5) return;
+    knocks = 0;
+    const words = Object.keys(SECRETS);
+    secret(words[Math.floor(Math.random() * words.length)]);
+}
+
 const ACTIONS = {
     openPanel, filterGear, copyEmail, replayOpening, skipOpening, toggleDiskAngle, toggleTheme, toggleZenMode,
     toggleLanguage: () => toggleLanguage(),
+    'Sfx.toggle': () => Sfx.toggle(),
+    knock,
     'Links.close': () => Links.close(),
     'Music.next': step => Music.next(step ? +step : 1),
     'Music.toggle': () => Music.toggle(),

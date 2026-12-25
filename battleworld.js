@@ -417,6 +417,17 @@ const Battleworld = (() => {
         pull.y += dy / PR;
     }
 
+    // Gắn một điểm đang thấy trên màn hình vào bề mặt hành tinh, rồi tìm lại chỗ của nó sau khi hành tinh xoay
+    const turned = () => mul(pose, axisAngle(0, 0, 1, tilt));
+    function pin(x, y) {
+        const m = turned(), z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+        return [0, 3, 6].map(r => m[r] * x - m[r + 1] * y + m[r + 2] * z);
+    }
+    function unpin(s) {
+        const m = turned(), n = [0, 1, 2].map(i => m[i] * s[0] + m[i + 3] * s[1] + m[i + 6] * s[2]);
+        return { x: n[0], y: -n[1], z: n[2] };
+    }
+
     const radius = (w, h) => Math.min(Math.min(w, h) * 0.36, h * 0.255);
 
     function render(gl, o) {
@@ -429,7 +440,7 @@ const Battleworld = (() => {
             gl.uniform1f(u.uRadius, PR * o.dpr);
             gl.uniform1f(u.uTime, o.time);
             gl.uniform1f(u.uT, k);
-            const m = mul(pose, axisAngle(0, 0, 1, tilt));
+            const m = turned();
             gl.uniformMatrix3fv(u.uRot, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
             gl.uniform1f(u.uTheme, o.theme);
             gl.uniform1f(u.uBirth, green ? 1 - smooth(4.6, 8.2, k) : 0);
@@ -506,7 +517,7 @@ const Battleworld = (() => {
     }
 
     return {
-        init, start, stop, rewind, overlay, step, drag, render, chargeState, radius,
+        init, start, stop, rewind, overlay, step, drag, render, chargeState, radius, pin, unpin,
         get active() { return active; },
         get exploded() { return active && banged; },
         get done() { return active && announced && rt < 0; },

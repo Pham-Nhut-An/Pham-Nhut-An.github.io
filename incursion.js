@@ -269,7 +269,7 @@ const Incursion = (() => {
     const mix = (a, b, k) => a + (b - a) * k;
     const clamp01 = v => Math.max(0, Math.min(1, v));
     let program = null, u = {}, map = null, glRef = null;
-    let active = false, t = 0, dir = 1, cues = [], rocks = [], onDone = null;
+    let active = false, t = 0, dir = 1, cues = [], noises = [], rocks = [], onDone = null;
 
     function init(gl, vertSource, spare) {
         const make = (type, src) => {
@@ -382,6 +382,12 @@ const Incursion = (() => {
         dir = 1;
         onDone = done;
         cues = [[RIFT, 0.3], [ARRIVE + 0.4, 0.25], [PUSH, 0.4], [WRECKED[1], 0.45], [WRECKED[2], 0.45], [FIRE, 0.4], [BLAST, 0.9], [FAIL, 0.4], [TOUCH, 0.9], [CRUSH, 0.5]];
+        noises = [
+            [RIFT, 'crack', 1], [RIFT + 0.75, 'crack', 0.7], [RIFT + 1.5, 'crack', 0.6], [SHIP, 'thrust', 1], [SHIP + 3, 'thrust', 0.7],
+            [PUSH - 1.5, 'charge', 0.8], [PUSH, 'cannon', 0.9], [BETRAY, 'alarm', 1], [STRIKE, 'swing', 1], [STRIKE + 0.7, 'swing', 1],
+            [WRECKED[1], 'hit', 1], [WRECKED[2], 'hit', 1], [FIRE - 1.6, 'charge', 1], [FIRE, 'cannon', 1], [FALL, 'whoosh', 1.2], [FALL + 1.6, 'whoosh', 1.4],
+            [HOLD, 'strain', 1], [FAIL, 'crack', 1], [CRUSH - 1.2, 'gather', 0.9]
+        ].sort((a, b) => a[0] - b[0]);
         makeRocks();
         return true;
     }
@@ -391,6 +397,7 @@ const Incursion = (() => {
         if (!start(done)) return false;
         t = END;
         dir = -1;
+        Sfx.play('gather', { level: 0.6 });
         return true;
     }
 
@@ -408,6 +415,10 @@ const Incursion = (() => {
         while (cues.length && t >= cues[0][0]) {
             const [, level] = cues.shift();
             if (window.Music) Music.boom(level);
+        }
+        while (noises.length && t >= noises[0][0]) {
+            const [at, name, level] = noises.shift();
+            if (t - at < 0.3) Sfx.play(name, { level });
         }
         if (t >= END) { stop(); onDone(); }
     }

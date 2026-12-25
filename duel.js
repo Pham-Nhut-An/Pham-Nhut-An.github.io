@@ -2,6 +2,7 @@
    Bấm vào nhân vật nào thì Skirmish gọi Duel.start với nhân vật đó.
    Máy tính: bay theo chuột hoặc WASD, bấm chuột hoặc Space để đánh, chuột phải hoặc Shift để đỡ, Esc để thôi.
    Điện thoại: kéo ngón tay để bay, giữ hai nút Đánh và Đỡ.
+   Đánh trúng và đỡ được thì đầy thanh năng lượng, đầy rồi bấm E (hoặc nút Tuyệt chiêu) để tung chiêu, xem finisher.js.
    Tọa độ tính theo bán kính hành tinh, gốc là tâm hành tinh.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Duel = (() => {
@@ -9,11 +10,14 @@ const Duel = (() => {
     const STRIKE = 0.7, IMPACT = 0.35, REST = 0.22;      // một đòn dài 0.7 giây, chạm đích ở 0.35
     const RANGE = 1.25, HIT = 0.19, SPEED = 1.9, FOE_SPEED = 1.3, WINDUP = 0.42;
     const IDLE = 25, END = 2.6, QUIT = 1.6;
+    const GAIN = 17, GAIN_GUARD = 14, GAIN_HURT = 6;     // năng lượng (trên 100) mỗi lần đánh trúng, đỡ được, bị trúng
+    const ULT = 1.9, ULT_DAMAGE = 24, GATHER = 0.6;      // tuyệt chiêu: gồng 0.6 giây rồi tung
 
     let on = false, me = null, foe = null, all = [], fx = null, view = null;
     let ending = -1, winner = null, idle = 0;
+    let power = 0, ult = -1;                             // ult: giây kể từ lúc bấm tuyệt chiêu, -1 là không
     let think = 0, orbit = 0, orbitDir = 1, dodge = 0, block = 0;
-    const input = { keys: new Set(), mouse: null, finger: null, byKeys: false, hit: false, guard: false };
+    const input = { keys: new Set(), mouse: null, finger: null, byKeys: false, hit: false, guard: false, ult: false };
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -29,13 +33,17 @@ const Duel = (() => {
         foe = pair[1 - index];
         for (const f of pair) Object.assign(f, { hp: HP, shown: HP, u: 0, v: 0, act: null, cool: 0.4, up: 0, wind: 0, hurt: 0, landed: false, from: null });
         foe.cool = 1.6;
-        ending = -1; winner = null; idle = 0; dodge = block = 0; think = 0;
+        ending = -1; winner = null; idle = 0; dodge = block = 0; think = 0; power = 0; ult = -1;
         orbit = Math.atan2(foe.y - me.y, foe.x - me.x);
-        input.keys.clear();
-        Object.assign(input, { mouse: null, finger: null, byKeys: false, hit: false, guard: false });
+        clearInput();
         on = true;
         if (document.activeElement) document.activeElement.blur();
         paint();
+    }
+
+    function clearInput() {
+        input.keys.clear();
+        Object.assign(input, { mouse: null, finger: null, byKeys: false, hit: false, guard: false, ult: false });
     }
 
     function stop() {
@@ -46,19 +54,21 @@ const Duel = (() => {
 
     function finish(who) {
         ending = 0;
+        ult = -1;
         winner = who;
         for (const f of all) { f.act = null; f.wind = 0; f.up = 0; f.from = null; }
         paint();
     }
 
     function paint() {
-        document.body.classList.toggle('dueling', on);
-        el('duel-ui').classList.toggle('done', ending >= 0);
+        document.body.classList.toggle('dueling', on || Eclipse.active);
+        el('duel-ui').classList.toggle('done', !fighting());
         updatePlanetHUD(false);
     }
 
     const hint = () => {
         if (!on) return '';
+        if (power >= 100 && ending < 0) return touch() ? T('Đầy năng lượng! Bấm nút Tuyệt chiêu', 'Fully charged! Tap Finisher') : T('Đầy năng lượng! Bấm E để tung tuyệt chiêu', 'Fully charged! Press E for the finisher');
         if (ending >= 0) return T('Hai nhân vật bay về Battleworld…', 'Both return to Battleworld…');
         return touch() ? T('Kéo ngón tay để bay • Giữ nút để đánh, đỡ', 'Drag to fly • Hold the buttons to fight')
             : T('Chuột hoặc WASD: bay • Bấm chuột hoặc Space: đánh • Chuột phải hoặc Shift: đỡ', 'Mouse or WASD: fly • Click or Space: attack • Right-click or Shift: guard');
@@ -69,6 +79,7 @@ const Duel = (() => {
         let dx = other.x + other.u * IMPACT * lead - f.x, dy = other.y + other.v * IMPACT * lead - f.y;
         const d = Math.hypot(dx, dy) || 1, k = Math.min(1, RANGE / d);
         f.act = { t: 0, done: false, x: f.x + dx * k, y: f.y + dy * k };    // điểm nhắm đứng yên, nên bay đi là né được
+        Sfx.play('swing', { x: f.x / 2, level: 0.7 });
         if (other === foe) {
             const r = Math.random();
             if (r < 0.36) dodge = 0.36; else if (r < 0.6) block = 0.6;
@@ -80,6 +91,9 @@ const Duel = (() => {
         if (Math.hypot(other.x - a.x, other.y - a.y) > HIT) { fx.burst(a.x, a.y, f.rgb, 6, 0.5); return; }
         const near = Math.hypot(other.x - f.x, other.y - f.y) < 0.42 ? CLOSE_BONUS : 1;
         const saved = other.up > 0.5;
+        gain(f === me ? GAIN * (saved ? 0.4 : 1) : saved ? GAIN_GUARD : GAIN_HURT);
+        Sfx.play(saved ? 'guard' : 'hit', { x: other.x / 2 });
+        if (!saved) fx.jolt(3 * near);
         other.hp = Math.max(0, other.hp - (f === me ? MY_DAMAGE : FOE_DAMAGE) * near * (saved ? GUARDED : 1));
         other.hurt = saved ? 0.3 : 1;
         const d = Math.hypot(other.x - f.x, other.y - f.y) || 1, push = saved ? 0.4 : 1.5;
@@ -87,12 +101,52 @@ const Duel = (() => {
         other.v += (other.y - f.y) / d * push;
         fx.burst(other.x, other.y, f.rgb, saved ? 10 : 24, near > 1 ? 1.4 : 1);
         fx.ring(other.x, other.y, saved ? other.rgb : f.rgb, saved ? 0.2 : 0.32 * near);
-        if (!other.hp) {
-            fx.burst(other.x, other.y, other.rgb, 40, 1.7);
-            fx.ring(other.x, other.y, f.rgb, 0.8);
-            if (window.Music) Music.boom(0.5);
-            finish(f);
+        if (!other.hp) knockOut(f, other);
+    }
+
+    function knockOut(f, other) {
+        fx.burst(other.x, other.y, other.rgb, 40, 1.7);
+        fx.ring(other.x, other.y, f.rgb, 0.8);
+        fx.jolt(10);
+        Music.boom(0.5);
+        finish(f);
+    }
+
+    function gain(n) {
+        const full = power >= 100;
+        power = Math.min(100, power + n);
+        if (!full && power >= 100) { Sfx.play('ready'); updatePlanetHUD(false); }
+    }
+
+    function unleash() {
+        power = 0;
+        ult = 0;
+        for (const f of all) { f.act = null; f.wind = 0; }
+        me.up = 0;
+        Sfx.play('gather', { x: me.x / 2 });
+        updatePlanetHUD(false);
+    }
+
+    // Lúc tung tuyệt chiêu: hai nhân vật gần như đứng yên, chỉ chiêu là chạy
+    function stepUlt(dt) {
+        const hitAt = GATHER + (ULT - GATHER) * Finisher.HIT, before = ult;
+        ult += dt;
+        steer(me, 0, 0, dt);
+        steer(foe, 0, 0, dt);
+        if (before < GATHER && ult >= GATHER) Sfx.play('ray', { x: me.x / 2, level: 0.6 });
+        if (before < hitAt && ult >= hitAt) {
+            const d = Math.hypot(foe.x - me.x, foe.y - me.y) || 1;
+            foe.hp = Math.max(0, foe.hp - ULT_DAMAGE);
+            foe.hurt = 1;
+            foe.u = (foe.x - me.x) / d * 2.6;
+            foe.v = (foe.y - me.y) / d * 2.6;
+            fx.burst(foe.x, foe.y, me.rgb, 70, 1.9);
+            fx.ring(foe.x, foe.y, me.rgb, 1.2);
+            fx.jolt(20);
+            Sfx.play('blast', { x: foe.x / 2 });
+            if (!foe.hp) { knockOut(me, foe); return; }
         }
+        if (ult >= ULT) { ult = -1; foe.cool = Math.max(foe.cool, 0.8); }
     }
 
     function steer(f, u, v, dt, grip = 7) {
@@ -107,19 +161,28 @@ const Duel = (() => {
         return d > 0.004 ? [dx / d * s, dy / d * s] : [0, 0];
     }
 
-    function drive(dt) {
+    // Hướng bay và nút đang giữ, dùng chung với eclipse.js
+    function heading(f, top) {
         const held = c => input.keys.has(c);
         const kx = (held('KeyD') || held('ArrowRight') ? 1 : 0) - (held('KeyA') || held('ArrowLeft') ? 1 : 0);
         const ky = (held('KeyS') || held('ArrowDown') ? 1 : 0) - (held('KeyW') || held('ArrowUp') ? 1 : 0);
         const guarding = input.guard || held('ShiftLeft') || held('ShiftRight');
-        const speed = SPEED * (guarding ? 0.45 : 1), goal = input.finger || (input.byKeys ? null : input.mouse);
+        const speed = top * (guarding ? 0.45 : 1), goal = input.finger || (input.byKeys ? null : input.mouse);
         let go = [0, 0];
         if (kx || ky) { const n = Math.hypot(kx, ky); go = [kx / n * speed, ky / n * speed]; }
-        else if (goal && view) go = toward(me, (goal.x - view.cx) / view.PR, (goal.y - view.cy) / view.PR, speed);
-        steer(me, go[0], go[1], dt);
+        else if (goal && view) go = toward(f, (goal.x - view.cx) / view.PR, (goal.y - view.cy) / view.PR, speed);
+        const hit = input.hit || held('Space');
+        return { x: go[0], y: go[1], guard: guarding, hit, busy: !!(kx || ky || hit || guarding) };
+    }
+
+    function drive(dt) {
+        const go = heading(me, SPEED), guarding = go.guard;
+        steer(me, go.x, go.y, dt);
         me.up = clamp(me.up + (guarding && !me.act ? dt : -dt) * 8, 0, 1);
-        if ((input.hit || held('Space')) && !guarding && !me.act && me.cool <= 0) launch(me, foe, 0.6);
-        idle = kx || ky || input.hit || guarding || held('Space') ? 0 : idle + dt;
+        if (go.hit && !guarding && !me.act && me.cool <= 0) launch(me, foe, 0.6);
+        idle = go.busy ? 0 : idle + dt;
+        if (input.ult && power >= 100) unleash();
+        input.ult = false;
     }
 
     // Máy: lượn quanh người chơi, gồng một nhịp rồi mới ra đòn để người chơi kịp né hay đỡ
@@ -175,10 +238,10 @@ const Duel = (() => {
         if (activePanel !== 'home') return false;       // đang mở bảng nội dung thì tạm dừng
         dt = Math.min(dt, 0.05);
         if (ending < 0) {
-            drive(dt);
-            drone(dt);
+            if (ult < 0) drive(dt);
+            if (ult >= 0) stepUlt(dt); else drone(dt);
             const b = bounds();
-            for (const f of all) {
+            if (ending < 0) for (const f of all) {
                 f.x = clamp(f.x + f.u * dt, b.x0, b.x1);
                 f.y = clamp(f.y + f.v * dt, b.y0, b.y1);
                 f.s += (1.3 - f.s) * Math.min(1, dt * 4);
@@ -220,6 +283,8 @@ const Duel = (() => {
         c.save();
         c.translate(o.cx, o.cy);
         c.scale(PR, PR);
+        const dark = ult < 0 ? 0 : smooth(0, 0.3, ult) * (1 - smooth(ULT - 0.5, ULT, ult));
+        if (dark > 0.01) { c.fillStyle = `rgba(2, 3, 12, ${0.62 * dark})`; c.fillRect(-12, -12, 24, 24); }
         c.globalCompositeOperation = 'lighter';
         for (const f of all) pen.drawTrail(c, f);
         for (const f of all) {
@@ -227,7 +292,7 @@ const Duel = (() => {
             const other = f === me ? foe : me;
             c.save();
             if (f.spin) { c.translate(f.x, f.y); c.rotate(f.spin); c.translate(-f.x, -f.y); }
-            pen.drawFigure(c, f, f.act || f.wind ? 1 : 0, f.up);
+            pen.drawFigure(c, f, f.act || f.wind || (ult >= 0 && f === me) ? 1 : 0, f.up);
             c.restore();
             c.globalCompositeOperation = 'lighter';
             if (f.up > 0.05) pen.drawGuard(c, f, f.up * 0.5);
@@ -235,9 +300,43 @@ const Duel = (() => {
             if (f.hurt > 0.02) pen.orb(c, f.x, f.y, 0.22, [255, 70, 60], f.hurt * 0.7);
             if (f.act) pen.drawAttack(c, f, { x: f.act.x, y: f.act.y, dir: 0 }, clamp(f.act.t / STRIKE, 0, 1), other);
         }
+        if (ult >= 0) {
+            c.globalCompositeOperation = 'lighter';
+            const k = clamp(ult / GATHER, 0, 1), fade = 1 - smooth(GATHER, GATHER + 0.4, ult);
+            pen.orb(c, me.x, me.y, 0.15 + 0.35 * k, me.rgb, 0.8 * k * fade);
+            for (let i = 0; i < 14; i++) {      // năng lượng hút về phía nhân vật
+                const q = i * 2.4, r = 0.9 * (1 - (ult * 1.6 + i * 0.13) % 1);
+                pen.orb(c, me.x + Math.cos(q) * r, me.y + Math.sin(q) * r, 0.05, me.rgb, fade);
+            }
+            if (ult > GATHER) Finisher.draw(c, me, foe, (ult - GATHER) / (ULT - GATHER), pen);
+        }
         c.restore();
+        if (dark > 0.01) drawMove(o, dark);
         const alive = ending < 0 ? 1 : 1 - smooth(0.2, 0.9, ending);
         for (const f of all) drawBar(o, PR, f, alive, pen);
+    }
+
+    function drawMove(o, alpha) {
+        const c = o.ctx, size = Math.min(44, o.width * 0.085), y = o.height * 0.79, slide = (1 - smooth(0, 0.35, ult)) * 60;
+        c.save();
+        c.globalAlpha *= alpha;
+        c.textAlign = 'center';
+        c.font = `700 ${size}px "Be Vietnam Pro", sans-serif`;
+        c.shadowColor = `rgb(${me.rgb})`;
+        c.shadowBlur = 26;
+        c.fillStyle = '#fff';
+        c.fillText(Finisher.name(me), o.width / 2 - slide, y);
+        c.restore();
+    }
+
+    // Thanh năng lượng, đầy thì nhấp nháy
+    function meter(c, x, y, W, k) {
+        c.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        c.fillRect(x - W / 2 - 1, y - 1, W + 2, 5);
+        c.fillStyle = k >= 1 ? (performance.now() % 400 < 200 ? '#fff' : '#ffd86e') : '#6ee7ff';
+        c.fillRect(x - W / 2, y, W * k, 3);
+        const b = el('duel-ult');
+        if (b.classList.contains('full') !== k >= 1) b.classList.toggle('full', k >= 1);
     }
 
     function drawBar(o, PR, f, alpha, pen) {
@@ -251,12 +350,14 @@ const Duel = (() => {
         c.fillRect(x - W / 2, y, W * f.shown / HP, 5);
         c.fillStyle = f.hp > 30 ? `rgb(${f.rgb})` : '#ff4a3d';
         c.fillRect(x - W / 2, y, W * f.hp / HP, 5);
+        if (f === me) meter(c, x, y + 8, W, power / 100);
         c.restore();
         pen.drawLabel(o, PR, { ...f, name: f === me ? T('BẠN · ', 'YOU · ') + f.name : f.name, y: (y - 6 - o.cy) / PR + 0.17 }, alpha);
     }
 
     // ---------------------------------------------------------------- điều khiển
-    const playing = () => on && ending < 0 && activePanel === 'home';
+    const fighting = () => (on && ending < 0) || Eclipse.playing;
+    const playing = () => fighting() && activePanel === 'home';
 
     // Ngón tay che mất nhân vật nên cho nhân vật bay phía trên ngón tay một chút
     const place = e => {
@@ -264,6 +365,10 @@ const Duel = (() => {
         else input.finger = { id: e.pointerId, x: e.clientX, y: e.clientY - 56 };
         idle = 0;
     };
+
+    function quit() {
+        if (Eclipse.active) Eclipse.quit(); else if (on && ending < 0) finish(null);
+    }
 
     function listen(canvas) {
         canvas.addEventListener('pointerdown', e => {
@@ -283,11 +388,12 @@ const Duel = (() => {
         };
         window.addEventListener('pointerup', lift);
         window.addEventListener('pointercancel', lift);
-        canvas.addEventListener('contextmenu', e => { if (on) e.preventDefault(); });
+        canvas.addEventListener('contextmenu', e => { if (on || Eclipse.active) e.preventDefault(); });
         window.addEventListener('blur', () => { input.keys.clear(); input.hit = input.guard = false; input.finger = null; });
         window.addEventListener('keydown', e => {
             if (!playing() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-            if (e.code === 'Escape') { finish(null); return; }
+            if (e.code === 'Escape') { quit(); return; }
+            if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) input.ult = true; return; }
             if (!/^(Key[WASD]|Arrow\w+|Space|Shift\w+)$/.test(e.code)) return;
             e.preventDefault();
             if (/^(Key|Arrow)/.test(e.code)) input.byKeys = true;
@@ -300,8 +406,12 @@ const Duel = (() => {
             for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { input[key] = false; });
             b.addEventListener('contextmenu', e => e.preventDefault());
         }
-        el('duel-quit').addEventListener('click', () => { if (on && ending < 0) finish(null); });
+        el('duel-ult').addEventListener('pointerdown', e => { e.preventDefault(); input.ult = true; });
+        el('duel-quit').addEventListener('click', quit);
     }
 
-    return { start, stop, step, draw, hint, listen, get active() { return on; }, get state() { return { me, foe, ending, winner, input }; } };
+    return { start, stop, step, draw, hint, listen, get active() { return on; }, get slow() { return ult >= 0 ? 0.45 : 1; },
+        controls: { input, heading, bounds, meter, paint, reset: clearInput, set view(v) { view = v; } },
+        get state() { return { me, foe, ending, winner, input, ult, get power() { return power; }, set power(v) { power = v; } }; }
+    };
 })();
