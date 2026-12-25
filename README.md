@@ -18,7 +18,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 
 ## Dùng lại cảnh hố đen
 
-Cảnh hố đen được cất chứ không xoá. Xem riêng bằng `/#ho-den`. Muốn cho nó làm cảnh mở trang trở lại: trong `index.html`, tìm `const OPENING` rồi đổi `'incursion'` thành `'hole'`.
+Cảnh hố đen được cất chứ không xoá. Xem riêng bằng `/#ho-den`. Muốn cho nó làm cảnh mở trang trở lại: trong `index.html`, tìm `const OPENING` rồi đổi `'incursion'` thành `'hole'`. Chữ và nút nói về hố đen (lớp `only-hole`) tự hiện lại, phần nói về cảnh xâm lấn (lớp `only-incursion`) tự ẩn. Ảnh xem trước khi chia sẻ link: đổi `og.jpg` thành `og-ho-den.jpg` trong thẻ `og:image`.
 
 ## Thêm dự án
 

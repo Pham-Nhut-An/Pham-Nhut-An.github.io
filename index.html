@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Phạm Nhựt An — jardani-pham.work</title>
-    <meta name="description" content="Góc nhỏ của Phạm Nhựt An: đồ đang dùng, sở thích và những dự án nhỏ, quanh một hố đen Gargantua tương tác.">
+    <meta name="description" content="Góc nhỏ của Phạm Nhựt An: đồ đang dùng, sở thích và những dự án nhỏ, cùng cảnh ba Trái Đất va nhau lấy cảm hứng từ Avengers: Doomsday.">
     <link rel="canonical" href="https://jardani-pham.work/">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <meta name="theme-color" content="#020307">
@@ -12,7 +12,7 @@
     <meta property="og:locale" content="vi_VN">
     <meta property="og:url" content="https://jardani-pham.work/">
     <meta property="og:title" content="Phạm Nhựt An — jardani-pham.work">
-    <meta property="og:description" content="Đồ đang dùng, sở thích và những dự án nhỏ, quanh một hố đen Gargantua tương tác.">
+    <meta property="og:description" content="Đồ đang dùng, sở thích và những dự án nhỏ, cùng cảnh ba Trái Đất va nhau lấy cảm hứng từ Avengers: Doomsday.">
     <meta property="og:image" content="https://jardani-pham.work/og.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -191,7 +191,8 @@
             transition-duration: 0.9s;
         }
 
-        body:not(.scene-hole) .only-hole { display: none; }
+        /* Chữ và nút về hố đen chỉ hiện ở cảnh hố đen; .only-incursion là bản thay thế ở cảnh xâm lấn */
+        body:not(.scene-hole) .only-hole, .scene-hole .only-incursion { display: none; }
 
         /* Active Nav Pill */
         .nav-btn.active {
@@ -284,9 +285,9 @@
                 </button>
 
                 <!-- Theme Toggle: Gargantua / Singularity -->
-                <button onclick="toggleTheme()" title="Đổi tông màu hố đen (Gargantua / Singularity)" data-en-title="Change colours (Gargantua / Singularity)" aria-label="Đổi tông màu hố đen (Gargantua / Singularity)" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
+                <button onclick="toggleTheme()" title="Đổi tông màu (ấm / lạnh)" data-en-title="Change colours (warm / cool)" aria-label="Đổi tông màu (ấm / lạnh)" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
                     <span class="w-2 h-2 rounded-full accent-bg"></span>
-                    <span id="theme-label" class="hidden sm:inline">Gargantua</span>
+                    <span id="theme-label" class="hidden sm:inline">Tông ấm</span>
                 </button>
 
                 <!-- Music -->
@@ -377,7 +378,7 @@
             <!-- Subtle Bottom Interaction Hint -->
             <div class="glass-pill px-3.5 py-1.5 rounded-full flex items-center gap-2 text-[10px] sm:text-[11px] font-mono text-slate-300/85 max-w-[95vw]">
                 <span class="w-1.5 h-1.5 rounded-full accent-bg shrink-0 animate-ping"></span>
-                <span id="interaction-hint-text" class="truncate">Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo các hành tinh vào hố đen để hút</span>
+                <span id="interaction-hint-text" class="truncate">Đang mở…</span>
             </div>
         </footer>
     </div>
@@ -416,7 +417,8 @@
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">Creative Web</div>
                             <h3 class="font-display font-semibold text-white mb-1" data-en="Playing with WebGL &amp; space">Vọc WebGL &amp; Vũ trụ</h3>
-                            <p class="text-xs text-slate-400" data-en="A home-made Gargantua black hole running live in a GLSL shader, with a planetary system you can play with.">Tự xây dựng giao diện hố đen Gargantua chạy trực tiếp bằng GLSL Shader kết hợp tương tác vật lý hệ hành tinh.</p>
+                            <p class="only-incursion text-xs text-slate-400" data-en="An opening scene inspired by Avengers: Doomsday, with three Earths colliding, running live in a GLSL shader. Drag to spin Battleworld once it has formed.">Tự làm cảnh mở đầu lấy cảm hứng từ Avengers: Doomsday, ba Trái Đất va vào nhau, chạy trực tiếp bằng GLSL Shader. Battleworld hiện ra rồi thì kéo để xoay được.</p>
+                            <p class="only-hole text-xs text-slate-400" data-en="A home-made Gargantua black hole running live in a GLSL shader, with a planetary system you can play with.">Tự xây dựng giao diện hố đen Gargantua chạy trực tiếp bằng GLSL Shader kết hợp tương tác vật lý hệ hành tinh.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 sm:col-span-2">
                             <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5" data-en="Evenings off">Buổi tối thư giãn</div>
@@ -445,7 +447,12 @@
                             <a href="https://github.com/Pham-Nhut-An/anker-a110a-image" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-mono bg-white/[0.06] border border-white/10 hover:border-white/30 text-slate-200 transition" data-en="Source ↗">Mã nguồn ↗</a>
                         </div>
                     </article>
-                    <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+                    <article class="only-incursion p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+                        <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">WebGL · GLSL</div>
+                        <h3 class="font-display font-semibold text-white mb-1" data-en="The Incursion">Cuộc xâm lấn</h3>
+                        <p class="text-xs text-slate-400" data-en="This page&#x27;s opening scene, inspired by Avengers: Doomsday. Three Earths collide and Doom forges them into Battleworld.">Cảnh mở đầu của trang này, lấy cảm hứng từ Avengers: Doomsday. Ba Trái Đất va vào nhau, rồi Doom rèn chúng thành Battleworld.</p>
+                    </article>
+                    <article class="only-hole p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                         <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">WebGL · GLSL</div>
                         <h3 class="font-display font-semibold text-white mb-1" data-en="Gargantua black hole">Hố đen Gargantua</h3>
                         <p class="text-xs text-slate-400" data-en="The page you&#x27;re looking at. Drag all six planets into the black hole and see what happens.">Chính là trang bạn đang xem. Kéo cả sáu hành tinh vào hố đen để xem chuyện gì xảy ra.</p>
@@ -458,28 +465,22 @@
                         <button onclick="filterGear('all', this)" class="filter-pill active px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 transition cursor-pointer" data-en="All">Tất cả</button>
                         <button onclick="filterGear('power', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer" data-en="Power &amp; Charging">Nguồn &amp; Sạc</button>
                         <button onclick="filterGear('audio', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Audio</button>
-                        <button onclick="filterGear('setup', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Setup &amp; Rubik</button>
+                        <button onclick="filterGear('setup', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Setup</button>
+                        <button onclick="filterGear('rubik', this)" class="filter-pill px-3 py-1.5 rounded-full text-xs font-mono border border-white/15 text-slate-300 hover:text-white transition cursor-pointer">Rubik</button>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="power">
                             <div class="flex justify-between items-start gap-2">
-                                <h3 class="font-display font-semibold text-white">CUKTECH 30 / 10 / 6 Ultra</h3>
-                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text" data-en="Power bank">Pin dự phòng</span>
+                                <h3 class="font-display font-semibold text-white">CUKTECH 30 / 10 / 6 Ultra, AOHI 170W &amp; Anker Nano OTA 45W</h3>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text" data-en="Charging station">Trạm sạc</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5" data-en="High-output power banks with clear power and current readouts, steady enough for both laptops and phones.">Dàn pin dự phòng công suất cao, màn hình hiển thị công suất/dòng điện trực quan, xả tải ổn định cho cả laptop lẫn điện thoại.</p>
-                        </div>
-                        <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="power">
-                            <div class="flex justify-between items-start gap-2">
-                                <h3 class="font-display font-semibold text-white">AOHI 170W &amp; Anker Nano OTA 45W</h3>
-                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">PD 3.2 · UFCS · SCP</span>
-                            </div>
-                            <p class="text-xs text-slate-400 mt-1.5" data-en="Multi-protocol chargers (PD 3.2, UFCS, SCP) with OTA updates that cover every device on my desk.">Củ sạc đa giao thức (PD 3.2, UFCS, SCP), hỗ trợ cập nhật OTA và cân gọn toàn bộ hệ sinh thái thiết bị trên bàn làm việc.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="Versatile, and they look good on the desk.">Đa dụng, trang trí</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="power">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">Anker Prime A110A</h3>
-                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">26K · 300W</span>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text" data-en="Power bank">Sạc dự phòng</span>
                             </div>
                             <p class="text-xs text-slate-400 mt-1.5" data-en="A power bank with a screen. I change its wallpaper with a small app I wrote (see Projects).">Pin sạc dự phòng có màn hình, đổi được hình nền bằng app nhỏ mình tự viết (xem mục Dự án).</p>
                         </div>
@@ -495,7 +496,7 @@
                                 <h3 class="font-display font-semibold text-white">ASUS ROG Zephyrus G15</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">USB-C DP 1.4</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1.5" data-en="My main AI/data machine, driving an external display straight over USB-C DisplayPort 1.4 to get the most out of the GPU.">Cỗ máy chính chạy code AI/Data, xuất màn hình rời trực tiếp qua cổng USB-C DisplayPort 1.4 gọn gàng và tối ưu hiệu năng GPU.</p>
+                            <p class="text-xs text-slate-400 mt-1.5" data-en="My main machine for running AI/data code at university.">Cỗ máy chính chạy code AI/Data khi trên trường</p>
                         </div>
                         <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="setup">
                             <div class="flex justify-between items-start gap-2">
@@ -504,7 +505,7 @@
                             </div>
                             <p class="text-xs text-slate-400 mt-1.5" data-en="An ultra-light wireless mouse with a precise sensor, for daily work and quick plays in games.">Chuột không dây siêu nhẹ, cảm biến chính xác cho cả làm việc hàng ngày lẫn những pha xử lý nhanh trong game.</p>
                         </div>
-                        <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="setup">
+                        <div class="gear-item p-4 rounded-2xl bg-white/[0.04] border border-white/10" data-cat="rubik">
                             <div class="flex justify-between items-start gap-2">
                                 <h3 class="font-display font-semibold text-white">GAN 11 M Pro &amp; V100</h3>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 accent-text">Speedcube</span>
@@ -524,8 +525,10 @@
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase mb-1.5" data-en="Film">Điện ảnh</div>
-                            <h3 class="font-display font-semibold text-white mb-1">Interstellar &amp; MCU / Avengers</h3>
-                            <p class="text-xs text-slate-400" data-en="The direct inspiration for this page&#x27;s Gargantua, plus the Marvel universe&#x27;s most explosive moments.">Nguồn cảm hứng trực tiếp cho hố đen Gargantua trên trang này, cùng những khoảnh khắc điện ảnh bùng nổ của vũ trụ Marvel.</p>
+                            <h3 class="only-incursion font-display font-semibold text-white mb-1">Avengers: Doomsday &amp; MCU</h3>
+                            <p class="only-incursion text-xs text-slate-400" data-en="Avengers: Doomsday is the direct inspiration for this page&#x27;s opening scene. As for the film itself, it left me a little let down.">Avengers: Doomsday là cảm hứng trực tiếp cho cảnh mở đầu của trang này. Còn cảm nhận về phim thì có chút hụt hẫng.</p>
+                            <h3 class="only-hole font-display font-semibold text-white mb-1">Interstellar &amp; MCU / Avengers</h3>
+                            <p class="only-hole text-xs text-slate-400" data-en="The direct inspiration for this page&#x27;s Gargantua, plus the Marvel universe&#x27;s most explosive moments.">Nguồn cảm hứng trực tiếp cho hố đen Gargantua trên trang này, cùng những khoảnh khắc điện ảnh bùng nổ của vũ trụ Marvel.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                             <div class="font-mono text-[11px] accent-text uppercase mb-1.5">Visual Archive</div>
@@ -833,6 +836,8 @@
             Music.paint();
             Links.paint();
             Pomodoro.paint();
+            const warm = document.body.getAttribute('data-theme') === 'gargantua';
+            document.getElementById('theme-label').textContent = holeScene ? (warm ? 'Gargantua' : 'Singularity') : (warm ? T('Tông ấm', 'Warm') : T('Tông lạnh', 'Cool'));
             document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
             document.getElementById('toast').textContent = T('Đã sao chép', 'Copied') + ' phamnhutan@jardani-pham.work';
             if (activePanel !== 'home') document.getElementById('panel-title').textContent = T(...PANEL_TITLES[activePanel]);
@@ -891,12 +896,11 @@
             if (isGargantua) {
                 body.setAttribute('data-theme', 'singularity');
                 currentThemeTarget = 1.0;
-                document.getElementById('theme-label').textContent = 'Singularity';
             } else {
                 body.setAttribute('data-theme', 'gargantua');
                 currentThemeTarget = 0.0;
-                document.getElementById('theme-label').textContent = 'Gargantua';
             }
+            refreshDynamicText();
         }
 
         function toggleZenMode() {
