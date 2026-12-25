@@ -1,4 +1,6 @@
-/* Cảnh kết: khi cả sáu hành tinh bị nuốt, hố đen nổ, co lại rồi ráp các mảnh thế giới thành Battleworld.
+/* Battleworld ráp lại từ các mảnh thế giới. Cảnh này nối tiếp một trong hai cảnh:
+   - incursion.js: ba Trái Đất va nhau, vụ nổ mang màu xanh lá của Doom (cảnh mở trang hiện tại);
+   - hố đen Gargantua nuốt đủ sáu hành tinh rồi nổ (mở bằng jardani-pham.work/#ho-den).
    Mở thẳng cảnh này bằng địa chỉ jardani-pham.work/#battleworld */
 const Battleworld = (() => {
     const BANG = 1.5;          // giây: thời điểm nổ, tính từ lúc bắt đầu cảnh
@@ -14,6 +16,7 @@ const Battleworld = (() => {
         uniform float uT;      // giây kể từ vụ nổ
         uniform mat3 uRot;     // hướng nhìn -> toạ độ trên bề mặt hành tinh
         uniform float uTheme;
+        uniform float uBirth;  // 1: lửa màu xanh của Doom, 0: màu lửa thường
         uniform vec3 uDoom;    // phép của Doom quét qua: mép trước, mép sau, độ đậm
 
         float hash21(vec2 p) {
@@ -58,7 +61,10 @@ const Battleworld = (() => {
             vec3 b = mix(vec3(0.01, 0.03, 0.12), vec3(0.06, 0.36, 0.85), smoothstep(0.0, 0.4, t));
             b = mix(b, vec3(0.35, 0.84, 1.0), smoothstep(0.35, 0.8, t));
             b = mix(b, vec3(0.94, 0.99, 1.0), smoothstep(0.75, 1.3, t));
-            return mix(g, b, uTheme);
+            vec3 d = mix(vec3(0.005, 0.05, 0.015), vec3(0.03, 0.55, 0.14), smoothstep(0.0, 0.4, t));
+            d = mix(d, vec3(0.25, 1.0, 0.42), smoothstep(0.35, 0.8, t));
+            d = mix(d, vec3(0.90, 1.0, 0.92), smoothstep(0.75, 1.3, t));
+            return mix(mix(g, b, uTheme), d, uBirth);
         }
 
         vec3 stars(vec2 uv) {
@@ -206,7 +212,7 @@ const Battleworld = (() => {
                 col += air * exp(-(r - PR) * 11.0) * side * 0.65;
             }
 
-            col += vec3(1.0, 0.96, 0.9) * exp(-uT * 2.4) * (0.35 + 1.3 * exp(-r * 0.35));
+            col += mix(vec3(1.0, 0.96, 0.9), vec3(0.72, 1.0, 0.80), uBirth) * exp(-uT * 2.4) * (0.35 + 1.3 * exp(-r * 0.35));
             col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
         }
@@ -214,7 +220,7 @@ const Battleworld = (() => {
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let program = null, u = {};
-    let active = false, t = 0, banged = false, announced = false, titled = false;
+    let active = false, green = false, t = 0, banged = false, announced = false, titled = false;
 
     // Hướng của hành tinh là một ma trận xoay 3x3 (ghi theo hàng), không dùng góc ngang/dọc,
     // nên lật qua hai cực vẫn xoay tiếp được. Kéo chuột xoay quanh trục của màn hình.
@@ -292,13 +298,15 @@ const Battleworld = (() => {
         gl.bindAttribLocation(pr, 0, 'aPos');
         gl.linkProgram(pr);
         if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return console.error('Battleworld link:', gl.getProgramInfoLog(pr));
-        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uT', 'uRot', 'uTheme', 'uDoom'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
+        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uT', 'uRot', 'uTheme', 'uBirth', 'uDoom'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
         program = pr;
     }
 
-    function start(skip) {
+    // from: 'hole' hố đen nổ, 'incursion' nổ ngay với màu của Doom, 'done' đã ráp xong
+    function start(from = 'hole') {
         if (active) return;
         active = true;
+        green = from !== 'hole';
         rt = -1;
         flash = 0;
         Skirmish.reset();
@@ -306,10 +314,12 @@ const Battleworld = (() => {
         pose = HOME;
         pull = { x: 0, y: 0 };
         fling = { x: 0, y: 0 };
-        t = skip || reduceMotion.matches ? DONE : -0.7;
+        t = from === 'done' || reduceMotion.matches ? DONE : from === 'incursion' ? BANG : -0.7;
         Title.prepare();
         titled = false;
-        if (t > 0) banged = true;
+        if (t >= BANG) banged = true;
+        if (t === BANG && window.Music) Music.boom();
+        if (from === 'done') { t = BANG + Title.END; titled = true; }
         shards = Array.from({ length: 110 }, (_, i) => ({
             ang: Math.random() * Math.PI * 2,
             far: 1.6 + Math.random() * 3.6,
@@ -352,6 +362,7 @@ const Battleworld = (() => {
             spin(-dt * 1.5 * smooth(0, 0.25, q));
         } else if (active) {
             if (banged) { banged = false; flash = 1; if (window.Music) Music.boom(0.5); }
+            if (green) { stop(); onRebuilt(); return; }   // trước vụ nổ là ba Trái Đất, incursion.js tự tua tiếp
             t = BANG * (1 - (rt - CAST - BACK) / UNCHARGE);
             if (rt >= SPELL.undone) { stop(); onRebuilt(); }
         }
@@ -420,6 +431,7 @@ const Battleworld = (() => {
             const m = mul(pose, axisAngle(0, 0, 1, tilt));
             gl.uniformMatrix3fv(u.uRot, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
             gl.uniform1f(u.uTheme, o.theme);
+            gl.uniform1f(u.uBirth, green ? 1 - smooth(4.6, 8.2, k) : 0);
             gl.uniform3fv(u.uDoom, Skirmish.doomSweep());
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         } else {
@@ -485,7 +497,7 @@ const Battleworld = (() => {
             c.fillStyle = 'rgba(4, 5, 12, 0.45)';
             c.fill();
             const hot = 1 - smooth(3.5, 7, k);
-            c.strokeStyle = o.theme > 0.5 ? `rgba(125, 211, 252, ${0.25 + hot * 0.7})` : `rgba(255, 176, 84, ${0.25 + hot * 0.7})`;
+            c.strokeStyle = green && k < 6.4 ? `rgba(90, 255, 140, ${0.25 + hot * 0.7})` : o.theme > 0.5 ? `rgba(125, 211, 252, ${0.25 + hot * 0.7})` : `rgba(255, 176, 84, ${0.25 + hot * 0.7})`;
             c.lineWidth = 1;
             c.stroke();
             c.restore();
@@ -493,11 +505,11 @@ const Battleworld = (() => {
     }
 
     return {
-        init, start, stop, rewind, overlay, step, drag, render, chargeState,
+        init, start, stop, rewind, overlay, step, drag, render, chargeState, radius,
         get active() { return active; },
         get exploded() { return active && banged; },
         get done() { return active && announced && rt < 0; },
-        get rewinding() { return active && rt >= 0; },
+        get rewinding() { return rt >= 0 && (active || green); },
         seek(v) { t = v; banged = v >= BANG; }
     };
 })();

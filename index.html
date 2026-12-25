@@ -191,6 +191,8 @@
             transition-duration: 0.9s;
         }
 
+        body:not(.scene-hole) .only-hole { display: none; }
+
         /* Active Nav Pill */
         .nav-btn.active {
             background: rgba(255, 255, 255, 0.13);
@@ -267,13 +269,13 @@
             <!-- Right: Telemetry & Control Pills -->
             <div class="pointer-events-auto flex flex-wrap items-center gap-1 sm:gap-2 order-2 xl:order-3">
                 <!-- Planet Counter -->
-                <div id="asteroid-counter-pill" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/90 flex items-center gap-2 transition">
+                <div id="asteroid-counter-pill" class="only-hole ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/90 flex items-center gap-2 transition">
                     <span class="w-1.5 h-1.5 rounded-full accent-bg"></span>
                     <span><span class="hidden sm:inline" style="margin-right:.6ch" data-en="PLANETS:">HÀNH TINH:</span><span id="asteroid-counter-text">6/6</span></span>
                 </div>
 
                 <!-- Angle Toggle: Chéo (-18°) / Ngang (0°) -->
-                <button onclick="toggleDiskAngle()" title="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" data-en-title="Tilt the accretion disk (Slanted / Level)" aria-label="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
+                <button onclick="toggleDiskAngle()" title="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" data-en-title="Tilt the accretion disk (Slanted / Level)" aria-label="Chuyển góc nghiêng đĩa bồi tụ (Chéo / Ngang)" class="only-hole ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/85 hover:text-white hover:border-white/25 flex items-center gap-1.5 transition cursor-pointer">
                     <svg class="w-3.5 h-3.5 accent-text" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <ellipse cx="12" cy="12" rx="10" ry="3.2" transform="rotate(-18 12 12)"></ellipse>
                         <circle cx="12" cy="12" r="2.6" fill="currentColor"></circle>
@@ -369,7 +371,8 @@
             </div>
 
             <!-- Hiện ra khi Battleworld đã ráp xong -->
-            <button id="rebuild-btn" onclick="rebuildSolarSystem()" data-en="Rebuild the Solar System" class="hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Tạo lại Hệ Mặt Trời</button>
+            <button id="skip-btn" onclick="skipOpening()" data-en="Skip" class="hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Bỏ qua</button>
+            <button id="rebuild-btn" onclick="replayOpening()" data-en="Replay the incursion" class="hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Xem lại cuộc xâm lấn</button>
 
             <!-- Subtle Bottom Interaction Hint -->
             <div class="glass-pill px-3.5 py-1.5 rounded-full flex items-center gap-2 text-[10px] sm:text-[11px] font-mono text-slate-300/85 max-w-[95vw]">
@@ -804,7 +807,8 @@
     <script src="music.js?v=4"></script>
     <script src="skirmish.js?v=6"></script>
     <script src="title.js?v=1"></script>
-    <script src="battleworld.js?v=8"></script>
+    <script src="incursion.js?v=1"></script>
+    <script src="battleworld.js?v=9"></script>
     <script>
         // ======================================================================
         // 1. UI NAVIGATION, THEME, ANGLE & ZEN MODE CONTROLLERS
@@ -990,6 +994,8 @@
 
                 gl.useProgram(glProgram);
                 Battleworld.init(gl, vsSource);
+                planetTextures.earth = createPlanetTexture('earth');
+                Incursion.init(gl, vsSource, planetTextures.earth);
 
                 const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
                 const buf = gl.createBuffer();
@@ -1523,10 +1529,18 @@
                     : `0/${TOTAL_PLANETS}`;
             }
             const touch = window.matchMedia('(pointer: coarse)').matches;
-            if (Battleworld.rewinding) {
+            if (Incursion.active && Incursion.stage !== 'back') {
+                hintEl.textContent = {
+                    rift: T('Các chiều không gian đang nứt ra…', 'The dimensions are cracking open…'),
+                    drift: T('Ba Trái Đất đang xâm lấn nhau…', 'Three Earths, one incursion…'),
+                    doom: T('Doom ép ba thế giới thành một…', 'Doom forges three worlds into one…')
+                }[Incursion.stage];
+            } else if (Battleworld.rewinding || Incursion.active) {
                 hintEl.textContent = T('Đang quay ngược thời gian…', 'Turning back time…');
             } else if (Battleworld.done) {
                 hintEl.textContent = T('BATTLEWORLD • Kéo để xoay hành tinh', 'BATTLEWORLD • Drag to spin the planet');
+            } else if (!holeScene) {
+                hintEl.textContent = T('Battleworld đang hình thành…', 'Battleworld is forming…');
             } else if (remainingPlanets === 0) {
                 hintEl.textContent = T('Hố đen quá tải…', 'The black hole is overloading…');
             } else if (touch) {
@@ -1535,6 +1549,7 @@
                 hintEl.textContent = T('Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo cả 6 hành tinh vào hố đen', 'Move: Look around • Hold empty space: Gravity Surge • Drag all 6 planets into the black hole');
             }
             document.getElementById('rebuild-btn').classList.toggle('hidden', !Battleworld.done);
+            document.getElementById('skip-btn').classList.toggle('hidden', !Incursion.active || Incursion.stage === 'back');
             if (animatePulse && pillEl) {
                 pillEl.classList.remove('counter-pulse');
                 void pillEl.offsetWidth;
@@ -1543,6 +1558,27 @@
         }
 
         const EMERGE_TIME = 1.9; // giây để một hành tinh ra tới quỹ đạo
+
+        // Cảnh mở trang: 'incursion' (ba Trái Đất va nhau) hoặc 'hole' (hố đen Gargantua và sáu hành tinh).
+        // Muốn dùng lại hố đen thì đổi thành 'hole', hoặc mở jardani-pham.work/#ho-den để xem riêng.
+        const OPENING = 'incursion';
+        const holeScene = location.hash === '#ho-den' || (OPENING === 'hole' && location.hash !== '#battleworld');
+
+        const formBattleworld = () => { Battleworld.start('incursion'); updatePlanetHUD(false); };
+        function skipOpening() {
+            Incursion.stop();
+            Battleworld.start('done');
+            updatePlanetHUD(false);
+        }
+        function replayOpening() {
+            if (holeScene) return rebuildSolarSystem();
+            Battleworld.rewind(() => {
+                history.replaceState(null, '', location.pathname + location.search);
+                if (!Incursion.startReversed(formBattleworld)) Battleworld.start('done');
+                updatePlanetHUD(false);
+            });
+            updatePlanetHUD(false);
+        }
 
         function rebuildSolarSystem() {
             Battleworld.rewind(() => {
@@ -1948,6 +1984,7 @@
         // ======================================================================
         // Vật lý viết theo nhịp 60 lần/giây, nên khóa ở nhịp đó để màn hình 144Hz không chạy nhanh hơn.
         const FRAME_MS = 1000 / 60;
+        const reduceShake = window.matchMedia('(prefers-reduced-motion: reduce)');
         let lastFrame = 0;
 
         function animate(now = 0) {
@@ -1958,6 +1995,9 @@
 
             time += 0.016;
             Battleworld.step(Math.min(elapsed, 100) / 1000, mouse.down);
+            const stage = Incursion.stage;
+            Incursion.step(Math.min(elapsed, 100) / 1000, Battleworld.rewinding);
+            if (Incursion.active && Incursion.stage !== stage) updatePlanetHUD(false);
             const charge = Battleworld.active && !Battleworld.exploded ? Battleworld.chargeState() : null;
 
             // Smooth transitions for camera parallax, tilt, theme, surge & flare
@@ -1972,7 +2012,7 @@
 
             // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
             const minDim = Math.min(width, height);
-            const shake = charge ? charge.shake : 0;
+            const shake = charge ? charge.shake : reduceShake.matches ? 0 : Incursion.shake();
             const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
             const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
             const R = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03) * (charge ? charge.scale : 1);
@@ -1991,6 +2031,13 @@
             // ------------------------------------------------------------------
             // LAYER 1: RENDER WEBGL GARGANTUA SHADER
             // ------------------------------------------------------------------
+            if (Incursion.active) {
+                const view = { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time };
+                fxCtx.clearRect(0, 0, width, height);
+                Incursion.render(gl, view, Battleworld.radius(width, height));
+                Battleworld.overlay(view);
+                return;
+            }
             if (Battleworld.exploded) {
                 fxCtx.clearRect(0, 0, width, height);
                 Battleworld.render(webglReady ? gl : null, { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time, roll, tilt: currentTilt, theme: currentTheme });
@@ -2298,14 +2345,19 @@
             webglReady = initWebGL();
             resizeCanvases();
             initPlanets();
-            applyLanguage();
-            refreshDynamicText();
-            if (location.hash === '#battleworld') {
+            document.body.classList.toggle('scene-hole', holeScene);
+            if (holeScene) {
+                const again = document.getElementById('rebuild-btn');
+                again.textContent = 'Tạo lại Hệ Mặt Trời';
+                again.dataset.en = 'Rebuild the Solar System';
+            } else {
                 planets.forEach(p => { p.state = 'consumed'; });
                 remainingPlanets = 0;
-                Battleworld.start();
-                updatePlanetHUD(false);
+                if (location.hash === '#battleworld') formBattleworld();
+                else if (reduceShake.matches || !webglReady || !Incursion.start(formBattleworld)) Battleworld.start('done');
             }
+            applyLanguage();
+            refreshDynamicText();
             requestAnimationFrame(animate);
         };
     </script>
