@@ -1,5 +1,6 @@
 /* Cảnh mở trang, phỏng theo Avengers: Doomsday. Ba vũ trụ xâm lấn nhau, ba Trái Đất lộ ra qua các vết nứt.
-   Fantastic Four và Captain America đi lắp súng đẩy ba Trái Đất ra xa. Doom lật mặt, dùng chính súng đó bắn huỷ Trái Đất của X-Men.
+   Fantastic Four và Captain America đi lắp súng đẩy ba Trái Đất ra xa. Doom chiếm quyền cả ba khẩu.
+   Các anh hùng kịp phá hai khẩu, còn khẩu trên Trái Đất của X-Men tự quay lại bắn nổ chính Trái Đất đó.
    Hai Trái Đất còn lại lao vào nhau, Shang-Chi và Magneto cố giữ nhưng thất bại, rồi Doom rèn chúng thành Battleworld
    (battleworld.js diễn tiếp).
    Ảnh bề mặt earth.jpg: nửa trên là ban ngày, nửa dưới là đèn đêm, ảnh gốc của NASA. */
@@ -7,9 +8,10 @@ const Incursion = (() => {
     // Mốc thời gian, tính bằng giây từ lúc mở trang
     const RIFT = 0.7, ARRIVE = 2.0;                    // không gian nứt, các Trái Đất ló ra
     const SHIP = 5.4, PUSH = 11.6;                     // tàu cất cánh, súng cùng bắn đẩy ra xa
-    const BETRAY = 15.0, FIRE = 16.4, BLAST = 18.2;    // Doom hiện ra, bắn, Trái Đất của X-Men nổ
-    const FALL = 19.4, HOLD = 22.8, FAIL = 27.0;       // hai Trái Đất lao vào nhau, bị giữ lại, rồi tuột
-    const TOUCH = 27.8, CRUSH = 30.4, END = 31.2;      // va chạm, bị ép lại, nổ
+    const BETRAY = 15.0, STRIKE = 16.2;                // Doom chiếm ba khẩu súng, các anh hùng lao tới phá
+    const FIRE = 18.6, BLAST = 20.4;                   // khẩu còn lại bắn, Trái Đất của X-Men nổ
+    const FALL = 21.6, HOLD = 25.0, FAIL = 29.2;       // hai Trái Đất lao vào nhau, bị giữ lại, rồi tuột
+    const TOUCH = 30.0, CRUSH = 32.6, END = 33.4;      // va chạm, bị ép lại, nổ
 
     const FRAG = `
         precision highp float;
@@ -318,14 +320,14 @@ const Incursion = (() => {
         const hw = o.width / 2 / PR;
         const top = (o.height * 0.45 - 104) / PR, up = Math.min(1.16, top - 0.51);    // chừa chỗ cho menu ở trên
         if (hw < 2.1) return {
-            size: 0.50, aim: [-hw * 0.42, 0.12], axis: [0.35, 0.937], hero: 1.25, throne: [0, Math.min(1.45, top - 0.32)],
+            size: 0.50, aim: [-hw * 0.42, 0.12], axis: [0.35, 0.937], hero: 1.25, lift: 0.34, flip: -1, doom: [hw * 0.02, -0.34], throne: [0, Math.min(1.45, top - 0.32)],
             home: [[-hw * 0.42, up * 0.95], [hw * 0.46, 0.16], [-hw * 0.38, -0.92]],
             near: [[-hw * 0.38, up * 0.82], [hw * 0.42, 0.14], [-hw * 0.34, -0.74]],
             far: [[-hw * 0.46, up], [hw * 0.54, 0.16], [-hw * 0.44, -0.98]]
         };
         const x = Math.min(hw * 0.64, 2.4);
         return {
-            size: 0.55, aim: [0, -0.52], axis: [-1, 0], hero: 1.5, throne: [0, 0.98],
+            size: 0.55, aim: [0, -0.52], axis: [-1, 0], hero: 1.5, lift: 0.55, flip: 1, doom: [0, -0.52], throne: [0, 0.98],
             home: [[-x, -0.20], [0, 0.42], [x, -0.12]],
             near: [[-x * 0.70, -0.24], [0, 0.44], [x * 0.70, -0.18]],
             far: [[-x * 1.04, -0.16], [0, 0.60], [x * 1.04, -0.12]]
@@ -356,6 +358,7 @@ const Incursion = (() => {
             return { x, y, r, vis, fx: h[0], fy: h[1], size };
         });
     }
+    const WRECKED = [Infinity, STRIKE + 1.5, STRIKE + 2.1];      // lúc từng khẩu súng bị phá
     const holding = () => smooth(HOLD - 0.4, HOLD + 0.3, t) * (1 - smooth(FAIL, FAIL + 0.3, t));
 
     // Đá bắn ra từ vụ nổ và chỗ va chạm. Vị trí tính thẳng từ thời gian nên tua ngược cũng đúng
@@ -377,7 +380,7 @@ const Incursion = (() => {
         t = 0;
         dir = 1;
         onDone = done;
-        cues = [[RIFT, 0.3], [ARRIVE + 0.4, 0.25], [PUSH, 0.4], [FIRE, 0.4], [BLAST, 0.9], [FAIL, 0.4], [TOUCH, 0.9], [CRUSH, 0.5]];
+        cues = [[RIFT, 0.3], [ARRIVE + 0.4, 0.25], [PUSH, 0.4], [WRECKED[1], 0.45], [WRECKED[2], 0.45], [FIRE, 0.4], [BLAST, 0.9], [FAIL, 0.4], [TOUCH, 0.9], [CRUSH, 0.5]];
         makeRocks();
         return true;
     }
@@ -410,7 +413,7 @@ const Incursion = (() => {
 
     // Độ rung máy quay, tính bằng pixel
     const jolt = (at, power, calm) => power * smooth(at - 0.05, at + 0.05, t) * (1 - smooth(at + 0.1, at + calm, t));
-    const shake = () => (active ? jolt(RIFT, 1.5, 0.8) + jolt(BLAST, 9, 1.6) + jolt(TOUCH, 7, 1.6) + 1.6 * holding() + 9 * smooth(CRUSH - 0.8, END, t) : 0);
+    const shake = () => (active ? jolt(RIFT, 1.5, 0.8) + jolt(WRECKED[1], 3, 0.6) + jolt(WRECKED[2], 3, 0.6) + jolt(BLAST, 9, 1.6) + jolt(TOUCH, 7, 1.6) + 1.6 * holding() + 9 * smooth(CRUSH - 0.8, END, t) : 0);
 
     function render(gl, o, PR) {
         const L = layout(o, PR), E = scene(L), doom = smooth(TOUCH - 0.15, CRUSH, t);
@@ -467,7 +470,7 @@ const Incursion = (() => {
     }
 
     // ---------------------------------------------------------------- nhân vật, tàu và súng (lớp 2D, y hướng xuống)
-    const { HEROES, glowLine, bolt, orb, drawFigure, drawLabel } = Skirmish.kit;
+    const { HEROES, glowLine, bolt, orb, drawFigure, drawLabel, drawAttack } = Skirmish.kit;
     const CYAN = [120, 210, 255], GREEN = HEROES.doom.rgb, GOLD = HEROES.shang.rgb, VIOLET = HEROES.magneto.rgb;
     const cast = {}, actor = id => cast[id] || (cast[id] = { ...HEROES[id], seed: id.length, dir: 1, vx: 0 });
     const blend = (a, b, k) => a.map((v, i) => Math.round(mix(v, b[i], k)));
@@ -531,6 +534,49 @@ const Incursion = (() => {
         c.restore();
     }
 
+    // Human Torch và Namor phá hai khẩu súng bị Doom chiếm
+    const SABOTEURS = [['namor', 1], ['torch', 2]];
+    function drawSaboteurs(c, guns, P, E, flip) {
+        for (const [id, i] of SABOTEURS) {
+            const f = actor(id), g = guns[i], turn = (i === 1 ? -1 : 1) * flip, end = WRECKED[i], from = end - 1.7, gone = end + 1.3;
+            f.s = 0;
+            if (t > from && t < gone) {
+                // Vòng ra từ sau hành tinh, đứng chếch bên khẩu súng, xong việc thì bay về
+                const inn = smooth(from, from + 0.8, t), back = smooth(end + 0.4, gone, t), k = inn * (1 - back);
+                const out = Math.atan2(g.y - P[i][1], g.x - P[i][0]), side = out + turn * 0.95, d = E[i].r + 0.30;
+                f.x = P[i][0] + Math.cos(mix(side + turn * 0.8, side, k)) * d * mix(0.5, 1, k);
+                f.y = P[i][1] + Math.sin(mix(side + turn * 0.8, side, k)) * d * mix(0.5, 1, k) + Math.sin(t * 5 + i) * 0.012;
+                f.s = 1.15 * smooth(0.05, 0.6, k);
+                f.dir = g.x >= f.x ? 1 : -1;
+                f.vx = (1 - k) * 0.6;
+                const hit = clamp01((t - end + 1.0) / 1.0) * 0.74;
+                drawFigure(c, f, hit > 0 && t < end ? 1 : 0, 0);
+                c.globalCompositeOperation = 'lighter';
+                if (hit > 0 && t < end) drawAttack(c, f, { x: g.x, y: g.y, dir: 0 }, hit);
+            }
+            const age = t - end;
+            if (age > 0 && age < 1.4) {     // súng nổ
+                const fade = 1 - age / 1.4, grow = 1 - Math.exp(-age * 5);
+                orb(c, g.x, g.y, 0.10 + 0.34 * grow, [255, 190, 90], fade * fade);
+                orb(c, g.x, g.y, 0.05 + 0.18 * grow, GREEN, fade * fade);
+                c.strokeStyle = `rgba(255, 214, 140, ${fade * 0.8})`;
+                c.lineWidth = 0.02 * fade + 0.002;
+                c.beginPath(); c.arc(g.x, g.y, 0.55 * grow, 0, Math.PI * 2); c.stroke();
+                c.globalCompositeOperation = 'source-over';
+                for (let n = 0; n < 14; n++) {
+                    const a = n * 2.4 + i, v = (0.25 + (n * 37 % 11) / 14) * grow;
+                    c.save();
+                    c.translate(g.x + Math.cos(a) * v, g.y + Math.sin(a) * v);
+                    c.rotate(age * (n % 5 - 2) * 4 + n);
+                    c.fillStyle = n % 3 ? `rgba(120, 132, 145, ${fade})` : `rgba(210, 220, 230, ${fade})`;
+                    c.fillRect(-0.022, -0.007, 0.044 - (n % 4) * 0.007, 0.014);
+                    c.restore();
+                }
+                c.globalCompositeOperation = 'lighter';
+            }
+        }
+    }
+
     function drawStory(o, PR, L, E) {
         const c = o.ctx, P = E.map(e => [e.x, -e.y]), aim = [L.aim[0], -L.aim[1]];
         const tag = (name, rgb, x, y, alpha) => drawLabel(o, PR, { name, rgb, x, y, size: o.width < 640 ? 11 : 12 }, alpha);
@@ -540,16 +586,14 @@ const Incursion = (() => {
         c.lineCap = c.lineJoin = 'round';
 
         // Súng trên từng Trái Đất
-        const turned = smooth(BETRAY + 0.5, FIRE - 0.1, t), rgb = blend(CYAN, GREEN, smooth(BETRAY + 0.2, BETRAY + 0.8, t));
+        const turned = smooth(BETRAY + 0.8, FIRE - 0.3, t), rgb = blend(CYAN, GREEN, smooth(BETRAY + 0.2, BETRAY + 0.8, t));
         const push = smooth(PUSH, PUSH + 0.4, t) * (1 - smooth(BETRAY - 0.2, BETRAY + 0.3, t));
         const kill = smooth(FIRE, FIRE + 0.25, t) * (1 - smooth(BLAST + 0.1, BLAST + 0.5, t));
         const guns = P.map((p, i) => {
-            const base = Math.atan2(aim[1] - p[1], aim[0] - p[0]);
-            const x = p[0] + Math.cos(base) * E[i].r * 0.97, y = p[1] + Math.sin(base) * E[i].r * 0.97;
-            let swing = i ? Math.atan2(P[0][1] - y, P[0][0] - x) - base : 0;
-            swing = Math.atan2(Math.sin(swing), Math.cos(swing));
-            const a = base + swing * turned;
-            return { x, y, a, grow: smooth(BUILT[i], BUILT[i] + 0.7, t) * (i ? 1 - smooth(FALL, FALL + 0.8, t) : 1 - smooth(BLAST - 0.1, BLAST + 0.1, t)), mx: x + Math.cos(a) * 0.2, my: y + Math.sin(a) * 0.2 };
+            // Bị Doom chiếm: súng rời mặt đất, quay ngược nòng vào chính Trái Đất của nó
+            const base = Math.atan2(aim[1] - p[1], aim[0] - p[0]), far = E[i].r * 0.97 + L.lift * turned * (i ? 0.45 : 1);
+            const x = p[0] + Math.cos(base) * far, y = p[1] + Math.sin(base) * far, a = base + Math.PI * turned;
+            return { x, y, a, grow: smooth(BUILT[i], BUILT[i] + 0.7, t) * (i ? (t < WRECKED[i] ? 1 : 0) : 1 - smooth(BLAST - 0.1, BLAST + 0.1, t)), mx: x + Math.cos(a) * 0.2, my: y + Math.sin(a) * 0.2 };
         });
         c.globalCompositeOperation = 'lighter';
         if (push > 0.01) {
@@ -562,14 +606,21 @@ const Incursion = (() => {
                 c.beginPath(); c.arc(...aim, 0.15 + k * 1.5, 0, Math.PI * 2); c.stroke();
             }
         }
-        if (kill > 0.01) for (const g of guns.slice(1)) {
-            const dx = P[0][0] - g.mx, dy = P[0][1] - g.my, len = Math.hypot(dx, dy), stop = (len - E[0].r * 0.85) / len * smooth(FIRE, FIRE + 0.35, t);
-            const hit = [g.mx + dx * stop, g.my + dy * stop];
-            glowLine(c, [[g.mx, g.my], hit], GREEN, 0.028 * (0.85 + Math.random() * 0.3), kill);
-            glowLine(c, bolt([g.mx, g.my], hit, 0.10), GREEN, 0.006, kill * 0.8);
-            orb(c, ...hit, 0.24 + Math.random() * 0.05, GREEN, kill);
+        if (kill > 0.01) {
+            // Tia khoan vào lòng đất, tới cuối thì xuyên qua phía bên kia
+            const g = guns[0], ux = Math.cos(g.a), uy = Math.sin(g.a), r = E[0].r, wide = 1 + 0.8 * smooth(FIRE + 0.8, BLAST, t);
+            const near = [P[0][0] - ux * r * 0.93, P[0][1] - uy * r * 0.93], out = smooth(BLAST - 0.7, BLAST - 0.2, t);
+            glowLine(c, [[g.mx, g.my], near], GREEN, 0.034 * wide * (0.85 + Math.random() * 0.3), kill);
+            glowLine(c, bolt([g.mx, g.my], near, 0.12), GREEN, 0.006, kill * 0.8);
+            orb(c, ...near, (0.26 + Math.random() * 0.05) * wide, GREEN, kill);
+            if (out > 0.01) {
+                const back = [P[0][0] + ux * r * 0.95, P[0][1] + uy * r * 0.95];
+                orb(c, ...back, 0.3 * out, GREEN, kill * out);
+                glowLine(c, [back, [back[0] + ux * out * 1.4, back[1] + uy * out * 1.4]], GREEN, 0.026, kill * out * 0.8);
+            }
         }
-        guns.forEach((g, i) => drawCannon(c, g.x, g.y, g.a, g.grow * (0.75 + 0.25 * L.hero), rgb, Math.max(push, i ? Math.max(kill, turned * 0.7) : 0)));
+        guns.forEach((g, i) => drawCannon(c, g.x, g.y, g.a, g.grow * (0.75 + 0.25 * L.hero), rgb, Math.max(push, kill, turned * 0.7)));
+        drawSaboteurs(c, guns, P, E, L.flip);
 
         // Tàu bay giữa các Trái Đất
         let ship = null;
@@ -586,13 +637,13 @@ const Incursion = (() => {
         const last = smooth(TOUCH - 0.5, TOUCH + 0.4, t) * (1 - smooth(CRUSH + 0.1, END - 0.2, t));
         if (first + last > 0.01) {
             const on = Math.max(first, last);
-            [doom.x, doom.y] = first > last ? aim : [L.throne[0], -L.throne[1]];
+            [doom.x, doom.y] = first > last ? [L.doom[0], -L.doom[1]] : [L.throne[0], -L.throne[1]];
             doom.y += Math.sin(t * 2.2) * 0.02;
             doom.dir = first > last && P[0][0] < doom.x ? -1 : 1;
             doom.s = 1.75 * on * (0.7 + 0.3 * L.hero / 1.5);
             c.globalCompositeOperation = 'lighter';
             orb(c, doom.x, doom.y, 0.42 + Math.random() * 0.02, GREEN, 0.38 * on);
-            if (first > last && turned > 0.02 && t < BLAST) for (const g of guns.slice(1)) glowLine(c, bolt([doom.x, doom.y - 0.05], [g.x, g.y], 0.10), GREEN, 0.005, 0.75 * on);
+            if (first > last && t < BLAST) for (const g of guns) if (g.grow > 0.5) glowLine(c, bolt([doom.x, doom.y - 0.05], [g.x, g.y], 0.10), GREEN, 0.005, 0.75 * on);
             if (last > first) for (let i = -1; i < 2; i++) glowLine(c, bolt([doom.x + i * 0.12, doom.y], [i * 0.16, 0], 0.14), GREEN, 0.007, on);
             drawFigure(c, doom, 1, 0);
         }
@@ -659,6 +710,7 @@ const Incursion = (() => {
             .forEach(([name, col], i) => tag(name, col, P[i][0], P[i][1] + E[i].r + 0.32, intro));
         if (ship) tag(t < BETRAY ? 'FANTASTIC FOUR + CAPTAIN AMERICA' : T('ĐÓN X-MEN THOÁT RA', 'RESCUING THE X-MEN'), CYAN, ship[0], ship[1] + 0.03, ship[2]);
         tag('DOCTOR DOOM', GREEN, doom.x, doom.y + (first > last ? 0.50 : -0.10), Math.max(first, last * 0.9));
+        for (const [id, i] of SABOTEURS) { const f = actor(id); tag(f.name, f.rgb, f.x, f.y - 0.05, f.s ? smooth(WRECKED[i] - 1.3, WRECKED[i] - 0.9, t) * (1 - smooth(WRECKED[i] + 0.4, WRECKED[i] + 0.8, t)) : 0); }
         const names = inn * (1 - smooth(FAIL - 0.4, FAIL, t));
         tag('SHANG-CHI', GOLD, shang.x, shang.y - 0.10, names);
         tag('MAGNETO', VIOLET, magneto.x, magneto.y + 0.48, names);
@@ -669,7 +721,7 @@ const Incursion = (() => {
         get active() { return active; },
         get stage() {
             if (dir < 0) return 'back';
-            return t < SHIP - 0.6 ? 'rift' : t < PUSH ? 'ship' : t < BETRAY ? 'push' : t < FALL ? 'betray' : t < HOLD - 0.6 ? 'fall' : t < FAIL + 0.3 ? 'hold' : 'doom';
+            return t < SHIP - 0.6 ? 'rift' : t < PUSH ? 'ship' : t < BETRAY ? 'push' : t < STRIKE - 0.2 ? 'betray' : t < WRECKED[2] + 0.1 ? 'strike' : t < FALL ? 'fire' : t < HOLD - 0.6 ? 'fall' : t < FAIL + 0.3 ? 'hold' : 'doom';
         },
         seek(v) { t = v; }
     };

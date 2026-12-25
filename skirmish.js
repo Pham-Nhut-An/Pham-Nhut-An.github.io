@@ -11,6 +11,7 @@ const Skirmish = (() => {
         torch:   { name: 'HUMAN TORCH', rgb: [255, 134, 36], suit: '#ff8a2a', trim: '#ffe08a', hair: '#ffd76a', skin: '#ffb04a', flame: true, power: 'fire' },
         strange: { name: 'DOCTOR STRANGE', rgb: [255, 150, 50], suit: '#24406b', tunic: '#1d3459', trim: '#c79a4b', cape: '#a81f2b', hair: '#5b4640', skin: '#e0b592', power: 'time' },
         magneto: { name: 'MAGNETO', rgb: [178, 122, 255], suit: '#3b2550', tunic: '#5e2a63', trim: '#c4a9e6', cape: '#6a1f38', hair: '#a02c40', skin: '#dcb08f', power: 'magnet' },
+        namor:   { name: 'NAMOR', rgb: [70, 200, 255], suit: '#1f6b5a', tunic: '#c08a5a', trim: '#e6bd55', hair: '#17151a', skin: '#c08a5a', power: 'water' },
         doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
     };
     const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
@@ -154,6 +155,17 @@ const Skirmish = (() => {
                 const p = at(q), w = 0.02 + q * 0.06;
                 orb(c, p[0], p[1] + Math.sin(clock * 20 + i * 2) * w * 0.7, w * 1.25, i % 3 ? a.rgb : [255, 214, 96], 0.55 * fade);
             }
+            break;
+        case 'water':
+            for (let s = 0; s < 5; s++) {
+                const pts = [];
+                for (let i = 0; i <= 14; i++) {
+                    const q = i / 14 * smooth(0, 0.3, k), p = at(q);
+                    pts.push([p[0], p[1] + Math.sin(q * 9 - clock * 16 + s * 1.3) * (0.02 + q * 0.05)]);
+                }
+                glowLine(c, pts, s % 2 ? a.rgb : [150, 235, 255], 0.007, fade * 0.55);
+            }
+            for (let i = 0; i < 12; i++) { const q = Math.random() * smooth(0, 0.3, k), p = at(q); orb(c, p[0], p[1] + (Math.random() - 0.5) * 0.14 * q, 0.02 + Math.random() * 0.025, a.rgb, 0.6 * fade); }
             break;
         case 'shield': {
             const q = Math.sin(k * Math.PI), p = at(q);
@@ -525,7 +537,7 @@ const Skirmish = (() => {
         drawTimeSpell,
         fadeOut() { cutting = true; },
         reset, step, draw, begin, doomSweep,
-        kit: { HEROES, glowLine, bolt, orb, drawFigure, drawLabel },   // incursion.js dùng chung nét vẽ
+        kit: { HEROES, glowLine, bolt, orb, drawFigure, drawLabel, drawAttack },   // incursion.js dùng chung nét vẽ
         seek(v) { if (event) event.t = v; }
     };
 })();
