@@ -853,6 +853,7 @@ function findHitPlanet(px, py) {
 // 5. POINTER & TOUCH INTERACTION LISTENERS
 // ======================================================================
 function handlePointerMove(clientX, clientY) {
+    if (Ship.on) { fxCanvas.style.cursor = Run.active ? 'none' : 'crosshair'; Ship.point(clientX, clientY); return; }
     pointer.vx = clientX - pointer.x;
     pointer.vy = clientY - pointer.y;
     pointer.prevX = pointer.x;
@@ -867,12 +868,14 @@ function handlePointerMove(clientX, clientY) {
         fxCanvas.style.cursor = 'grabbing';
         return;
     }
-    const comet = Comet.near(clientX, clientY);
-    hoveredPlanet = comet ? null : findHitPlanet(clientX, clientY);
-    fxCanvas.style.cursor = comet || hoveredPlanet ? 'grab' : 'default';
+    const ship = Ship.near(clientX, clientY), comet = !ship && Comet.near(clientX, clientY);
+    hoveredPlanet = ship || comet ? null : findHitPlanet(clientX, clientY);
+    fxCanvas.style.cursor = ship ? 'pointer' : comet || hoveredPlanet ? 'grab' : 'default';
 }
 
 function handlePointerDown(clientX, clientY) {
+    if (Ship.on) { Ship.press(clientX, clientY); return; }
+    if (Ship.board(clientX, clientY)) return;
     pointer.x = pointer.prevX = clientX;
     pointer.y = pointer.prevY = clientY;
     pointer.vx = pointer.vy = 0;
@@ -895,6 +898,7 @@ function handlePointerDown(clientX, clientY) {
 }
 
 function handlePointerUp() {
+    if (Ship.on) { Ship.lift(); return; }
     if (Comet.held) {
         Comet.release();
         fxCanvas.style.cursor = 'default';
@@ -1109,7 +1113,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
         fxCtx.font = '600 10px "JetBrains Mono", monospace';
         fxCtx.textAlign = 'center';
         fxCtx.fillStyle = '#ffffff';
-        if (!p.fact) fxCtx.fillText(`${T(...p.name)} • ${T('Kéo vào hố đen', 'Drag into the black hole')}`, 0, -retR - 8);
+        if (!p.fact) fxCtx.fillText(T(...p.name) + (Ship.on ? '' : ' • ' + T('Kéo vào hố đen', 'Drag into the black hole')), 0, -retR - 8);
     }
 
     fxCtx.restore();
@@ -1164,10 +1168,13 @@ function animate(now = 0) {
     if (elapsed < FRAME_MS - 1) return;
     lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
+    const dt = Math.min(elapsed, 100) / 1000;
+    if (Run.active) { Run.frame(fxCtx, dt); return; }     // đang chơi trong hố đen thì cảnh ngoài đứng yên
     time += 0.016;
-    const dt = Math.min(elapsed, 100) / 1000, saying = Nova.hint() + Comet.hint();
+    const saying = Nova.hint() + Comet.hint();
     Nova.step(dt);
     Comet.step(dt);
+    Ship.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
     const charge = Nova.state();
 
@@ -1475,6 +1482,7 @@ function animate(now = 0) {
     Comet.drawSeeds(fxCtx, cx, cy, R);
     Comet.draw(fxCtx);
     Exo.labels(fxCtx, dt);
+    Ship.draw(fxCtx);
 
     // 5. Render Planet-Specific Plasma & Debris Sparks
     fxCtx.save();
@@ -1525,6 +1533,9 @@ const ACTIONS = {
     openPanel, filterGear, copyEmail, toggleDiskAngle, toggleTheme, toggleZenMode,
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
+    'Ship.leave': () => Ship.leave(),
+    'Run.again': () => Run.again(),
+    'Run.back': () => Run.back(),
     'Links.close': () => Links.close(),
     'Music.next': step => Music.next(step ? +step : 1),
     'Music.toggle': () => Music.toggle(),

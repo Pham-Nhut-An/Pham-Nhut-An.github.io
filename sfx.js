@@ -135,6 +135,17 @@ const Sfx = (() => {
             hiss(t, 1.7, 0.4 * v, 620, 150, { q: 1.4, attack: 0.6, x });
             tone(t, 1.7, 0.4 * v, 62, 44, { attack: 0.6, x });
         },
+        launch(t, x, v) {       // nổ máy tàu
+            hiss(t, 1.1, 0.5 * v, 260, 2600, { q: 0.8, attack: 0.25, x });
+            tone(t, 0.9, 0.35 * v, 70, 190, { wave: 'sawtooth', attack: 0.2, x });
+        },
+        whoosh(t, x, v) { hiss(t, 0.4, 0.45 * v, 700, 2400, { q: 1.2, attack: 0.14, x }); },
+        orb(t, x, v) { tone(t, 0.3, 0.2, 880 * v, 880 * v, { wave: 'triangle', x }); tone(t + 0.05, 0.35, 0.14, 1318 * v, 1318 * v, { x }); },
+        hit(t, x, v) {          // tàu bị va
+            hiss(t, 0.5, 1.1 * v, 2600, 120, { type: 'lowpass', attack: 0.002, x });
+            tone(t, 0.45, 0.9 * v, 190, 40, { attack: 0.002, x });
+            tone(t + 0.05, 0.5, 0.12 * v, 740, 370, { wave: 'square', x });
+        },
         comet(t, x, v) {        // sao chổi bay tới: tiếng gió lấp lánh
             hiss(t, 3.2, 0.3 * v, 5200, 1300, { q: 3, attack: 1, x });
             [1568, 1976, 2349].forEach((f, i) => tone(t + 0.15 + i * 0.16, 1.3, 0.05 * v, f, f, { x }));

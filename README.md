@@ -7,6 +7,8 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `nova.js`: đoạn kết khi hố đen nuốt đủ các hành tinh: hút ngược, nổ, mảnh vụn va nhau thành hệ mới. Các mốc thời gian nằm ở đầu file.
 - `comet.js`: sao chổi bay ngang, chụp rồi ném vào hố đen để hệ sau có thêm hành tinh hiếm (ba loại, danh sách `RARES`).
 - `exo.js`: hành tinh lạ có thật ngoài hệ Mặt Trời, mỗi hệ một cái (danh sách `EXOS`, kèm nguồn NASA).
+- `ship.js`: tàu vũ trụ đậu cạnh hố đen, bấm vào để lái.
+- `run.js`: trò né chướng ngại vật khi lái tàu vào hố đen. Độ khó chỉnh ở `hard`, `spawn` và `step`.
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `music.js`: trình phát nhạc.

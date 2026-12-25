@@ -197,6 +197,23 @@
         .ui-fade {
             transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
         }
+        /* Đang lái tàu: ẩn giao diện chính, chỉ còn nút rời tàu và dòng hướng dẫn */
+        body.flying header, body.flying footer { visibility: hidden; }
+        #ship-ui { position: fixed; inset: 0; z-index: 12; pointer-events: none; visibility: hidden; }
+        body.flying #ship-ui { visibility: visible; }
+        #ship-exit { position: absolute; top: 1rem; right: 1rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 99px; font-size: 0.75rem; font-weight: 600; pointer-events: auto; cursor: pointer; }
+        #ship-tip { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 0.45rem 0.95rem; border-radius: 1rem; font-size: 0.7rem; line-height: 1.5; text-align: center; color: rgba(226, 232, 240, 0.9); transition: opacity 0.8s; }
+        body.running #ship-tip { animation: tipFade 5s forwards; }
+        @keyframes tipFade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+        #run-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(20rem, 88vw); padding: 1.75rem 1.5rem 1.5rem; border-radius: 1.5rem; text-align: center; pointer-events: auto; animation: endIn 0.5s ease-out; }
+        #run-end[hidden] { display: none; }
+        #run-far { font-size: 3.25rem; line-height: 1; font-weight: 700; }
+        #run-end p { margin-top: 0.4rem; font-size: 0.8rem; color: rgba(203, 213, 225, 0.9); }
+        #run-end div { display: flex; gap: 0.6rem; margin-top: 1.25rem; }
+        #run-end button { flex: 1; min-height: 2.75rem; border-radius: 99px; font-size: 0.85rem; font-weight: 600; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.18); color: #f8fafc; }
+        #run-end button:first-child { background: var(--accent-primary); border-color: transparent; color: #1a0f04; }
+        @keyframes endIn { from { opacity: 0; transform: translate(-50%, -44%); } }
+
         body.zen-mode .ui-hide-zen {
             opacity: 0;
             pointer-events: none !important;
@@ -394,6 +411,21 @@
                 <span id="interaction-hint-text" class="truncate">Đang mở…</span>
             </div>
         </footer>
+    </div>
+
+    <!-- LÁI TÀU VŨ TRỤ (ship.js) VÀ TRÒ NÉ CHƯỚNG NGẠI VẬT (run.js) -->
+    <div id="ship-ui">
+        <button id="ship-exit" data-act="Ship.leave" class="glass-pill text-white" data-en="Leave ship">Rời tàu</button>
+        <div id="ship-tip" class="glass-pill font-mono"></div>
+        <div id="run-end" class="glass-panel" hidden>
+            <span id="run-far" class="font-display">0</span>
+            <p data-en="light-years">năm ánh sáng</p>
+            <p id="run-best"></p>
+            <div>
+                <button data-act="Run.again" data-en="Fly again">Bay tiếp</button>
+                <button data-act="Run.back" data-en="Get out">Bay ra ngoài</button>
+            </div>
+        </div>
     </div>
 
     <!-- GLASSMORPHISM MODAL DRAWERS (Now, Gear Lab, Media Log, Liên hệ) -->
@@ -816,10 +848,12 @@
     <script src="links.js?v=5"></script>
     <script src="library.js?v=3"></script>
     <script src="music.js?v=7"></script>
-    <script src="sfx.js?v=7"></script>
+    <script src="sfx.js?v=8"></script>
     <script src="nova.js?v=3"></script>
     <script src="comet.js?v=2"></script>
     <script src="exo.js?v=1"></script>
-    <script src="main.js?v=8"></script>
+    <script src="run.js?v=1"></script>
+    <script src="ship.js?v=1"></script>
+    <script src="main.js?v=9"></script>
 </body>
 </html>
