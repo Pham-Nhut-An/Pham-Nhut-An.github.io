@@ -7,7 +7,7 @@ const Duel = (() => {
     const HP = 100, MY_DAMAGE = 8, FOE_DAMAGE = 10, CLOSE_BONUS = 1.5, GUARDED = 0.2;
     const STRIKE = 0.7, IMPACT = 0.35, REST = 0.22;      // một đòn dài 0.7 giây, chạm đích ở 0.35
     const RANGE = 1.25, HIT = 0.19, SPEED = 1.9, FOE_SPEED = 1.3, WINDUP = 0.42;
-    const IDLE = 25, END = 6.2, QUIT = 1.6;
+    const IDLE = 25, END = 2.6, QUIT = 1.6;
 
     let on = false, me = null, foe = null, all = [], fx = null, view = null;
     let ending = -1, winner = null, idle = 0;
@@ -52,14 +52,13 @@ const Duel = (() => {
 
     function paint() {
         document.body.classList.toggle('dueling', on);
-        el('duel-ui').classList.toggle('over', ending >= 0 && !!winner);
         el('duel-ui').classList.toggle('done', ending >= 0);
         updatePlanetHUD(false);
     }
 
     const hint = () => {
         if (!on) return '';
-        if (ending >= 0) return winner ? T(`${winner.name} chiến thắng`, `${winner.name} wins`) : T('Hai nhân vật bay về Battleworld…', 'Both return to Battleworld…');
+        if (ending >= 0) return T('Hai nhân vật bay về Battleworld…', 'Both return to Battleworld…');
         return touch() ? T('Kéo ngón tay để bay • Giữ nút để đánh, đỡ', 'Drag to fly • Hold the buttons to fight')
             : T('Chuột hoặc WASD: bay • Bấm chuột hoặc Space: đánh • Chuột phải hoặc Shift: đỡ', 'Mouse or WASD: fly • Click or Space: attack • Right-click or Shift: guard');
     };
@@ -198,10 +197,8 @@ const Duel = (() => {
             ending += dt;
             for (const f of all) {
                 if (winner && f !== winner) goHome(f, Math.pow(clamp(ending / 1.1, 0, 1), 1.6), true);
-                else if (winner) {
-                    if (ending < END - 1.7) { steer(f, 0, Math.sin(ending * 3) * 0.05, dt); f.x += f.u * dt; f.y += f.v * dt; }
-                    else goHome(f, smooth(END - 1.7, END - 0.3, ending), false);
-                } else goHome(f, smooth(0, QUIT - 0.2, ending), false);
+                else if (winner) goHome(f, smooth(0.7, END - 0.2, ending), false);     // người thắng về sau một nhịp
+                else goHome(f, smooth(0, QUIT - 0.2, ending), false);
             }
         }
         const face = foe.x >= me.x ? 1 : -1;
@@ -239,8 +236,7 @@ const Duel = (() => {
         }
         c.restore();
         const alive = ending < 0 ? 1 : 1 - smooth(0.2, 0.9, ending);
-        for (const f of all) drawBar(o, PR, f, f === me ? alive : alive, pen);
-        if (winner) drawBanner(o, PR);
+        for (const f of all) drawBar(o, PR, f, alive, pen);
     }
 
     function drawBar(o, PR, f, alpha, pen) {
@@ -256,22 +252,6 @@ const Duel = (() => {
         c.fillRect(x - W / 2, y, W * f.hp / HP, 5);
         c.restore();
         pen.drawLabel(o, PR, { ...f, name: f === me ? T('BẠN · ', 'YOU · ') + f.name : f.name, y: (y - 6 - o.cy) / PR + 0.17 }, alpha);
-    }
-
-    function drawBanner(o, PR) {
-        const c = o.ctx, k = smooth(0.7, 1.3, ending) * (1 - smooth(END - 1.9, END - 1.2, ending));
-        if (k < 0.02) return;
-        const won = winner === me, size = Math.min(54, o.width * 0.115);
-        c.save();
-        c.globalAlpha *= k;
-        c.font = `700 ${size}px "Space Grotesk", sans-serif`;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.shadowColor = `rgba(${winner.rgb}, 0.9)`;
-        c.shadowBlur = 26;
-        c.fillStyle = '#fff';
-        c.fillText(won ? T('BẠN THẮNG', 'YOU WIN') : T('BẠN THUA', 'YOU LOSE'), o.cx, o.cy + (1 - k) * 14);
-        c.restore();
     }
 
     // ---------------------------------------------------------------- điều khiển
@@ -320,12 +300,6 @@ const Duel = (() => {
             b.addEventListener('contextmenu', e => e.preventDefault());
         }
         el('duel-quit').addEventListener('click', () => { if (on && ending < 0) finish(null); });
-        el('duel-again').addEventListener('click', () => {
-            if (!on || !winner) return;
-            const b = bounds(), i = all.indexOf(me);
-            all.forEach((f, n) => { f.x = (n === i ? -1 : 1) * Math.min(0.9, b.x1); f.y = 0.1; f.s = 0.1; f.spin = 0; f.trail = []; });
-            start(all, i, view, fx);
-        });
     }
 
     return { start, stop, step, draw, hint, listen, get active() { return on; }, get state() { return { me, foe, ending, winner, input }; } };
