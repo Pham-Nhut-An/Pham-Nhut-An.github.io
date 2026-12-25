@@ -6,7 +6,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `main.js`: các khung nội dung, cảnh hố đen Gargantua với sáu hành tinh, vòng lặp vẽ hình.
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `duel.js`: bấm vào một nhân vật lúc hai bên đang đánh nhau trên Battleworld để điều khiển. Máu, sát thương, tốc độ nằm ở đầu file.
-- `finisher.js`: tuyệt chiêu khi thanh năng lượng đầy (phím E, điện thoại có nút). Bảng `MOVES` ghi mỗi nhân vật dùng kiểu nào.
+- `finisher.js`: tuyệt chiêu khi thanh năng lượng đầy (phím E, điện thoại có nút). Đối thủ do máy điều khiển cũng tung được. Bảng `MOVES` ghi mỗi nhân vật dùng kiểu nào.
 - `eclipse.js`: trùm cuối Nguyệt Thực và đàn chim Lạc, ra sau khi thắng ba trận (`WINS` trong `skirmish.js`). Trùm, chim và kén búp sen là hình tự thiết kế cho trang này.
 - `sky.js`: thiên thạch và kén cứu sinh búp sen SEN-07. Tần suất nằm ở `GAP`, `HIT_CHANCE`, `POD_CHANCE` đầu file.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".

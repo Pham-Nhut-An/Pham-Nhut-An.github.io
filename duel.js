@@ -3,6 +3,7 @@
    Máy tính: bay theo chuột hoặc WASD, bấm chuột hoặc Space để đánh, chuột phải hoặc Shift để đỡ, Esc để thôi.
    Điện thoại: kéo ngón tay để bay, giữ hai nút Đánh và Đỡ.
    Đánh trúng và đỡ được thì đầy thanh năng lượng, đầy rồi bấm E (hoặc nút Tuyệt chiêu) để tung chiêu, xem finisher.js.
+   Máy cũng có thanh năng lượng: lúc nó gồng thì hiện vòng nhắm bám theo người chơi, vòng khoá lại rồi mới nổ, bay ra khỏi vòng là né được, đỡ thì nhẹ hơn.
    Tọa độ tính theo bán kính hành tinh, gốc là tâm hành tinh.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Duel = (() => {
@@ -11,11 +12,14 @@ const Duel = (() => {
     const RANGE = 1.25, HIT = 0.19, SPEED = 1.9, FOE_SPEED = 1.3, WINDUP = 0.42;
     const IDLE = 25, END = 2.6, QUIT = 1.6;
     const GAIN = 17, GAIN_GUARD = 14, GAIN_HURT = 6;     // năng lượng (trên 100) mỗi lần đánh trúng, đỡ được, bị trúng
+    const FOE_GAIN = 15, FOE_GAIN_GUARD = 10, FOE_GAIN_HURT = 9;
+    const FOE_ULT = 2.4, FOE_GATHER = 1.05, FOE_ULT_DAMAGE = 26, BLAST = 0.4;   // máy: gồng, khoá vòng nhắm rồi nổ trong bán kính BLAST
     const ULT = 1.9, ULT_DAMAGE = 24, GATHER = 0.6;      // tuyệt chiêu: gồng 0.6 giây rồi tung
 
     let on = false, me = null, foe = null, all = [], fx = null, view = null;
     let ending = -1, winner = null, idle = 0;
     let power = 0, ult = -1;                             // ult: giây kể từ lúc bấm tuyệt chiêu, -1 là không
+    let foePower = 0, rage = -1, aim = { x: 0, y: 0 };   // phần của máy: rage giống ult, aim là tâm vòng nhắm
     let think = 0, orbit = 0, orbitDir = 1, dodge = 0, block = 0;
     const input = { keys: new Set(), mouse: null, finger: null, byKeys: false, hit: false, guard: false, ult: false };
 
@@ -33,7 +37,7 @@ const Duel = (() => {
         foe = pair[1 - index];
         for (const f of pair) Object.assign(f, { hp: HP, shown: HP, u: 0, v: 0, act: null, cool: 0.4, up: 0, wind: 0, hurt: 0, landed: false, from: null });
         foe.cool = 1.6;
-        ending = -1; winner = null; idle = 0; dodge = block = 0; think = 0; power = 0; ult = -1;
+        ending = -1; winner = null; idle = 0; dodge = block = 0; think = 0; power = foePower = 0; ult = rage = -1;
         orbit = Math.atan2(foe.y - me.y, foe.x - me.x);
         clearInput();
         on = true;
@@ -54,7 +58,7 @@ const Duel = (() => {
 
     function finish(who) {
         ending = 0;
-        ult = -1;
+        ult = rage = -1;
         winner = who;
         for (const f of all) { f.act = null; f.wind = 0; f.up = 0; f.from = null; }
         paint();
@@ -68,6 +72,7 @@ const Duel = (() => {
 
     const hint = () => {
         if (!on) return '';
+        if (rage >= 0 && ending < 0) return T('Đối thủ tung tuyệt chiêu! Bay ra khỏi vòng hoặc đỡ', 'Finisher incoming! Leave the circle or guard');
         if (power >= 100 && ending < 0) return touch() ? T('Đầy năng lượng! Bấm nút Tuyệt chiêu', 'Fully charged! Tap Finisher') : T('Đầy năng lượng! Bấm E để tung tuyệt chiêu', 'Fully charged! Press E for the finisher');
         if (ending >= 0) return T('Hai nhân vật bay về Battleworld…', 'Both return to Battleworld…');
         return touch() ? T('Kéo ngón tay để bay • Giữ nút để đánh, đỡ', 'Drag to fly • Hold the buttons to fight')
@@ -92,6 +97,7 @@ const Duel = (() => {
         const near = Math.hypot(other.x - f.x, other.y - f.y) < 0.42 ? CLOSE_BONUS : 1;
         const saved = other.up > 0.5;
         gain(f === me ? GAIN * (saved ? 0.4 : 1) : saved ? GAIN_GUARD : GAIN_HURT);
+        foePower = Math.min(100, foePower + (f === foe ? FOE_GAIN * (saved ? 0.4 : 1) : saved ? FOE_GAIN_GUARD : FOE_GAIN_HURT));
         Sfx.play(saved ? 'guard' : 'hit', { x: other.x / 2 });
         if (!saved) fx.jolt(3 * near);
         other.hp = Math.max(0, other.hp - (f === me ? MY_DAMAGE : FOE_DAMAGE) * near * (saved ? GUARDED : 1));
@@ -138,6 +144,7 @@ const Duel = (() => {
             const d = Math.hypot(foe.x - me.x, foe.y - me.y) || 1;
             foe.hp = Math.max(0, foe.hp - ULT_DAMAGE);
             foe.hurt = 1;
+            foePower = Math.min(100, foePower + FOE_GAIN_HURT);
             foe.u = (foe.x - me.x) / d * 2.6;
             foe.v = (foe.y - me.y) / d * 2.6;
             fx.burst(foe.x, foe.y, me.rgb, 70, 1.9);
@@ -147,6 +154,35 @@ const Duel = (() => {
             if (!foe.hp) { knockOut(me, foe); return; }
         }
         if (ult >= ULT) { ult = -1; foe.cool = Math.max(foe.cool, 0.8); }
+    }
+
+    // Tuyệt chiêu của máy. Người chơi vẫn bay được để né
+    function stepRage(dt) {
+        const hitAt = FOE_GATHER + (FOE_ULT - FOE_GATHER) * Finisher.HIT, before = rage;
+        rage += dt;
+        steer(foe, 0, 0, dt);
+        foe.up = 0;
+        if (rage < FOE_GATHER) aim = { x: me.x, y: me.y };
+        if (before < FOE_GATHER && rage >= FOE_GATHER) Sfx.play('ray', { x: foe.x / 2, level: 0.6 });
+        if (before < hitAt && rage >= hitAt) {
+            fx.burst(aim.x, aim.y, foe.rgb, 60, 1.7);
+            fx.ring(aim.x, aim.y, foe.rgb, 1.0);
+            fx.jolt(16);
+            Sfx.play('blast', { x: aim.x / 2 });
+            const dx = aim.x - foe.x, dy = aim.y - foe.y, d = Math.hypot(dx, dy) || 1, ax = me.x - foe.x, ay = me.y - foe.y;
+            const inBeam = Finisher.isBeam(foe) && ax * dx + ay * dy > 0 && Math.abs(ax * dy - ay * dx) / d < 0.17;
+            if (inBeam || Math.hypot(me.x - aim.x, me.y - aim.y) < BLAST) {
+                const saved = me.up > 0.5;
+                me.hp = Math.max(0, me.hp - FOE_ULT_DAMAGE * (saved ? 0.35 : 1));
+                me.hurt = saved ? 0.4 : 1;
+                me.u += dx / d * (saved ? 0.8 : 2.4);
+                me.v += dy / d * (saved ? 0.8 : 2.4);
+                gain(saved ? GAIN_GUARD : GAIN_HURT);
+                if (saved) Sfx.play('guard', { x: me.x / 2 });
+                if (!me.hp) { knockOut(foe, me); return; }
+            }
+        }
+        if (rage >= FOE_ULT) { rage = -1; foe.cool = 1; updatePlanetHUD(false); }
     }
 
     function steer(f, u, v, dt, grip = 7) {
@@ -181,8 +217,10 @@ const Duel = (() => {
         me.up = clamp(me.up + (guarding && !me.act ? dt : -dt) * 8, 0, 1);
         if (go.hit && !guarding && !me.act && me.cool <= 0) launch(me, foe, 0.6);
         idle = go.busy ? 0 : idle + dt;
-        if (input.ult && power >= 100) unleash();
-        input.ult = false;
+        if (rage < 0) {      // bấm lúc máy đang tung chiêu thì chờ xong rồi tới lượt mình
+            if (input.ult && power >= 100) unleash();
+            input.ult = false;
+        }
     }
 
     // Máy: lượn quanh người chơi, gồng một nhịp rồi mới ra đòn để người chơi kịp né hay đỡ
@@ -205,6 +243,14 @@ const Duel = (() => {
         block = Math.max(0, block - dt);
         foe.up = clamp(foe.up + (block > 0 && !foe.act && !foe.wind ? dt : -dt) * 9, 0, 1);
         const d = Math.hypot(me.x - foe.x, me.y - foe.y);
+        if (foePower >= 100 && !foe.act && !foe.wind && foe.cool <= 0 && !me.act) {
+            foePower = 0;
+            rage = 0;
+            block = dodge = 0;
+            Sfx.play('gather', { x: foe.x / 2 });
+            updatePlanetHUD(false);
+            return;
+        }
         if (foe.wind > 0) {
             if ((foe.wind += dt) > WINDUP) { foe.wind = 0; foe.cool = 0.7 + Math.random() * 0.9; launch(foe, me, Math.random() * 0.9); }
         } else if (!foe.act && foe.cool <= 0 && !block && d < RANGE * 0.95) foe.wind = 0.001;
@@ -239,7 +285,7 @@ const Duel = (() => {
         dt = Math.min(dt, 0.05);
         if (ending < 0) {
             if (ult < 0) drive(dt);
-            if (ult >= 0) stepUlt(dt); else drone(dt);
+            if (ult >= 0) stepUlt(dt); else if (rage >= 0) stepRage(dt); else drone(dt);
             const b = bounds();
             if (ending < 0) for (const f of all) {
                 f.x = clamp(f.x + f.u * dt, b.x0, b.x1);
@@ -283,7 +329,8 @@ const Duel = (() => {
         c.save();
         c.translate(o.cx, o.cy);
         c.scale(PR, PR);
-        const dark = ult < 0 ? 0 : smooth(0, 0.3, ult) * (1 - smooth(ULT - 0.5, ULT, ult));
+        const mine = ult >= 0, now = mine ? ult : rage, len = mine ? ULT : FOE_ULT, gather = mine ? GATHER : FOE_GATHER;
+        const caster = mine ? me : foe, dark = now < 0 ? 0 : smooth(0, 0.3, now) * (1 - smooth(len - 0.5, len, now)) * (mine ? 1 : 0.8);
         if (dark > 0.01) { c.fillStyle = `rgba(2, 3, 12, ${0.62 * dark})`; c.fillRect(-12, -12, 24, 24); }
         c.globalCompositeOperation = 'lighter';
         for (const f of all) pen.drawTrail(c, f);
@@ -292,7 +339,7 @@ const Duel = (() => {
             const other = f === me ? foe : me;
             c.save();
             if (f.spin) { c.translate(f.x, f.y); c.rotate(f.spin); c.translate(-f.x, -f.y); }
-            pen.drawFigure(c, f, f.act || f.wind || (ult >= 0 && f === me) ? 1 : 0, f.up);
+            pen.drawFigure(c, f, f.act || f.wind || (now >= 0 && f === caster) ? 1 : 0, f.up);
             c.restore();
             c.globalCompositeOperation = 'lighter';
             if (f.up > 0.05) pen.drawGuard(c, f, f.up * 0.5);
@@ -300,41 +347,58 @@ const Duel = (() => {
             if (f.hurt > 0.02) pen.orb(c, f.x, f.y, 0.22, [255, 70, 60], f.hurt * 0.7);
             if (f.act) pen.drawAttack(c, f, { x: f.act.x, y: f.act.y, dir: 0 }, clamp(f.act.t / STRIKE, 0, 1), other);
         }
-        if (ult >= 0) {
+        if (now >= 0) {
             c.globalCompositeOperation = 'lighter';
-            const k = clamp(ult / GATHER, 0, 1), fade = 1 - smooth(GATHER, GATHER + 0.4, ult);
-            pen.orb(c, me.x, me.y, 0.15 + 0.35 * k, me.rgb, 0.8 * k * fade);
+            const k = clamp(now / gather, 0, 1), fade = 1 - smooth(gather, gather + 0.4, now);
+            pen.orb(c, caster.x, caster.y, 0.15 + 0.35 * k, caster.rgb, 0.8 * k * fade);
             for (let i = 0; i < 14; i++) {      // năng lượng hút về phía nhân vật
-                const q = i * 2.4, r = 0.9 * (1 - (ult * 1.6 + i * 0.13) % 1);
-                pen.orb(c, me.x + Math.cos(q) * r, me.y + Math.sin(q) * r, 0.05, me.rgb, fade);
+                const q = i * 2.4, r = 0.9 * (1 - (now * 1.6 + i * 0.13) % 1);
+                pen.orb(c, caster.x + Math.cos(q) * r, caster.y + Math.sin(q) * r, 0.05, caster.rgb, fade);
             }
-            if (ult > GATHER) Finisher.draw(c, me, foe, (ult - GATHER) / (ULT - GATHER), pen);
+            if (!mine) drawAim(c, now, gather + (len - gather) * Finisher.HIT);
+            if (now > gather) Finisher.draw(c, caster, mine ? foe : aim, (now - gather) / (len - gather), pen);
         }
         c.restore();
-        if (dark > 0.01) drawMove(o, dark);
+        if (dark > 0.01) drawMove(o, dark, caster, now);
         const alive = ending < 0 ? 1 : 1 - smooth(0.2, 0.9, ending);
         for (const f of all) drawBar(o, PR, f, alive, pen);
     }
 
-    function drawMove(o, alpha) {
-        const c = o.ctx, size = Math.min(44, o.width * 0.085), y = o.height * 0.79, slide = (1 - smooth(0, 0.35, ult)) * 60;
+    // Vòng nhắm: bám theo người chơi, khoá lại thì chuyển đỏ và nhấp nháy tới lúc nổ
+    function drawAim(c, now, hitAt) {
+        const locked = now >= FOE_GATHER, al = smooth(0.1, 0.4, now) * (1 - smooth(hitAt, hitAt + 0.15, now));
+        if (al < 0.02) return;
+        c.save();
+        c.translate(aim.x, aim.y);
+        c.strokeStyle = `rgba(255, ${locked ? 70 : 190}, 70, ${al * (locked ? 0.65 + 0.35 * Math.sin(now * 40) : 0.8)})`;
+        c.lineWidth = locked ? 0.018 : 0.010;
+        c.beginPath(); c.arc(0, 0, BLAST, 0, Math.PI * 2); c.stroke();
+        c.rotate(now * 1.5);
+        for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(BLAST - 0.07, 0); c.lineTo(BLAST + 0.07, 0); c.stroke(); }
+        c.beginPath(); c.arc(0, 0, BLAST * clamp((hitAt - now) / hitAt, 0, 1), 0, Math.PI * 2); c.stroke();
+        c.restore();
+    }
+
+    function drawMove(o, alpha, who, now) {
+        const c = o.ctx, size = Math.min(44, o.width * 0.085), y = o.height * 0.79, slide = (1 - smooth(0, 0.35, now)) * (who === me ? 60 : -60);
         c.save();
         c.globalAlpha *= alpha;
         c.textAlign = 'center';
         c.font = `700 ${size}px "Be Vietnam Pro", sans-serif`;
-        c.shadowColor = `rgb(${me.rgb})`;
+        c.shadowColor = `rgb(${who.rgb})`;
         c.shadowBlur = 26;
         c.fillStyle = '#fff';
-        c.fillText(Finisher.name(me), o.width / 2 - slide, y);
+        c.fillText(Finisher.name(who), o.width / 2 - slide, y);
         c.restore();
     }
 
     // Thanh năng lượng, đầy thì nhấp nháy
-    function meter(c, x, y, W, k) {
+    function meter(c, x, y, W, k, button = true) {
         c.fillStyle = 'rgba(0, 0, 0, 0.65)';
         c.fillRect(x - W / 2 - 1, y - 1, W + 2, 5);
         c.fillStyle = k >= 1 ? (performance.now() % 400 < 200 ? '#fff' : '#ffd86e') : '#6ee7ff';
         c.fillRect(x - W / 2, y, W * k, 3);
+        if (!button) return;
         const b = el('duel-ult');
         if (b.classList.contains('full') !== k >= 1) b.classList.toggle('full', k >= 1);
     }
@@ -350,7 +414,7 @@ const Duel = (() => {
         c.fillRect(x - W / 2, y, W * f.shown / HP, 5);
         c.fillStyle = f.hp > 30 ? `rgb(${f.rgb})` : '#ff4a3d';
         c.fillRect(x - W / 2, y, W * f.hp / HP, 5);
-        if (f === me) meter(c, x, y + 8, W, power / 100);
+        meter(c, x, y + 8, W, (f === me ? power : foePower) / 100, f === me);
         c.restore();
         pen.drawLabel(o, PR, { ...f, name: f === me ? T('BẠN · ', 'YOU · ') + f.name : f.name, y: (y - 6 - o.cy) / PR + 0.17 }, alpha);
     }
@@ -410,8 +474,8 @@ const Duel = (() => {
         el('duel-quit').addEventListener('click', quit);
     }
 
-    return { start, stop, step, draw, hint, listen, get active() { return on; }, get slow() { return ult >= 0 ? 0.45 : 1; },
+    return { start, stop, step, draw, hint, listen, get active() { return on; }, get slow() { return ult >= 0 ? 0.45 : rage >= 0 ? 0.7 : 1; },
         controls: { input, heading, bounds, meter, paint, reset: clearInput, set view(v) { view = v; } },
-        get state() { return { me, foe, ending, winner, input, ult, get power() { return power; }, set power(v) { power = v; } }; }
+        get state() { return { me, foe, ending, winner, input, ult, get power() { return power; }, set power(v) { power = v; }, rage, aim, get foePower() { return foePower; }, set foePower(v) { foePower = v; } }; }
     };
 })();

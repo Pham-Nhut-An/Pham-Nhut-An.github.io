@@ -159,6 +159,7 @@ const Finisher = (() => {
         HIT,
         name: f => T(...NAMES[move(f)[0]]),
         draw(c, a, b, k, pen) { const [kind, n] = move(a); KINDS[kind](c, a, b, clamp01(k), n, pen); },
+        isBeam: f => move(f)[0] === 'beam',
         MOVES, KINDS
     };
 })();
