@@ -191,6 +191,22 @@
             transition-duration: 0.9s;
         }
 
+        /* Lúc điều khiển nhân vật: cất tên và nút cho rộng chỗ, hiện nút điều khiển */
+        #fx-canvas { touch-action: none; }
+        body.dueling .duel-hide { opacity: 0; visibility: hidden; }
+        #duel-ui { position: fixed; inset: auto 0 0 0; z-index: 20; display: none; padding: 0 1rem calc(1rem + env(safe-area-inset-bottom)); justify-content: space-between; align-items: flex-end; pointer-events: none; }
+        body.dueling #duel-ui { display: flex; }
+        #duel-ui button { pointer-events: auto; cursor: pointer; font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 0.75rem; border-radius: 99px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        #duel-quit { padding: 0.7rem 1rem; color: #e2e8f0; background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.2); }
+        #duel-ui.done #duel-quit, #duel-ui.done .duel-pad { visibility: hidden; }
+        #duel-again { display: none; position: absolute; left: 50%; bottom: 4.6rem; transform: translateX(-50%); padding: 0.75rem 1.3rem; background: #fff; color: #020617; }
+        #duel-ui.over #duel-again { display: block; }
+        .duel-pad { display: none; gap: 0.8rem; align-items: flex-end; }
+        @media (pointer: coarse) { .duel-pad { display: flex; } body.dueling footer { margin-bottom: 6.2rem; } #duel-again { bottom: 9rem !important; } }
+        #duel-ui .duel-pad button { width: 4.1rem; height: 4.1rem; color: #fff; background: rgba(2, 6, 23, 0.55); border: 2px solid rgba(255, 255, 255, 0.45); }
+        #duel-ui .duel-pad #duel-hit { width: 5.2rem; height: 5.2rem; border-color: var(--accent-primary); font-size: 0.85rem; }
+        #duel-ui .duel-pad button:active { background: rgba(255, 255, 255, 0.25); }
+
         /* Chữ và nút về hố đen chỉ hiện ở cảnh hố đen; .only-incursion là bản thay thế ở cảnh xâm lấn */
         body:not(.scene-hole) .only-hole, .scene-hole .only-incursion { display: none; }
 
@@ -359,7 +375,7 @@
 
         <!-- BOTTOM HERO IDENTITY & INTERACTION HINT -->
         <footer class="w-full flex flex-col items-center gap-2.5 sm:gap-3 ui-fade ui-hide-zen">
-            <div class="text-center px-4 select-none">
+            <div class="duel-hide text-center px-4 select-none">
                 <div class="inline-flex items-center gap-2 mb-1">
                     <span class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.28em] accent-text opacity-90">Jardani Pham</span>
                 </div>
@@ -373,7 +389,7 @@
 
             <!-- Hiện ra khi Battleworld đã ráp xong -->
             <button id="skip-btn" onclick="skipOpening()" data-en="Skip" class="hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Bỏ qua</button>
-            <button id="rebuild-btn" onclick="replayOpening()" data-en="Replay the incursion" class="hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Xem lại cuộc xâm lấn</button>
+            <button id="rebuild-btn" onclick="replayOpening()" data-en="Replay the incursion" class="duel-hide hidden pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold bg-white text-slate-950 hover:opacity-90 transition cursor-pointer">Xem lại cuộc xâm lấn</button>
 
             <!-- Subtle Bottom Interaction Hint -->
             <div class="glass-pill px-3.5 py-1.5 rounded-full flex items-center gap-2 text-[10px] sm:text-[11px] font-mono text-slate-300/85 max-w-[95vw]">
@@ -381,6 +397,16 @@
                 <span id="interaction-hint-text" class="truncate">Đang mở…</span>
             </div>
         </footer>
+    </div>
+
+    <!-- Nút lúc điều khiển nhân vật, xem duel.js -->
+    <div id="duel-ui">
+        <button id="duel-quit" type="button" data-en="Leave">Thoát</button>
+        <button id="duel-again" type="button" data-en="Rematch">Đấu lại</button>
+        <div class="duel-pad">
+            <button id="duel-guard" type="button" data-en="Guard">Đỡ</button>
+            <button id="duel-hit" type="button" data-en="Attack">Đánh</button>
+        </div>
     </div>
 
     <!-- GLASSMORPHISM MODAL DRAWERS (Now, Gear Lab, Media Log, Liên hệ) -->
@@ -808,7 +834,8 @@
     <script src="pomodoro.js?v=1"></script>
     <script src="links.js?v=3"></script>
     <script src="music.js?v=4"></script>
-    <script src="skirmish.js?v=8"></script>
+    <script src="skirmish.js?v=9"></script>
+    <script src="duel.js?v=1"></script>
     <script src="title.js?v=1"></script>
     <script src="incursion.js?v=4"></script>
     <script src="battleworld.js?v=9"></script>
@@ -1577,7 +1604,7 @@
             } else if (Battleworld.rewinding || Incursion.active) {
                 hintEl.textContent = T('Đang quay ngược thời gian…', 'Turning back time…');
             } else if (Battleworld.done) {
-                hintEl.textContent = T('BATTLEWORLD • Kéo để xoay hành tinh', 'BATTLEWORLD • Drag to spin the planet');
+                hintEl.textContent = Skirmish.hint() || T('BATTLEWORLD • Kéo để xoay hành tinh', 'BATTLEWORLD • Drag to spin the planet');
             } else if (!holeScene) {
                 hintEl.textContent = T('Battleworld đang hình thành…', 'Battleworld is forming…');
             } else if (remainingPlanets === 0) {
@@ -1734,7 +1761,7 @@
 
             if (Battleworld.active) {
                 if (mouse.down) Battleworld.drag(pointer.vx, pointer.vy);
-                fxCanvas.style.cursor = mouse.down ? 'grabbing' : 'grab';
+                fxCanvas.style.cursor = mouse.down ? 'grabbing' : Duel.active ? 'crosshair' : Skirmish.hover(clientX, clientY) ? 'pointer' : 'grab';
                 return;
             }
             if (draggedPlanet) {
@@ -1750,6 +1777,7 @@
             pointer.y = pointer.prevY = clientY;
             pointer.vx = pointer.vy = 0;
 
+            if (Battleworld.active && Skirmish.grab(clientX, clientY)) return;     // bấm trúng nhân vật đang đánh nhau
             const hit = findHitPlanet(clientX, clientY);
             if (hit) {
                 draggedPlanet = hit;
@@ -2382,6 +2410,7 @@
 
         // Start cleanly after window load
         window.onload = function () {
+            Duel.listen(fxCanvas);
             webglReady = initWebGL();
             resizeCanvases();
             initPlanets();
