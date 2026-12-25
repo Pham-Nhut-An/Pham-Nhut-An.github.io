@@ -1,0 +1,4 @@
+Contact: mailto:phamnhutan@jardani-pham.work
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: vi, en
+Canonical: https://jardani-pham.work/.well-known/security.txt

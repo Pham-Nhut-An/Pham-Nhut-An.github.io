@@ -2,7 +2,8 @@
    Các cặp đấu lấy theo Avengers: Doomsday. Màu năng lượng theo phim: Doom xanh lá pha đen, Thor sét trắng xanh,
    Cyclops tia đỏ, Gambit tím, Thập Luân của Shang-Chi vàng cam, Human Torch lửa cam.
    Thêm nhân vật: thêm một dòng vào HEROES, một nhánh cho power mới trong drawAttack, rồi ghép cặp trong FIGHTS.
-   Nét riêng khi vẽ: hood (mũ trùm), visor (mắt sáng), long (tóc dài), horns (sừng), ears (tai mèo), tail (đuôi), rocky (thân đá). */
+   Nét riêng khi vẽ: hood (mũ trùm), visor (mắt sáng), long (tóc dài), horns (sừng), ears (tai mèo), tail (đuôi), rocky (thân đá).
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Skirmish = (() => {
     const HEROES = {
         thor:    { name: 'THOR', rgb: [150, 205, 255], suit: '#3a4256', trim: '#c9d3e2', cape: '#a3202c', hair: '#d9b26a', skin: '#e0b592', power: 'lightning' },
@@ -25,6 +26,7 @@ const Skirmish = (() => {
         loki:    { name: 'LOKI', rgb: [86, 232, 150], suit: '#1e3a2c', tunic: '#24513a', trim: '#d8b04a', cape: '#1f5a3a', hair: '#15131a', skin: '#e6c8b0', horns: true, long: true, power: 'daggers' },
         doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
     };
+    // wqkgUGjhuqFtIE5o4buxdCBBbiwgamFyZGFuaS1waGFtLndvcms=
     const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom'],
         ['sue', 'doom'], ['reed', 'doom'], ['strange', 'magneto'], ['namor', 'thing'], ['sentry', 'thor'], ['panther', 'namor'],
         ['kurt', 'yelena'], ['antman', 'gambit'], ['loki', 'thor'], ['thing', 'sentry'], ['sue', 'magneto'], ['yelena', 'panther'],

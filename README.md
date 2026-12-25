@@ -2,7 +2,8 @@
 
 Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự án nhỏ.
 
-- `index.html`: toàn bộ nội dung, và cảnh hố đen Gargantua với sáu hành tinh.
+- `index.html`: toàn bộ nội dung và kiểu dáng.
+- `main.js`: các khung nội dung, cảnh hố đen Gargantua với sáu hành tinh, vòng lặp vẽ hình.
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `duel.js`: bấm vào một nhân vật lúc hai bên đang đánh nhau trên Battleworld để điều khiển. Máu, sát thương, tốc độ nằm ở đầu file.
 - `incursion.js`: cảnh mở trang phỏng theo Avengers: Doomsday: ba Trái Đất xâm lấn, lắp pháo đẩy, Doom chiếm cả ba khẩu, Namor và Human Torch phá hai khẩu, khẩu còn lại bắn nổ Trái Đất của X-Men, Shang-Chi và Magneto cố giữ, rồi va chạm. Các mốc thời gian nằm ở dòng `RIFT` tới `END`. Ảnh bề mặt là `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe).
@@ -16,11 +17,13 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
 - `style.css`: CSS build sẵn từ Tailwind v3. Nếu thêm class Tailwind mới vào `index.html` thì phải build lại.
 - `og.jpg`: ảnh hiện ra khi chia sẻ link.
+- `fonts.css`, `fonts/`: phông chữ tự lưu.
+- `404.html`, `robots.txt`, `sitemap.xml`, `.well-known/security.txt`: trang báo lỗi, chỉ dẫn cho máy tìm kiếm, nơi báo lỗ hổng.
 - `CNAME`: tên miền cho GitHub Pages.
 
 ## Dùng lại cảnh hố đen
 
-Cảnh hố đen được cất chứ không xoá. Xem riêng bằng `/#ho-den`. Muốn cho nó làm cảnh mở trang trở lại: trong `index.html`, tìm `const OPENING` rồi đổi `'incursion'` thành `'hole'`. Chữ và nút nói về hố đen (lớp `only-hole`) tự hiện lại, phần nói về cảnh xâm lấn (lớp `only-incursion`) tự ẩn. Ảnh xem trước khi chia sẻ link: đổi `og.jpg` thành `og-ho-den.jpg` trong thẻ `og:image`.
+Cảnh hố đen được cất chứ không xoá. Xem riêng bằng `/#ho-den`. Muốn cho nó làm cảnh mở trang trở lại: trong `main.js`, tìm `const OPENING` rồi đổi `'incursion'` thành `'hole'`. Chữ và nút nói về hố đen (lớp `only-hole`) tự hiện lại, phần nói về cảnh xâm lấn (lớp `only-incursion`) tự ẩn. Ảnh xem trước khi chia sẻ link: đổi `og.jpg` thành `og-ho-den.jpg` trong thẻ `og:image`.
 
 ## Thêm dự án
 
@@ -38,3 +41,19 @@ Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin ch�
 
     npm install tailwindcss@3
     npx tailwindcss -c tailwind.config.js -i input.css -o style.css --minify
+
+## Bảo mật
+
+- Thẻ `Content-Security-Policy` ở đầu `index.html` và `dong-ho/index.html` liệt kê những nơi trang được phép tải mã, mở khung và gửi dữ liệu. Thêm dịch vụ mới (ví dụ một trình phát nhạc khác) thì phải thêm địa chỉ của nó vào đó, nếu không trình duyệt sẽ chặn.
+- Không viết `onclick="..."` hay `<script>` thẳng trong HTML. Nút dùng `data-act="tênHàm"`, khai báo trong `ACTIONS` ở `main.js`.
+- Không đưa mật khẩu, client secret hay khoá API vào repo này: repo công khai, ai cũng đọc được.
+
+## Bản quyền
+
+© 2026 Phạm Nhựt An ([jardani-pham.work](https://jardani-pham.work)). Mã nguồn, chữ và hình của trang này theo giấy phép [CC BY 4.0](LICENSE): bạn được dùng lại, sửa và đăng lại, với điều kiện ghi rõ nguồn ở chỗ người xem thấy được, và nói rõ nếu đã sửa. Ví dụ:
+
+> Dựa trên [jardani-pham.work](https://jardani-pham.work) của Phạm Nhựt An, CC BY 4.0.
+
+*English: free to reuse and adapt under CC BY 4.0. Please credit Phạm Nhựt An with a visible link to jardani-pham.work, and say if you changed anything.*
+
+Không thuộc giấy phép này: phông chữ trong `fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), ảnh Trái Đất `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe), và tên nhân vật, thương hiệu của Marvel cùng các hãng được nhắc tới. Đây là trang của người hâm mộ, không liên quan tới Marvel hay Disney.

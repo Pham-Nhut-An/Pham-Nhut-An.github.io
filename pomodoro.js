@@ -1,5 +1,6 @@
 /* Pomodoro: học một phiên, nghỉ một chút, sau 4 phiên thì nghỉ dài gấp ba.
-   Giờ tính theo mốc kết thúc nên tab chạy nền hay tải lại trang vẫn đúng. */
+   Giờ tính theo mốc kết thúc nên tab chạy nền hay tải lại trang vẫn đúng.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Pomodoro = (() => {
     const ROUNDS = 4, LATE = 90e3;      // trễ quá mức này là máy đã ngủ, không tự chạy tiếp
     const $ = id => document.getElementById(id);

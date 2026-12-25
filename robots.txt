@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://jardani-pham.work/sitemap.xml

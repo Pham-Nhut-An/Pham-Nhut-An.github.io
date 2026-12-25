@@ -3,7 +3,8 @@
    Các anh hùng kịp phá hai khẩu, còn khẩu trên Trái Đất của X-Men tự quay lại bắn nổ chính Trái Đất đó.
    Hai Trái Đất còn lại lao vào nhau, Shang-Chi và Magneto cố giữ nhưng thất bại, rồi Doom rèn chúng thành Battleworld
    (battleworld.js diễn tiếp).
-   Ảnh bề mặt earth.jpg: nửa trên là ban ngày, nửa dưới là đèn đêm, ảnh gốc của NASA. */
+   Ảnh bề mặt earth.jpg: nửa trên là ban ngày, nửa dưới là đèn đêm, ảnh gốc của NASA.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Incursion = (() => {
     // Mốc thời gian, tính bằng giây từ lúc mở trang
     const RIFT = 0.7, ARRIVE = 2.0;                    // không gian nứt, các Trái Đất ló ra

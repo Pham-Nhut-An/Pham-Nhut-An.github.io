@@ -2,7 +2,8 @@
    Bấm vào nhân vật nào thì Skirmish gọi Duel.start với nhân vật đó.
    Máy tính: bay theo chuột hoặc WASD, bấm chuột hoặc Space để đánh, chuột phải hoặc Shift để đỡ, Esc để thôi.
    Điện thoại: kéo ngón tay để bay, giữ hai nút Đánh và Đỡ.
-   Tọa độ tính theo bán kính hành tinh, gốc là tâm hành tinh. */
+   Tọa độ tính theo bán kính hành tinh, gốc là tâm hành tinh.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Duel = (() => {
     const HP = 100, MY_DAMAGE = 8, FOE_DAMAGE = 10, CLOSE_BONUS = 1.5, GUARDED = 0.2;
     const STRIKE = 0.7, IMPACT = 0.35, REST = 0.22;      // một đòn dài 0.7 giây, chạm đích ở 0.35

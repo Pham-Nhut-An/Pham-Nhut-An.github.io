@@ -1,7 +1,8 @@
 /* Đồng hồ giờ Việt Nam.
    Nguồn giờ: tiêu đề Date trong phản hồi của chính trang này (máy chủ GitHub Pages), hỏng thì hỏi Cloudflare.
    Cả hai chỉ báo tới giây, nên cách đo là canh gửi yêu cầu đúng lúc giây sắp nhảy. Mỗi lần đo cho biết độ lệch
-   phải nằm trong một khoảng, giao các khoảng lại thì còn khoảng rất hẹp, cỡ thời gian đi về của mạng. */
+   phải nằm trong một khoảng, giao các khoảng lại thì còn khoảng rất hẹp, cỡ thời gian đi về của mạng.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const $ = id => document.getElementById(id);
 const PRESETS = [0, 9, 12, 15, 18, 20, 21];           // các giờ bấm nhanh, sửa ở đây
 const HOUR = 3600e3, DAY = 24 * HOUR, VN = 7 * HOUR;  // Việt Nam không đổi giờ theo mùa
@@ -13,6 +14,7 @@ const local = () => performance.timeOrigin + performance.now();
 let offset = Date.now() - local(), sync = { state: 'wait' }, syncing = false, lastSync = 0, skew = 0;
 const now = () => local() + offset;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// wqkgUGjhuqFtIE5o4buxdCBBbiwgamFyZGFuaS1waGFtLndvcms=
 const get = (url, method) => fetch(url, { method, cache: 'no-store', signal: AbortSignal.timeout(5000) });
 
 const SOURCES = [
@@ -149,6 +151,7 @@ function scheduleBeeps() {
 }
 function wakeAudio() { audio = audio || new AudioContext(); return audio.resume(); }
 
+$('lang').onclick = toggleLanguage;
 $('sound').onclick = async () => {
     soundOn = !soundOn;
     $('sound').setAttribute('aria-pressed', soundOn);

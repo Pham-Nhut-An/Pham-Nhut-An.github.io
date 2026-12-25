@@ -1,7 +1,8 @@
 /* Battleworld ráp lại từ các mảnh thế giới. Cảnh này nối tiếp một trong hai cảnh:
    - incursion.js: ba Trái Đất va nhau, vụ nổ mang màu xanh lá của Doom (cảnh mở trang hiện tại);
    - hố đen Gargantua nuốt đủ sáu hành tinh rồi nổ (mở bằng jardani-pham.work/#ho-den).
-   Mở thẳng cảnh này bằng địa chỉ jardani-pham.work/#battleworld */
+   Mở thẳng cảnh này bằng địa chỉ jardani-pham.work/#battleworld
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Battleworld = (() => {
     const BANG = 1.5;          // giây: thời điểm nổ, tính từ lúc bắt đầu cảnh
     const DONE = BANG + 7.4;   // giây: hành tinh ráp xong

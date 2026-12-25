@@ -3,7 +3,8 @@
 
    Khung phát luôn hiện ở góc màn hình: quy định của YouTube không cho phát nhạc khi giấu trình phát.
 
-   MY_LINKS là các link ai vào web cũng thấy. Thêm một dòng cho mỗi bài hoặc playlist, playlist phải để công khai. */
+   MY_LINKS là các link ai vào web cũng thấy. Thêm một dòng cho mỗi bài hoặc playlist, playlist phải để công khai.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const MY_LINKS = [
     // { title: 'Nhạc khuya', url: 'https://music.youtube.com/playlist?list=...' },
 ];
@@ -139,6 +140,7 @@ const Links = (() => {
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+        $('link-form').addEventListener('submit', e => { e.preventDefault(); submit(); });
         $('link-input').addEventListener('paste', () => setTimeout(() => { if (read(box().value)) submit(); }, 0));
         paint();
     });

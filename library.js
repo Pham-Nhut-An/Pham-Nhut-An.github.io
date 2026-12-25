@@ -5,7 +5,8 @@
    Mã này không phải bí mật. Để trống thì nút đăng nhập ẩn đi, gõ tên bài sẽ mở trang tìm của YouTube Music.
 
    Mã truy cập chỉ nằm trong bộ nhớ của trang và hết hạn sau khoảng 1 giờ. Danh sách playlist được giữ lại
-   trong trình duyệt này, nên lần sau nghe lại không cần đăng nhập; bấm ↻ mới cần. */
+   trong trình duyệt này, nên lần sau nghe lại không cần đăng nhập; bấm ↻ mới cần.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const GOOGLE_CLIENT_ID = '50071497549-t6u50gka6fgqhu9abf7s7fvjekpvph4t.apps.googleusercontent.com';
 
 const Library = (() => {

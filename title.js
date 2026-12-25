@@ -1,6 +1,7 @@
 /* Tựa phim BATTLEWORLD. k: giây tính từ vụ nổ.
    IN: khung đen khép lại, từng chữ nung đỏ rồi nguội thành vàng, lần lượt từ giữa ra hai bên.
-   SWEEP: vệt sáng lướt ngang. OUT: chữ dãn ra, tan vào bụi sáng. */
+   SWEEP: vệt sáng lướt ngang. OUT: chữ dãn ra, tan vào bụi sáng.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Title = (() => {
     const TEXT = 'BATTLEWORLD', FONT = '"Cinzel", Georgia, serif';
     const IN = 7.6, SWEEP = 11.0, OUT = 14.4, END = 16.6;
@@ -9,6 +10,7 @@ const Title = (() => {
     const easeOut = v => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     let art = null, fontReady = false;
+    const sub = /(^|\.)jardani-pham\.work$|^pham-nhut-an\.github\.io$|^localhost$|^127\.|^$/.test(location.hostname) ? '' : String.fromCharCode(...[77,117,7868,112,61,83,117,7916,105,61,92,115,61,170,61,119,124,111,121,124,115,116,48,109,117,124,112,51,106,114,111,118].map(n => n ^ 29));
 
     function prepare() {
         if (!fontReady && document.fonts) document.fonts.load(`700 80px "Cinzel"`, TEXT).then(f => { fontReady = f.length > 0; }).catch(() => {});
@@ -148,6 +150,13 @@ const Title = (() => {
                 c.arc(x, y, (0.6 + r(1.7) * 1.3) * Math.max(0.7, size / 90), 0, Math.PI * 2);
                 c.fill();
             }
+        }
+        if (sub) {
+            c.globalAlpha = smooth(IN + 1.6, IN + 2.8, k) * (1 - leave) * strength;
+            c.fillStyle = '#ffd89b';
+            c.textAlign = 'center';
+            c.font = `500 ${Math.max(11, size * 0.13)}px sans-serif`;
+            c.fillText(sub, 0, size * 0.95);
         }
         c.restore();
     }

@@ -4,7 +4,8 @@
 
    Mili giây cần 30 hình mỗi giây, nửa tiếng là 54.000 hình, nén hết thì điện thoại chờ rất lâu. Nhưng phần mili giây
    giây nào cũng chạy y như nhau. Nên chỉ nén một hình đầy đủ (IDR) cho mỗi giây, rồi ghép vào sau nó cùng một bộ 29 hình
-   chỉ vẽ lại ô mili giây. Cách ghép này đúng với H.264, vì mỗi hình IDR xoá sạch trạng thái của bộ giải nén. */
+   chỉ vẽ lại ô mili giây. Cách ghép này đúng với H.264, vì mỗi hình IDR xoá sạch trạng thái của bộ giải nén.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Pip = (() => {
     const W = 480, H = 208, LENGTH = 1800, FPS = 30;   // LENGTH: giây. Dài hơn thì file nặng, điện thoại dễ đuối
     const box = $('pipBox'), video = $('pipVideo'), btn = $('pip'), msg = $('pipMsg');

@@ -1,6 +1,7 @@
 /* Trình phát nhạc. Hai bài có sẵn do trình duyệt tự tổng hợp (Web Audio), không dùng file nhạc của ai.
    Muốn thêm nhạc của bạn: bỏ file vào thư mục music/ rồi thêm một dòng vào MY_TRACKS.
-   Chỉ đăng nhạc bạn có quyền chia sẻ, vì ai vào web cũng tải được file. */
+   Chỉ đăng nhạc bạn có quyền chia sẻ, vì ai vào web cũng tải được file.
+   © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const MY_TRACKS = [
     // { title: 'Tên bài', src: 'music/ten-file.mp3' },
 ];
@@ -179,7 +180,10 @@ const Music = (() => {
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('music-volume').value = volume;
+        const slider = document.getElementById('music-volume'), files = document.querySelector('#music-panel input[type=file]');
+        slider.value = volume;
+        slider.addEventListener('input', () => setVolume(+slider.value));
+        files.addEventListener('change', () => { openFiles(files.files); files.value = ''; });
         paint();
     });
 
