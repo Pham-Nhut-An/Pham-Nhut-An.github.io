@@ -5,6 +5,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `index.html`: toàn bộ nội dung và kiểu dáng.
 - `main.js`: các khung nội dung, cảnh hố đen với sáu hành tinh kéo thả được, vòng lặp vẽ hình.
 - `nova.js`: đoạn kết khi hố đen nuốt đủ sáu hành tinh: hút ngược, nổ, mảnh vụn va nhau thành hệ mới. Các mốc thời gian nằm ở đầu file.
+- `comet.js`: sao chổi bay ngang, chụp rồi ném vào hố đen để hệ sau có thêm hành tinh hiếm (ba loại, danh sách `RARES`).
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `music.js`: trình phát nhạc.

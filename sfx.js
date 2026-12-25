@@ -90,6 +90,12 @@ const Sfx = (() => {
             tone(t, 1.6, 0.13, 330 / v, 330 / v, { wave: 'triangle', attack: 0.02, x });
             hiss(t, 0.9, 0.5 * v, 900, 110, { type: 'lowpass', x });
         },
+        comet(t, x, v) {        // sao chổi bay tới: tiếng gió lấp lánh
+            hiss(t, 3.2, 0.3 * v, 5200, 1300, { q: 3, attack: 1, x });
+            [1568, 1976, 2349].forEach((f, i) => tone(t + 0.15 + i * 0.16, 1.3, 0.05 * v, f, f, { x }));
+        },
+        catch(t, x, v) { tone(t, 0.35, 0.3 * v, 520, 1040, { wave: 'triangle', x }); hiss(t, 0.25, 0.25 * v, 3000, 6000, { x }); },
+        rare(t, x, v) { [659, 831, 988, 1319, 1661].forEach((f, i) => tone(t + 0.25 + i * 0.1, 2, 0.11 * v, f, f, { wave: 'triangle', attack: 0.02, x })); },
         bloom(t, x, v) { [392, 494, 587, 784, 988].forEach((f, i) => tone(t + i * 0.13, 2.2, 0.12 * v, f, f, { attack: 0.05, x })); },
         swallow(t, x, v) {      // hành tinh rơi vào hố đen
             tone(t, 0.9, 0.7 * v, 260, 28, { x });

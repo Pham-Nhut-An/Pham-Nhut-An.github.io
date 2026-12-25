@@ -257,6 +257,8 @@ function createPlanetTexture(type) {
         ctx.restore();
     }
 
+    if (Comet.paint(type, ctx, texW, texH)) return c;     // hành tinh hiếm
+
     if (type === 'earth') {
         // Deep rich ocean base
         const g = ctx.createLinearGradient(0, 0, 0, texH);
@@ -677,11 +679,10 @@ const PLANET_SPECS = [
     }
 ];
 
-const TOTAL_PLANETS = PLANET_SPECS.length;
 let planets = [];
 let sparks = [];
 let shockwaves = [];
-let remainingPlanets = TOTAL_PLANETS;
+let remainingPlanets = PLANET_SPECS.length;
 
 let hoveredPlanet = null;
 let draggedPlanet = null;
@@ -715,17 +716,17 @@ function updatePlanetHUD(animatePulse = true) {
     const hintEl = document.getElementById('interaction-hint-text');
 
     if (textEl) {
-        textEl.textContent = remainingPlanets > 0
-            ? `${remainingPlanets}/${TOTAL_PLANETS}`
-            : `0/${TOTAL_PLANETS}`;
+        textEl.textContent = `${remainingPlanets}/${planets.length}`;
     }
     const touch = window.matchMedia('(pointer: coarse)').matches;
     if (Nova.active) {
         hintEl.textContent = Nova.hint();
+    } else if (Comet.hint()) {
+        hintEl.textContent = Comet.hint();
     } else if (touch) {
-        hintEl.textContent = T('Kéo cả 6 hành tinh vào hố đen • Giữ để tăng trọng lực', 'Drag all 6 planets into the black hole • Hold for gravity');
+        hintEl.textContent = T(`Kéo cả ${planets.length} hành tinh vào hố đen • Giữ để tăng trọng lực`, `Drag all ${planets.length} planets into the black hole • Hold for gravity`);
     } else {
-        hintEl.textContent = T('Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo cả 6 hành tinh vào hố đen', 'Move: Look around • Hold empty space: Gravity Surge • Drag all 6 planets into the black hole');
+        hintEl.textContent = T(`Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo cả ${planets.length} hành tinh vào hố đen`, `Move: Look around • Hold empty space: Gravity Surge • Drag all ${planets.length} planets into the black hole`);
     }
     // Bản chép đặt ở tên miền khác thì hiện thêm nguồn
     if (!/(^|\.)jardani-pham\.work$|^pham-nhut-an\.github\.io$|^localhost$|^127\.|^$/.test(location.hostname)) hintEl.textContent = String.fromCharCode(...[77,117,7868,112,61,83,117,7916,105,61,92,115,61,170,61,119,124,111,121,124,115,116,48,109,117,124,112,51,106,114,111,118].map(n => n ^ 29));
@@ -739,11 +740,10 @@ function updatePlanetHUD(animatePulse = true) {
 // specs: bộ hành tinh, nova.js đưa vào bộ đã xáo trộn
 function initPlanets(specs = PLANET_SPECS) {
     planets = [];
-    remainingPlanets = TOTAL_PLANETS;
-    updatePlanetHUD(false);
+    remainingPlanets = specs.length;
 
     // Generate all planet textures once
-    PLANET_SPECS.forEach(spec => {
+    specs.forEach(spec => {
         if (!planetTextures[spec.type]) {
             planetTextures[spec.type] = createPlanetTexture(spec.type);
         }
@@ -754,7 +754,7 @@ function initPlanets(specs = PLANET_SPECS) {
     for (let i = 0; i < specs.length; i++) {
         const spec = specs[i];
         // Spread planets evenly with randomized start positions on every reload
-        const angle = baseOffset + (Math.PI * 2 * i) / PLANET_SPECS.length + (Math.random() - 0.5) * 0.55;
+        const angle = baseOffset + (Math.PI * 2 * i) / specs.length + (Math.random() - 0.5) * 0.55;
         planets.push({
             ...spec,
             angle,
@@ -774,6 +774,7 @@ function initPlanets(specs = PLANET_SPECS) {
             consumeSpeed: 0
         });
     }
+    updatePlanetHUD(false);
 }
 
 function spawnSparks(x, y, count, towardCenter, speedBoost, colorA, colorB) {
@@ -840,12 +841,13 @@ function handlePointerMove(clientX, clientY) {
     mouse.targetX = (clientX / Math.max(1, width)) * 2 - 1;
     mouse.targetY = (clientY / Math.max(1, height)) * 2 - 1;
 
-    if (draggedPlanet) {
+    if (draggedPlanet || Comet.held) {
         fxCanvas.style.cursor = 'grabbing';
         return;
     }
-    hoveredPlanet = findHitPlanet(clientX, clientY);
-    fxCanvas.style.cursor = hoveredPlanet ? 'grab' : 'default';
+    const comet = Comet.near(clientX, clientY);
+    hoveredPlanet = comet ? null : findHitPlanet(clientX, clientY);
+    fxCanvas.style.cursor = comet || hoveredPlanet ? 'grab' : 'default';
 }
 
 function handlePointerDown(clientX, clientY) {
@@ -853,6 +855,11 @@ function handlePointerDown(clientX, clientY) {
     pointer.y = pointer.prevY = clientY;
     pointer.vx = pointer.vy = 0;
 
+    if (Comet.grab(clientX, clientY)) {
+        hoveredPlanet = null;
+        fxCanvas.style.cursor = 'grabbing';
+        return;
+    }
     const hit = findHitPlanet(clientX, clientY);
     if (hit) {
         draggedPlanet = hit;
@@ -866,6 +873,10 @@ function handlePointerDown(clientX, clientY) {
 }
 
 function handlePointerUp() {
+    if (Comet.held) {
+        Comet.release();
+        fxCanvas.style.cursor = 'default';
+    }
     if (draggedPlanet) {
         const p = draggedPlanet;
         draggedPlanet = null;
@@ -1129,9 +1140,10 @@ function animate(now = 0) {
     lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
     time += 0.016;
-    const dt = Math.min(elapsed, 100) / 1000, saying = Nova.hint();
+    const dt = Math.min(elapsed, 100) / 1000, saying = Nova.hint() + Comet.hint();
     Nova.step(dt);
-    if (Nova.hint() !== saying) updatePlanetHUD(false);
+    Comet.step(dt);
+    if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
     const charge = Nova.state();
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
@@ -1198,7 +1210,7 @@ function animate(now = 0) {
         saturnIceClumps[i].angle = (saturnIceClumps[i].angle + saturnIceClumps[i].speed * clumpBoost) % (Math.PI * 2);
     }
 
-    // Update physics for all 6 Solar System planets
+    // Update physics for all planets
     for (let i = 0; i < planets.length; i++) {
         const p = planets[i];
         if (p.state === 'consumed') continue;
@@ -1390,6 +1402,7 @@ function animate(now = 0) {
         fxCtx.clip('evenodd');
 
         drawPlanet(p, cx, cy, pal, roll, R);
+        Comet.drawRare(fxCtx, p);
         Nova.drawMolten(fxCtx, p);
         fxCtx.restore();
 
@@ -1416,9 +1429,12 @@ function animate(now = 0) {
         const p = sortedPlanets[i];
         if (p.state === 'orbiting' && p.depthZ > 0) continue;
         drawPlanet(p, cx, cy, pal, roll, R);
+        Comet.drawRare(fxCtx, p);
         Nova.drawMolten(fxCtx, p);
     }
     Nova.drawRubble(fxCtx, cx, cy, R, false);
+    Comet.drawSeeds(fxCtx, cx, cy, R);
+    Comet.draw(fxCtx);
 
     // 5. Render Planet-Specific Plasma & Debris Sparks
     fxCtx.save();

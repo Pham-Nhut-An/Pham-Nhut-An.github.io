@@ -1,5 +1,5 @@
-/* Đoạn kết khi hố đen nuốt đủ sáu hành tinh: hút ngược mọi thứ quanh nó, tự sụp thành một chấm sáng, nổ,
-   mảnh vụn bay ra rồi va vào nhau từng cặp, lớn dần thành sáu hành tinh mới. Mỗi lần thứ tự quỹ đạo và kích cỡ một khác.
+/* Đoạn kết khi hố đen nuốt đủ các hành tinh: hút ngược mọi thứ quanh nó, tự sụp thành một chấm sáng, nổ,
+   mảnh vụn bay ra rồi va vào nhau từng cặp, lớn dần thành hệ hành tinh mới. Mỗi lần thứ tự quỹ đạo và kích cỡ một khác.
    main.js gọi step, state (hình dạng hố đen), drawUnder, drawRubble, drawOver trong vòng lặp vẽ. Giây tính từ lúc bắt đầu.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Nova = (() => {
@@ -29,10 +29,11 @@ const Nova = (() => {
         updatePlanetHUD(false);
     }
 
-    // Hệ mới: xáo thứ tự quỹ đạo, mỗi hành tinh to nhỏ hơn cũ một chút
+    // Hệ mới: thêm hành tinh hiếm nếu có, xáo thứ tự quỹ đạo, mỗi hành tinh to nhỏ hơn cũ một chút
     function shuffled() {
-        const orbits = PLANET_SPECS.map(p => [Math.random(), p.rFactor]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-        return PLANET_SPECS.map((p, i) => ({ ...p, rFactor: orbits[i], radius: p.radius * (0.85 + Math.random() * 0.35) }));
+        const specs = [...PLANET_SPECS, ...Comet.take()], last = specs.length - 1;
+        const orbits = specs.map((_, i) => [Math.random(), mix(2.05, 4.42 + (last - 5) * 0.06, i / last)]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+        return specs.map((p, i) => ({ ...p, rFactor: orbits[i], radius: p.radius * (0.85 + Math.random() * 0.35) }));
     }
 
     function bang() {
@@ -112,6 +113,7 @@ const Nova = (() => {
                 remainingPlanets++;
                 updatePlanetHUD(true);
                 Sfx.play('form', { x: pan(x), level: p.radius / 24 });
+                if (p.rare) Sfx.play('rare', { x: pan(x) });
             } else Sfx.play('crash', { x: pan(x), level: 0.25 + r * 0.2 });
         }
         if (t > BANG && t >= end) { t = -1; groups = []; Sfx.play('bloom'); updatePlanetHUD(false); }
