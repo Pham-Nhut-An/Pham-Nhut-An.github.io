@@ -9,6 +9,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `exo.js`: hành tinh lạ có thật ngoài hệ Mặt Trời, mỗi hệ một cái (danh sách `EXOS`, kèm nguồn NASA).
 - `ship.js`: tàu vũ trụ đậu cạnh hố đen, bấm vào để lái.
 - `run.js`: trò né chướng ngại vật khi lái tàu vào hố đen. Độ khó chỉnh ở `hard`, `spawn` và `step`.
+- `hand.js`, `hand/`: lái tàu bằng tay qua webcam. `hand/worker.js` chạy mô hình nhận diện bàn tay của MediaPipe (bản 0.10.21, lưu sẵn trong thư mục), chỉ tải khi người xem bấm bật camera. Hình không gửi đi đâu.
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `music.js`: trình phát nhạc.
@@ -21,6 +22,10 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `fonts.css`, `fonts/`: phông chữ tự lưu.
 - `404.html`, `robots.txt`, `sitemap.xml`, `.well-known/security.txt`: trang báo lỗi, chỉ dẫn cho máy tìm kiếm, nơi báo lỗ hổng.
 - `CNAME`: tên miền cho GitHub Pages.
+
+## Thêm file mã mới
+
+Thêm một dòng `<script defer src="...">` ở đầu `index.html`, phía trên `main.js`. Giữ chữ `defer`: nhờ nó các file tải cùng lúc, thiếu nó trang sẽ mở chậm. Sửa file nào thì tăng số `?v=` của file đó.
 
 ## Thêm dự án
 
@@ -53,4 +58,4 @@ Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin ch�
 
 *English: free to reuse and adapt under CC BY 4.0. Please credit Phạm Nhựt An with a visible link to jardani-pham.work, and say if you changed anything.*
 
-Không thuộc giấy phép này: phông chữ trong `fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), ảnh Trái Đất `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe), và tên phim, thương hiệu của các hãng được nhắc tới.
+Không thuộc giấy phép này: phông chữ trong `fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), MediaPipe trong `hand/` (của Google, Apache 2.0, xem `hand/LICENSE-mediapipe.txt`; trừ `worker.js`), ảnh Trái Đất `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe), và tên phim, thương hiệu của các hãng được nhắc tới.

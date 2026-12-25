@@ -25,6 +25,7 @@ function refreshDynamicText() {
     Links.paint();
     Library.paint();
     Pomodoro.paint();
+    Hand.paint();
     const warm = document.body.getAttribute('data-theme') === 'gargantua';
     document.getElementById('theme-label').textContent = warm ? 'Gargantua' : 'Singularity';
     document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
@@ -1534,6 +1535,9 @@ const ACTIONS = {
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
     'Ship.leave': () => Ship.leave(),
+    'Hand.toggle': () => Hand.toggle(),
+    'Hand.start': () => Hand.start(),
+    'Hand.open': () => Hand.open(),
     'Run.again': () => Run.again(),
     'Run.back': () => Run.back(),
     'Links.close': () => Links.close(),
@@ -1553,7 +1557,8 @@ document.querySelectorAll('[data-act]').forEach(el => {
 glCanvas.addEventListener('webglcontextlost', e => e.preventDefault());
 glCanvas.addEventListener('webglcontextrestored', () => location.reload());
 
-window.onload = function () {
+// Chạy ngay khi có đủ mã, không chờ phông chữ hay ảnh, để hố đen hiện ra sớm nhất
+{
     webglReady = initWebGL();
     resizeCanvases();
     initPlanets();
@@ -1562,4 +1567,4 @@ window.onload = function () {
     applyLanguage();
     refreshDynamicText();
     requestAnimationFrame(animate);
-};
+}

@@ -6,7 +6,7 @@ const Ship = (() => {
     const SPEED = 400, BOOST = 1.7, KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
     const s = { x: 0, y: 0, vx: 0, vy: 0, a: -0.5, thrust: 0, ready: false };
     const held = {}, aim = { x: 0, y: 0, live: false, down: false };
-    let mode = 'parked', clock = 0, sink = 0, rest = 0, lastTouch = -1e9, burst = false;     // parked, flying, sinking, inside, homing
+    let mode = 'parked', clock = 0, sink = 0, rest = 0, lastTouch = -1e9, burst = false, hand = null;     // parked, flying, sinking, inside, homing
 
     const $ = id => document.getElementById(id);
     const size = () => Math.max(13, Math.min(18, Math.min(width, height) * 0.024));
@@ -33,13 +33,20 @@ const Ship = (() => {
 
     function tip() {
         const finger = aim.finger || window.matchMedia('(pointer: coarse)').matches;
-        $('ship-tip').textContent = Run.active
+        if (Hand.on) $('ship-tip').textContent = Run.active ? T('Đưa tay để né', 'Move your hand to dodge') : T('Đưa tay để lái • Nắm tay để tăng tốc • Bay vào hố đen xem có gì', 'Move your hand to steer • Fist to boost • Fly into the black hole');
+        else $('ship-tip').textContent = Run.active
             ? (finger ? T('Kéo ngón tay để né', 'Drag your finger to dodge') : T('Di chuột hoặc WASD để né', 'Move the mouse or use WASD to dodge'))
             : (finger ? T('Kéo ngón tay để lái • Bay vào hố đen xem có gì', 'Drag to steer • Fly into the black hole') : T('Di chuột hoặc WASD để lái • Nhấn giữ để tăng tốc • Bay vào hố đen xem có gì', 'Mouse or WASD to steer • Hold to boost • Fly into the black hole'));
     }
 
     function board(x, y) {
         if (!near(x, y)) return false;
+        enter();
+        return true;
+    }
+
+    function enter() {
+        if (isOn()) return;
         mode = 'flying';
         rest = 0.6;
         aim.live = false;
@@ -47,12 +54,13 @@ const Ship = (() => {
         mouse.down = false;
         document.body.classList.add('flying');
         if (document.activeElement) document.activeElement.blur();
+        Hand.paint();
         tip();
         Sfx.play('launch', { x: s.x / width * 2 - 1 });
-        return true;
     }
 
     function leave() {
+        Hand.stop();
         if (Run.active) Run.close();
         if (mode === 'inside' || mode === 'sinking') { s.x = currentCx; s.y = currentCy - currentR * 1.6; s.vx = s.vy = 0; }
         mode = 'homing';
@@ -75,8 +83,16 @@ const Ship = (() => {
         tip();
     }
 
-    const point = (x, y) => { aim.x = x; aim.y = y; aim.live = true; if (mode === 'inside') Run.point(x, y, aim.finger && aim.down); };
-    const press = (x, y) => { aim.down = true; aim.x = x; aim.y = y; aim.live = true; if (mode === 'inside') Run.press(x, y); };
+    // Lái bằng tay (hand.js): u, v từ -1 tới 1 tính từ giữa màn hình, u = null là thôi lái
+    function steer(u, v, fast) {
+        if (u === null) { if (hand) aim.live = false; hand = null; return; }
+        hand = { fast };
+        aim.x = width * (1 + u) / 2; aim.y = height * (1 + v) / 2; aim.live = true;
+        const unit = Math.min(width, height) * 0.34;
+        if (mode === 'inside') Run.point(width / 2 + u * unit, height / 2 + v * unit, false);
+    }
+    const point = (x, y) => { if (hand) return; aim.x = x; aim.y = y; aim.live = true; if (mode === 'inside') Run.point(x, y, aim.finger && aim.down); };
+    const press = (x, y) => { if (hand) return; aim.down = true; aim.x = x; aim.y = y; aim.live = true; if (mode === 'inside') Run.press(x, y); };
     const lift = () => { aim.down = false; if (aim.finger) aim.live = false; };
 
     function step(dt) {
@@ -96,7 +112,7 @@ const Ship = (() => {
         }
         rest = Math.max(0, rest - dt);
         let wx = 0, wy = 0;
-        const [kx, ky] = dir(), top = SPEED * (aim.down && !aim.finger ? BOOST : 1);
+        const [kx, ky] = dir(), top = SPEED * ((hand ? hand.fast : aim.down && !aim.finger) ? BOOST : 1);
         if (mode === 'homing') {
             const ex = hx - s.x, ey = hy - s.y, e = Math.hypot(ex, ey);
             if (e < 6) { mode = 'parked'; return; }
@@ -196,5 +212,5 @@ const Ship = (() => {
         ctx.restore();
     }
 
-    return { near, board, leave, eject, point, press, lift, step, draw, tip, dir, get on() { return isOn(); }, get mode() { return mode; }, get state() { return s; } };
+    return { near, board, enter, leave, steer, eject, point, press, lift, step, draw, tip, dir, get on() { return isOn(); }, get mode() { return mode; }, get state() { return s; } };
 })();
