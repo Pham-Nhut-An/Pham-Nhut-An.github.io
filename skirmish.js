@@ -1,6 +1,8 @@
 /* Sự kiện trên Battleworld: thỉnh thoảng hai nhân vật bay ra đánh nhau, thỉnh thoảng phép của Doom quét nhanh qua phủ kín hành tinh.
    Các cặp đấu lấy theo Avengers: Doomsday. Màu năng lượng theo phim: Doom xanh lá pha đen, Thor sét trắng xanh,
-   Cyclops tia đỏ, Gambit tím, Thập Luân của Shang-Chi vàng cam, Human Torch lửa cam. */
+   Cyclops tia đỏ, Gambit tím, Thập Luân của Shang-Chi vàng cam, Human Torch lửa cam.
+   Thêm nhân vật: thêm một dòng vào HEROES, một nhánh cho power mới trong drawAttack, rồi ghép cặp trong FIGHTS.
+   Nét riêng khi vẽ: hood (mũ trùm), visor (mắt sáng), long (tóc dài), horns (sừng), ears (tai mèo), tail (đuôi), rocky (thân đá). */
 const Skirmish = (() => {
     const HEROES = {
         thor:    { name: 'THOR', rgb: [150, 205, 255], suit: '#3a4256', trim: '#c9d3e2', cape: '#a3202c', hair: '#d9b26a', skin: '#e0b592', power: 'lightning' },
@@ -12,13 +14,25 @@ const Skirmish = (() => {
         strange: { name: 'DOCTOR STRANGE', rgb: [255, 150, 50], suit: '#24406b', tunic: '#1d3459', trim: '#c79a4b', cape: '#a81f2b', hair: '#5b4640', skin: '#e0b592', power: 'time' },
         magneto: { name: 'MAGNETO', rgb: [178, 122, 255], suit: '#3b2550', tunic: '#5e2a63', trim: '#c4a9e6', cape: '#6a1f38', hair: '#a02c40', skin: '#dcb08f', power: 'magnet' },
         namor:   { name: 'NAMOR', rgb: [70, 200, 255], suit: '#1f6b5a', tunic: '#c08a5a', trim: '#e6bd55', hair: '#17151a', skin: '#c08a5a', power: 'water' },
+        sue:     { name: 'INVISIBLE WOMAN', rgb: [150, 222, 255], suit: '#6f9fcb', trim: '#f2f6fb', hair: '#e3c07a', skin: '#ecc4a4', long: true, power: 'force' },
+        reed:    { name: 'MISTER FANTASTIC', rgb: [96, 158, 255], suit: '#5b8fc0', trim: '#f2f6fb', hair: '#3a2a22', skin: '#dcae8c', power: 'stretch' },
+        thing:   { name: 'THE THING', rgb: [255, 150, 70], suit: '#c4702f', trim: '#5b8fc0', hair: '#b5642a', skin: '#d98645', rocky: true, power: 'rocks' },
+        sentry:  { name: 'SENTRY', rgb: [255, 212, 84], suit: '#d9a62e', trim: '#1d2f5e', cape: '#1d2f5e', hair: '#c9a25c', skin: '#e6bb98', power: 'light' },
+        panther: { name: 'BLACK PANTHER', rgb: [172, 92, 255], suit: '#343043', trim: '#c9ced8', hair: '#343043', skin: '#4a4560', visor: '#e8ecff', ears: true, power: 'claws' },
+        kurt:    { name: 'NIGHTCRAWLER', rgb: [92, 112, 255], suit: '#23233a', trim: '#a3202c', hair: '#14142a', skin: '#3f56a8', visor: '#ffe27a', tail: true, power: 'bamf' },
+        antman:  { name: 'ANT-MAN', rgb: [255, 78, 66], suit: '#8f1d22', trim: '#20222a', hair: '#8f1d22', skin: '#b9c2cc', visor: '#ff3a30', power: 'giant' },
+        yelena:  { name: 'YELENA', rgb: [84, 196, 255], suit: '#2b2f38', trim: '#c9ced8', hair: '#e6cf8e', skin: '#ecc4a4', long: true, power: 'stings' },
+        loki:    { name: 'LOKI', rgb: [86, 232, 150], suit: '#1e3a2c', tunic: '#24513a', trim: '#d8b04a', cape: '#1f5a3a', hair: '#15131a', skin: '#e6c8b0', horns: true, long: true, power: 'daggers' },
         doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
     };
-    const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
+    const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom'],
+        ['sue', 'doom'], ['reed', 'doom'], ['strange', 'magneto'], ['namor', 'thing'], ['sentry', 'thor'], ['panther', 'namor'],
+        ['kurt', 'yelena'], ['antman', 'gambit'], ['loki', 'thor'], ['thing', 'sentry'], ['sue', 'magneto'], ['yelena', 'panther'],
+        ['strange', 'loki'], ['antman', 'reed'], ['kurt', 'cyclops']];
     const ENTER = 1.5, ROUNDS = 7, ROUND = 1.45, EXIT = 1.9;
     const FIGHT_LEN = ENTER + ROUNDS * ROUND + EXIT, DOOM_LEN = 3.4;
 
-    let event = null, wait = 0, turn = 0, fightNo = 0, clock = 0;
+    let event = null, wait = 0, turn = 0, bag = [], clock = 0;
     let sparks = [], rings = [];
     let view = null, hovered = -1;  // khung hình gần nhất và nhân vật đang nằm dưới con trỏ
     let cut = 1, cutting = false;   // làm mờ dần trận đang diễn ra khi bắt đầu tua ngược
@@ -28,11 +42,19 @@ const Skirmish = (() => {
     const mix = (a, b, k) => a + (b - a) * k;
     const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
 
-    function reset() { Duel.stop(); hovered = -1; event = null; cut = 1; cutting = false; wait = 4.5; turn = 0; sparks = []; rings = []; fightNo = Math.floor(Math.random() * FIGHTS.length); }
+    function reset() { Duel.stop(); hovered = -1; event = null; cut = 1; cutting = false; wait = 4.5; turn = 0; sparks = []; rings = []; }
+
+    // Rút lần lượt từ bộ cặp đấu đã xáo, hết bộ mới xáo lại, và tránh một nhân vật ra hai trận liền
+    let last = [];
+    function nextPair() {
+        if (!bag.length) bag = FIGHTS.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+        const i = Math.max(0, bag.findIndex(p => !p.some(id => last.includes(id))));
+        return last = bag.splice(i, 1)[0];
+    }
 
     function begin(kind, n) {
         if (kind === 'doom') { event = { kind, t: 0 }; if (window.Music) Music.boom(0.35); return; }
-        const pair = FIGHTS[n ?? fightNo++ % FIGHTS.length];
+        const pair = n === undefined ? nextPair() : FIGHTS[n];
         const flip = Math.random() < 0.5 ? 1 : -1;
         event = {
             kind: 'fight', t: 0, hits: 0,
@@ -206,6 +228,155 @@ const Skirmish = (() => {
             }
             for (let i = 0; i < 12; i++) { const q = Math.random() * smooth(0, 0.3, k), p = at(q); orb(c, p[0], p[1] + (Math.random() - 0.5) * 0.14 * q, 0.02 + Math.random() * 0.025, a.rgb, 0.6 * fade); }
             break;
+        case 'magnet':      // Magneto ném mảnh thép
+            for (let i = 0; i < 7; i++) {
+                const q = clamp01(k * 1.8 - i * 0.09);
+                if (q <= 0 || q >= 1) continue;
+                const p = at(q), y = p[1] + Math.sin(q * Math.PI) * (i - 3) * 0.075;
+                glowLine(c, [[p[0] - a.dir * 0.09, y], [p[0], y]], a.rgb, 0.004, 0.6);
+                shape(c, p[0], y, clock * 9 + i * 2, i % 2 ? '#9aa6b5' : '#d5dce6', [[-0.034, -0.008], [0.012, -0.016], [0.036, 0.002], [-0.010, 0.014]]);
+            }
+            for (let i = 0; i < 2; i++) glowLine(c, bolt(from, at(smooth(0, 0.5, k)), 0.10), a.rgb, 0.003, fade * 0.6);
+            break;
+        case 'time': {      // Doctor Strange phóng vòng phép
+            const q = smooth(0.05, 0.55, k), p = at(q);
+            mandala(c, from[0] + a.dir * 0.05, from[1], 0.13, a.rgb, clock * 3, fade * 0.8, 1, 0.45);
+            mandala(c, p[0], p[1], 0.10, a.rgb, -clock * 7, fade, 1, 0.8);
+            glowLine(c, bolt(from, p, 0.05), a.rgb, 0.004, fade * 0.7);
+            break;
+        }
+        case 'force': {     // trường lực trong suốt của Sue
+            const ang = Math.atan2(to[1] - from[1], to[0] - from[0]);
+            for (let i = 0; i < 4; i++) {
+                const q = clamp01(k * 1.7 - i * 0.12);
+                if (q <= 0 || q >= 1) continue;
+                const p = at(q), R = 0.05 + q * 0.10;
+                for (const [w, al, col] of [[0.030, 0.20, a.rgb], [0.007, 0.9, [235, 250, 255]]]) {
+                    c.strokeStyle = rgba(col, al * fade);
+                    c.lineWidth = w;
+                    c.beginPath();
+                    c.arc(p[0] - Math.cos(ang) * R, p[1] - Math.sin(ang) * R, R, ang - 0.95, ang + 0.95);
+                    c.stroke();
+                }
+            }
+            const b1 = smooth(0.4, 0.6, k) * fade;
+            orb(c, to[0], to[1], 0.17, a.rgb, b1 * 0.35);
+            break;
+        }
+        case 'stretch': {   // tay của Reed kéo dài ra tận nơi
+            const q = Math.sin(clamp01(k * 1.02) * Math.PI), pts = [];
+            for (let i = 0; i <= 12; i++) { const j = i / 12 * q, p = at(j); pts.push([p[0], p[1] + Math.sin(i / 12 * Math.PI * 2 + clock * 6) * 0.03 * q]); }
+            const line = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+            line(0.050, rgba(a.rgb, 0.25));
+            c.globalCompositeOperation = 'source-over';
+            line(0.024, a.suit);
+            const f = pts[12];
+            c.fillStyle = a.skin;
+            c.beginPath();
+            c.arc(f[0], f[1], 0.030, 0, Math.PI * 2);
+            c.fill();
+            c.globalCompositeOperation = 'lighter';
+            break;
+        }
+        case 'rocks':       // The Thing ném đá
+            for (let i = 0; i < 3; i++) {
+                const q = clamp01(k * 1.75 - i * 0.18);
+                if (q <= 0 || q >= 1) continue;
+                const p = at(q), y = p[1] - Math.sin(q * Math.PI) * (0.16 - i * 0.07), z = 1.25 - i * 0.25;
+                orb(c, p[0], y, 0.09 * z, a.rgb, 0.35);
+                shape(c, p[0], y, clock * 7 + i, '#8a5128', [[-0.040, -0.012], [-0.012, -0.040], [0.030, -0.030], [0.042, 0.010], [0.012, 0.038], [-0.030, 0.030]].map(v => [v[0] * z, v[1] * z]));
+                shape(c, p[0], y, clock * 7 + i, '#c98246', [[-0.026, -0.010], [-0.006, -0.028], [0.020, -0.018], [0.006, 0.006]].map(v => [v[0] * z, v[1] * z]));
+            }
+            break;
+        case 'light': {     // Sentry: ánh sáng vàng, viền bóng tối của Void
+            const p = at(smooth(0, 0.22, k)), w = 0.030 * (0.85 + Math.random() * 0.3);
+            c.globalCompositeOperation = 'source-over';
+            c.strokeStyle = `rgba(6, 4, 14, ${0.45 * fade})`;
+            c.lineWidth = w * 4.2;
+            c.beginPath(); c.moveTo(...from); c.lineTo(...p); c.stroke();
+            c.globalCompositeOperation = 'lighter';
+            glowLine(c, [from, p], a.rgb, w, fade);
+            orb(c, from[0], from[1], 0.11, a.rgb, fade * 0.8);
+            orb(c, p[0], p[1], 0.15, a.rgb, fade * 0.8);
+            break;
+        }
+        case 'claws': {     // Black Panther: vết vuốt mang động năng tím
+            const p = at(smooth(0, 0.42, k)), ang = Math.atan2(to[1] - from[1], to[0] - from[0]);
+            for (let i = -1; i <= 1; i++) {
+                const pts = [];
+                for (let j = 0; j <= 8; j++) {
+                    const v = j / 8 * 2 - 1, u = i * 0.045 - v * v * 0.055, d = v * 0.12;
+                    pts.push([p[0] + Math.cos(ang) * u - Math.sin(ang) * d, p[1] + Math.sin(ang) * u + Math.cos(ang) * d]);
+                }
+                glowLine(c, pts, a.rgb, 0.007, fade);
+            }
+            orb(c, p[0], p[1], 0.15, a.rgb, fade * 0.4);
+            break;
+        }
+        case 'bamf': {      // Nightcrawler biến mất rồi hiện ra ngay cạnh đối thủ
+            const there = smooth(0.18, 0.28, k) * (1 - smooth(0.74, 0.84, k));
+            for (const [x, y, t0] of [[a.x, a.y, 0.12], [to[0], to[1], 0.24], [to[0], to[1], 0.76], [a.x, a.y, 0.84]]) {
+                const q = clamp01((k - t0 + 0.08) / 0.26);
+                if (q <= 0 || q >= 1) continue;
+                for (let i = 0; i < 9; i++) {
+                    const an = i * 2.4 + t0 * 20, d = 0.03 + 0.13 * q;
+                    c.globalCompositeOperation = 'source-over';
+                    c.fillStyle = `rgba(24, 20, 58, ${(1 - q) * 0.55})`;
+                    c.beginPath(); c.arc(x + Math.cos(an) * d, y + Math.sin(an) * d, 0.045 * (1.2 - q * 0.5), 0, Math.PI * 2); c.fill();
+                    c.globalCompositeOperation = 'lighter';
+                    orb(c, x + Math.cos(an) * d, y + Math.sin(an) * d, 0.045, a.rgb, (1 - q) * 0.4);
+                }
+            }
+            if (there > 0.02) {
+                a.ghost = there;
+                c.save();
+                c.globalAlpha *= there;
+                drawFigure(c, { ...a, ghost: 0, vx: 0, x: to[0] - a.dir * 0.10, y: to[1] - 0.01 }, 1, 0);
+                c.restore();
+                c.globalCompositeOperation = 'lighter';
+                const sw = clamp01((k - 0.36) / 0.2);
+                if (sw > 0 && sw < 1) { c.strokeStyle = rgba(a.rgb, 1 - sw); c.lineWidth = 0.016; c.beginPath(); c.arc(to[0] - a.dir * 0.03, to[1], 0.12, -1.4 + sw * 2, -0.4 + sw * 2.4); c.stroke(); }
+            }
+            break;
+        }
+        case 'giant': {     // Ant-Man phóng to rồi đấm
+            const q = smooth(0.02, 0.45, k) * (1 - smooth(0.72, 1, k)), p = at(q * 0.62);
+            a.ghost = smooth(0, 0.12, k) * (1 - smooth(0.9, 1, k));
+            drawFigure(c, { ...a, ghost: 0, vx: 0, s: a.s * (1 + 1.9 * q), x: mix(a.x, p[0], q), y: mix(a.y, p[1], q) }, 1, 0);
+            c.globalCompositeOperation = 'lighter';
+            const h = clamp01((k - 0.45) / 0.3);
+            if (h > 0 && h < 1) { c.strokeStyle = rgba(a.rgb, 1 - h); c.lineWidth = 0.02 * (1 - h) + 0.003; c.beginPath(); c.arc(to[0], to[1], 0.05 + 0.2 * h, 0, Math.PI * 2); c.stroke(); }
+            break;
+        }
+        case 'stings':      // Yelena bắn phi tiêu điện từ hai cổ tay
+            for (let i = 0; i < 4; i++) {
+                const q = clamp01(k * 2 - i * 0.16);
+                if (q <= 0 || q >= 1) continue;
+                const p = at(q), y = p[1] + (i % 2 ? 0.022 : -0.022);
+                glowLine(c, [[p[0] - a.dir * 0.05, y], [p[0], y]], a.rgb, 0.006, 1);
+                orb(c, p[0], y, 0.04, a.rgb, 0.8);
+            }
+            if (k > 0.45) for (let i = 0; i < 3; i++) { const an = Math.random() * 6.3; glowLine(c, bolt(to, [to[0] + Math.cos(an) * 0.13, to[1] + Math.sin(an) * 0.13], 0.07), a.rgb, 0.004, fade); }
+            break;
+        case 'daggers': {   // Loki: hai ảo ảnh cùng phóng dao găm
+            const show = smooth(0, 0.15, k) * fade;
+            for (const i of [-1, 0, 1]) {
+                const dy = i * 0.20;
+                if (i) {
+                    c.save();
+                    c.globalAlpha *= show * 0.5;
+                    drawFigure(c, { ...a, ghost: 0, vx: 0, x: a.x - a.dir * 0.06, y: a.y + dy }, 1, 0);
+                    c.restore();
+                    c.globalCompositeOperation = 'lighter';
+                }
+                const q = clamp01(k * 1.8 - 0.12 - Math.abs(i) * 0.10);
+                if (q <= 0 || q >= 1) continue;
+                const p = at(q), y = p[1] + dy * (1 - q), ang = Math.atan2(to[1] - from[1] - dy, to[0] - from[0]);
+                glowLine(c, [[p[0] - Math.cos(ang) * 0.11, y - Math.sin(ang) * 0.11], [p[0], y]], a.rgb, 0.005, 0.8);
+                shape(c, p[0], y, ang, '#f0d58a', [[0.045, 0], [0.004, -0.010], [-0.026, -0.005], [-0.026, 0.005], [0.004, 0.010]]);
+            }
+            break;
+        }
         case 'shield': {
             const q = Math.sin(k * Math.PI), p = at(q);
             glowLine(c, [at(Math.max(0, q - 0.22)), p], a.rgb, 0.006, 0.55);
@@ -231,6 +402,19 @@ const Skirmish = (() => {
             break;
         }
         }
+    }
+
+    function shape(c, x, y, rot, color, pts) {
+        c.save();
+        c.globalCompositeOperation = 'source-over';
+        c.translate(x, y);
+        c.rotate(rot);
+        c.fillStyle = color;
+        c.beginPath();
+        pts.forEach(p => c.lineTo(...p));
+        c.closePath();
+        c.fill();
+        c.restore();
     }
 
     function drawShield(c, r, squash) {
@@ -269,6 +453,8 @@ const Skirmish = (() => {
         c.save();
         c.translate(f.x, f.y);
         c.scale(s * f.dir, s);
+        if (f.ghost) { c.globalAlpha *= 1 - f.ghost; f.ghost = 0; }      // đang dịch chuyển hay phóng to, xem drawAttack
+        if (f.rocky) c.scale(1.32, 1.06);
         c.rotate(clamp01(Math.abs(f.vx || 0)) * 0.7);
         c.globalCompositeOperation = 'lighter';
         orb(c, 0, 0, f.flame ? 1.0 : 0.75, f.rgb, f.flame ? 0.75 : 0.32);
@@ -283,6 +469,14 @@ const Skirmish = (() => {
             c.lineTo(-0.02, 0.36 - wave);
             c.closePath();
             c.fill();
+        }
+        if (f.tail) {
+            c.strokeStyle = f.skin;
+            c.lineWidth = 0.035;
+            c.beginPath();
+            c.moveTo(-0.05, 0.08);
+            c.bezierCurveTo(-0.30, 0.22, -0.18 + wave, 0.42, -0.44, 0.30 + wave * 2);
+            c.stroke();
         }
         const limb = (pts, w, col) => {
             c.strokeStyle = col;
@@ -311,10 +505,27 @@ const Skirmish = (() => {
         c.beginPath();
         c.arc(-0.01, -0.385, f.hood ? 0.135 : 0.105, 0, Math.PI * 2);
         c.fill();
+        if (f.long) { c.beginPath(); c.moveTo(-0.11, -0.40); c.quadraticCurveTo(-0.17, -0.26, -0.13 + wave * 0.4, -0.17); c.lineTo(-0.01, -0.24); c.lineTo(0.02, -0.42); c.fill(); }
+        if (f.ears) for (const x of [-0.07, 0.05]) { c.beginPath(); c.moveTo(x - 0.035, -0.46); c.lineTo(x, -0.54); c.lineTo(x + 0.035, -0.46); c.fill(); }
         c.fillStyle = f.skin;
         c.beginPath();
         c.arc(0.03, -0.37, f.hood ? 0.07 : 0.08, 0, Math.PI * 2);
         c.fill();
+        if (f.horns) for (const x of [-0.06, 0.05]) {
+            c.strokeStyle = f.trim;
+            c.lineWidth = 0.028;
+            c.beginPath();
+            c.moveTo(x, -0.47);
+            c.quadraticCurveTo(x + 0.07, -0.58, x - 0.05, -0.66);
+            c.stroke();
+        }
+        if (f.rocky) {
+            c.strokeStyle = 'rgba(82, 40, 14, 0.75)';
+            c.lineWidth = 0.014;
+            for (const [x1, y1, x2, y2] of [[-0.10, -0.16, 0.02, -0.12], [0.02, -0.12, 0.10, -0.18], [-0.02, -0.12, -0.04, 0.02], [0.05, -0.04, -0.04, 0.0], [-0.04, -0.40, 0.03, -0.44], [-0.05, 0.24, 0.0, 0.18]]) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+            c.lineWidth = 0.03; c.strokeStyle = '#6b3514';
+            c.beginPath(); c.moveTo(0.02, -0.405); c.lineTo(0.10, -0.40); c.stroke();
+        }
         if (f.visor) limb([[0.02, -0.385], [0.10, -0.385]], 0.035, f.visor);
         if (f.hood) limb([[0.03, -0.385], [0.08, -0.385]], 0.025, '#4dff88');
         if (f.power === 'lightning') {        // rìu Stormbreaker
