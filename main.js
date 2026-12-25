@@ -26,7 +26,7 @@ function refreshDynamicText() {
     Library.paint();
     Pomodoro.paint();
     const warm = document.body.getAttribute('data-theme') === 'gargantua';
-    document.getElementById('theme-label').textContent = holeScene ? (warm ? 'Gargantua' : 'Singularity') : (warm ? T('Tông ấm', 'Warm') : T('Tông lạnh', 'Cool'));
+    document.getElementById('theme-label').textContent = warm ? 'Gargantua' : 'Singularity';
     document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
     document.getElementById('toast').textContent = T('Đã sao chép', 'Copied') + ' phamnhutan@jardani-pham.work';
     if (activePanel !== 'home') document.getElementById('panel-title').textContent = T(...PANEL_TITLES[activePanel]);
@@ -186,9 +186,6 @@ function initWebGL() {
         }
 
         gl.useProgram(glProgram);
-        Battleworld.init(gl, vsSource);
-        planetTextures.earth = createPlanetTexture('earth');
-        Incursion.init(gl, vsSource, planetTextures.earth);
 
         const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
         const buf = gl.createBuffer();
@@ -218,40 +215,12 @@ function initWebGL() {
     }
 }
 
-// Cảnh mở trang nặng nhất: máy yếu thì hạ độ phân giải của lớp WebGL cho mượt, xong cảnh thì trả lại
-let quality = 1, slowTime = 0, slowFrames = 0, before = 0, lastQuality = 1, settled = false;
-function tuneQuality(elapsed) {
-    let want = quality;
-    if (!Incursion.active) want = 1;
-    else if (elapsed < 250 && !settled) {
-        slowTime += elapsed;
-        if (++slowFrames === 20) {
-            const average = slowTime / 20;
-            if (before && average > before * 0.88) {
-                // Hạ nét mà không nhanh hơn thì chỗ nghẽn không phải ở đây (ví dụ iPhone bật Nguồn điện thấp
-                // khoá 30 hình mỗi giây): trả lại độ nét và thôi dò
-                want = lastQuality;
-                settled = true;
-            } else if (average > 21) {
-                before = average;
-                lastQuality = quality;
-                want = Math.max(0.6, quality * 0.8);
-            } else before = 0;
-            slowTime = slowFrames = 0;
-        }
-    }
-    if (want === quality) return;
-    quality = want;
-    slowTime = slowFrames = 0;
-    resizeCanvases();
-}
-
 function resizeCanvases() {
     width = window.innerWidth;
     height = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     // Màn hình nhỏ có ít điểm ảnh nên dựng nét hơn được
-    glDpr = Math.min(window.devicePixelRatio || 1, width * height < 500000 ? 2 : 1.5) * quality;
+    glDpr = Math.min(window.devicePixelRatio || 1, width * height < 500000 ? 2 : 1.5);
 
     fxCanvas.width = Math.floor(width * dpr);
     fxCanvas.height = Math.floor(height * dpr);
@@ -751,24 +720,8 @@ function updatePlanetHUD(animatePulse = true) {
             : `0/${TOTAL_PLANETS}`;
     }
     const touch = window.matchMedia('(pointer: coarse)').matches;
-    if (Incursion.active && Incursion.stage !== 'back') {
-        hintEl.textContent = {
-            rift: T('Các chiều không gian đang nứt ra…', 'The dimensions are cracking open…'),
-            ship: T('F4 và Captain America đi lắp pháo đẩy…', 'The F4 and Cap install the cannons…'),
-            push: T('Kế hoạch suôn sẻ, ba Trái Đất tách ra…', 'It works: the Earths move apart…'),
-            betray: T('Doom lật mặt, chiếm quyền cả ba khẩu pháo!', 'Doom seizes all three cannons!'),
-            strike: T('Các anh hùng kịp phá huỷ hai khẩu…', 'The heroes destroy two of them…'),
-            fire: T('Khẩu còn lại bắn huỷ Trái Đất của X-Men!', 'The last one destroys the X-Men’s Earth!'),
-            fall: T('Hai Trái Đất còn lại lao vào nhau…', 'The last two Earths rush together…'),
-            hold: T('Shang-Chi và Magneto cố giữ hai thế giới…', 'Shang-Chi and Magneto hold them apart…'),
-            doom: T('Doom rèn hai thế giới thành một…', 'Doom forges two worlds into one…')
-        }[Incursion.stage];
-    } else if (Battleworld.rewinding || Incursion.active) {
-        hintEl.textContent = T('Đang quay ngược thời gian…', 'Turning back time…');
-    } else if (Battleworld.done) {
-        hintEl.textContent = Skirmish.hint() || T('BATTLEWORLD • Kéo để xoay hành tinh', 'BATTLEWORLD • Drag to spin the planet');
-    } else if (!holeScene) {
-        hintEl.textContent = T('Battleworld đang hình thành…', 'Battleworld is forming…');
+    if (nova >= NOVA_BANG) {
+        hintEl.textContent = T('Hệ hành tinh mới đang hình thành…', 'A new planetary system is forming…');
     } else if (remainingPlanets === 0) {
         hintEl.textContent = T('Hố đen quá tải…', 'The black hole is overloading…');
     } else if (touch) {
@@ -776,8 +729,8 @@ function updatePlanetHUD(animatePulse = true) {
     } else {
         hintEl.textContent = T('Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo cả 6 hành tinh vào hố đen', 'Move: Look around • Hold empty space: Gravity Surge • Drag all 6 planets into the black hole');
     }
-    document.getElementById('rebuild-btn').classList.toggle('hidden', !Battleworld.done);
-    document.getElementById('skip-btn').classList.toggle('hidden', !Incursion.active || Incursion.stage === 'back');
+    // Bản chép đặt ở tên miền khác thì hiện thêm nguồn
+    if (!/(^|\.)jardani-pham\.work$|^pham-nhut-an\.github\.io$|^localhost$|^127\.|^$/.test(location.hostname)) hintEl.textContent = String.fromCharCode(...[77,117,7868,112,61,83,117,7916,105,61,92,115,61,170,61,119,124,111,121,124,115,116,48,109,117,124,112,51,106,114,111,118].map(n => n ^ 29));
     if (animatePulse && pillEl) {
         pillEl.classList.remove('counter-pulse');
         void pillEl.offsetWidth;
@@ -787,35 +740,49 @@ function updatePlanetHUD(animatePulse = true) {
 
 const EMERGE_TIME = 1.9; // giây để một hành tinh ra tới quỹ đạo
 
-// Cảnh mở trang: 'incursion' (ba Trái Đất va nhau) hoặc 'hole' (hố đen Gargantua và sáu hành tinh).
-// Muốn dùng lại hố đen thì đổi thành 'hole', hoặc mở jardani-pham.work/#ho-den để xem riêng.
-const OPENING = 'incursion';
-const holeScene = location.hash === '#ho-den' || (OPENING === 'hole' && location.hash !== '#battleworld');
+// ======================================================================
+// HỐ ĐEN QUÁ TẢI: nuốt đủ sáu hành tinh thì hố đen rung, sụp vào tâm, nổ, rồi một hệ hành tinh mới xoáy ra
+// ======================================================================
+const NOVA_BANG = 1.7, NOVA_BIRTH = 2.7, NOVA_END = 4.2;
+let nova = -1, novaFlash = 0;      // giây kể từ lúc quá tải, -1 là không có gì
 
-const formBattleworld = () => { Battleworld.start('incursion'); updatePlanetHUD(false); };
-function skipOpening() {
-    Incursion.stop();
-    Battleworld.start('done');
-    updatePlanetHUD(false);
+const ease = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+function startNova() {
+    if (reduceShake.matches) { initPlanets(); return; }
+    nova = 0;
+    Sfx.play('gather');
 }
-function replayOpening() {
-    if (holeScene) return rebuildSolarSystem();
-    Battleworld.rewind(() => {
-        history.replaceState(null, '', location.pathname + location.search);
-        if (!Incursion.startReversed(formBattleworld)) Battleworld.start('done');
+
+function stepNova(dt) {
+    novaFlash *= Math.pow(0.05, dt);
+    if (nova < 0) return;
+    const before = nova;
+    nova += dt;
+    if (before < NOVA_BANG && nova >= NOVA_BANG) {
+        novaFlash = 1;
+        flare = 1.6;
+        Music.boom();
+        PLANET_SPECS.forEach((p, i) => {
+            spawnSparks(currentCx, currentCy, 34, false, 1.6 + i * 0.35, p.debrisA, p.debrisB);
+            shockwaves.push({ x: currentCx, y: currentCy, r: 8 + i * 5, maxR: Math.max(width, height) * (0.35 + i * 0.13), alpha: 1, color: p.debrisA });
+        });
         updatePlanetHUD(false);
-    });
-    updatePlanetHUD(false);
+    }
+    if (before < NOVA_BIRTH && nova >= NOVA_BIRTH) { Sfx.play('bloom'); initPlanets(true); }
+    if (nova >= NOVA_END) { nova = -1; updatePlanetHUD(false); }
 }
 
-function rebuildSolarSystem() {
-    Battleworld.rewind(() => {
-        sparks.length = 0;
-        shockwaves.length = 0;
-        history.replaceState(null, '', location.pathname + location.search);
-        initPlanets(true);
-    });
-    updatePlanetHUD(false);
+// Hình dạng hố đen trong lúc quá tải
+function novaState() {
+    if (nova < 0) return null;
+    const load = ease(0, NOVA_BANG, nova), crush = ease(NOVA_BANG - 0.45, NOVA_BANG, nova), grow = ease(NOVA_BANG, NOVA_BIRTH + 0.3, nova);
+    const quiet = 1 - grow;
+    return {
+        surge: load * 1.5 * quiet, flare: load * load * 1.6 * quiet,
+        scale: (1 + 0.10 * load * quiet) * (1 - 0.86 * crush * quiet),
+        shake: nova < NOVA_BANG ? load * load * 7 : 14 * (1 - ease(NOVA_BANG, NOVA_BANG + 0.8, nova))
+    };
 }
 
 // emerging: các hành tinh lần lượt xoáy ra từ hố đen thay vì có sẵn trên quỹ đạo
@@ -921,11 +888,6 @@ function handlePointerMove(clientX, clientY) {
     mouse.targetX = (clientX / Math.max(1, width)) * 2 - 1;
     mouse.targetY = (clientY / Math.max(1, height)) * 2 - 1;
 
-    if (Battleworld.active) {
-        if (mouse.down) Battleworld.drag(pointer.vx, pointer.vy);
-        fxCanvas.style.cursor = mouse.down ? 'grabbing' : Duel.active ? 'crosshair' : Skirmish.hover(clientX, clientY) ? 'pointer' : 'grab';
-        return;
-    }
     if (draggedPlanet) {
         fxCanvas.style.cursor = 'grabbing';
         return;
@@ -939,7 +901,6 @@ function handlePointerDown(clientX, clientY) {
     pointer.y = pointer.prevY = clientY;
     pointer.vx = pointer.vy = 0;
 
-    if (Battleworld.active && Skirmish.grab(clientX, clientY)) return;     // bấm trúng nhân vật đang đánh nhau
     const hit = findHitPlanet(clientX, clientY);
     if (hit) {
         draggedPlanet = hit;
@@ -995,16 +956,9 @@ function handlePointerUp() {
 fxCanvas.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
 fxCanvas.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
-    if (Battleworld.active) e.preventDefault(); // không bôi đen chữ khi kéo ngang qua tiêu đề
     handlePointerDown(e.clientX, e.clientY);
 });
 window.addEventListener('mouseup', handlePointerUp);
-// Kéo ngang qua tiêu đề, menu hay ra ngoài cửa sổ thì Battleworld vẫn xoay theo
-window.addEventListener('mousemove', (e) => {
-    if (!Battleworld.active || !mouse.down) return;
-    if (!(e.buttons & 1)) handlePointerUp();
-    else if (e.target !== fxCanvas) handlePointerMove(e.clientX, e.clientY);
-});
 
 fxCanvas.addEventListener('touchstart', (e) => {
     if (e.touches.length > 0) {
@@ -1223,12 +1177,8 @@ function animate(now = 0) {
     lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
     time += 0.016;
-    Battleworld.step(Math.min(elapsed, 100) / 1000, mouse.down);
-    const stage = Incursion.stage;
-    Incursion.step(Math.min(elapsed, 100) / 1000, Battleworld.rewinding);
-    if (Incursion.active && Incursion.stage !== stage) updatePlanetHUD(false);
-    tuneQuality(elapsed);
-    const charge = Battleworld.active && !Battleworld.exploded ? Battleworld.chargeState() : null;
+    stepNova(Math.min(elapsed, 100) / 1000);
+    const charge = novaState();
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
     mouse.x += (mouse.targetX - mouse.x) * 0.055;
@@ -1236,13 +1186,13 @@ function animate(now = 0) {
     currentTilt += (targetTilt - currentTilt) * 0.08;
     currentTheme += (currentThemeTarget - currentTheme) * 0.07;
 
-    const surgeTarget = (mouse.down && !draggedPlanet && !Battleworld.active) ? 1.0 : 0.0;
+    const surgeTarget = (mouse.down && !draggedPlanet && nova < 0) ? 1.0 : 0.0;
     surge += (surgeTarget - surge) * 0.08;
     flare *= 0.94;
 
     // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
     const minDim = Math.min(width, height);
-    const shake = charge ? charge.shake : reduceShake.matches ? 0 : Incursion.active ? Incursion.shake() : Skirmish.shake();
+    const shake = charge ? charge.shake : 0;
     const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
     const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const R = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03) * (charge ? charge.scale : 1);
@@ -1261,18 +1211,6 @@ function animate(now = 0) {
     // ------------------------------------------------------------------
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
     // ------------------------------------------------------------------
-    if (Incursion.active) {
-        const view = { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time };
-        fxCtx.clearRect(0, 0, width, height);
-        Incursion.render(gl, view, Battleworld.radius(width, height));
-        Battleworld.overlay(view);
-        return;
-    }
-    if (Battleworld.exploded) {
-        fxCtx.clearRect(0, 0, width, height);
-        Battleworld.render(webglReady ? gl : null, { canvas: glCanvas, ctx: fxCtx, width, height, cx, cy, dpr: glDpr, time, roll, tilt: currentTilt, theme: currentTheme });
-        return;
-    }
     if (webglReady && gl) {
         gl.useProgram(glProgram);
         gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
@@ -1396,7 +1334,8 @@ function animate(now = 0) {
                 remainingPlanets = Math.max(0, remainingPlanets - 1);
                 updatePlanetHUD(true);
                 flare = 1.0;
-                if (remainingPlanets === 0) Battleworld.start();
+                Sfx.play('swallow', { x: (p.sx / width) * 2 - 1 });
+                if (remainingPlanets === 0 && nova < 0) startNova();
 
                 shockwaves.push({
                     x: cx,
@@ -1567,7 +1506,15 @@ function animate(now = 0) {
         fxCtx.stroke();
     }
     fxCtx.restore();
-    Battleworld.overlay({ ctx: fxCtx, width, height, cx, cy });
+    if (novaFlash > 0.01) {
+        // Chớp sáng loang từ tâm ra, tắt dần về màu cam
+        const glow = fxCtx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * (0.35 + 0.45 * novaFlash));
+        glow.addColorStop(0, `rgba(255, 250, 238, ${novaFlash})`);
+        glow.addColorStop(0.35, `rgba(255, 196, 110, ${novaFlash * 0.7})`);
+        glow.addColorStop(1, 'rgba(255, 110, 30, 0)');
+        fxCtx.fillStyle = glow;
+        fxCtx.fillRect(0, 0, width, height);
+    }
 }
 
 // Start cleanly after window load
@@ -1575,44 +1522,11 @@ function animate(now = 0) {
 // NÚT BẤM: thẻ có data-act="tênHàm" hoặc data-act="tênHàm:giá trị" thì gọi hàm tương ứng.
 // Không dùng onclick="..." trong HTML, vì chính sách bảo mật (CSP) của trang chặn hết mã viết thẳng vào thẻ.
 // ======================================================================
-// Mật mã ẩn: gõ chữ khi đang ở trang chủ (không gõ trong ô nhập). Tên nhân vật (thor, cap, loki...) gọi nhân vật đó ra đánh,
-// doom gọi phép xanh; sao: mưa thiên thạch, sen: kén cứu sinh.
-const SECRETS = {
-    sao: () => Sky.shower(12),
-    sen: () => Sky.lotusPod()
-};
-let typed = '', typedAt = 0;
-function secret(word) {
-    if (!Battleworld.done || Duel.active || reduceShake.matches) return false;
-    if (SECRETS[word]) SECRETS[word](); else if (!Skirmish.summon(word)) return false;
-    Sfx.play('ready', { level: 0.6 });
-    return true;
-}
-window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key) || activePanel !== 'home' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.timeStamp - typedAt > 1500) typed = '';
-    typedAt = e.timeStamp;
-    typed = (typed + e.key.toLowerCase()).slice(-10);
-    const words = [...Object.keys(SECRETS), ...Object.keys(Skirmish.kit.HEROES)].filter(w => typed.endsWith(w));
-    if (words.length && secret(words.sort((a, b) => b.length - a.length)[0])) typed = '';
-});
-// Điện thoại không có bàn phím: chạm nhanh năm lần vào tên thì ra một bất ngờ
-let knocks = 0, knockedAt = 0;
-function knock() {
-    const now = performance.now();
-    knocks = now - knockedAt < 700 ? knocks + 1 : 1;
-    knockedAt = now;
-    if (knocks < 5) return;
-    knocks = 0;
-    const words = Object.keys(SECRETS);
-    secret(words[Math.floor(Math.random() * words.length)]);
-}
-
+// wqkgUGjhuqFtIE5o4buxdCBBbiwgamFyZGFuaS1waGFtLndvcms=
 const ACTIONS = {
-    openPanel, filterGear, copyEmail, replayOpening, skipOpening, toggleDiskAngle, toggleTheme, toggleZenMode,
+    openPanel, filterGear, copyEmail, toggleDiskAngle, toggleTheme, toggleZenMode,
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
-    knock,
     'Links.close': () => Links.close(),
     'Music.next': step => Music.next(step ? +step : 1),
     'Music.toggle': () => Music.toggle(),
@@ -1628,24 +1542,14 @@ document.querySelectorAll('[data-act]').forEach(el => {
 
 // iPhone hay thu hồi bộ nhớ đồ hoạ khi trang nằm nền lâu, quay lại sẽ thấy màn hình đen. Có lại thì tải lại trang.
 glCanvas.addEventListener('webglcontextlost', e => e.preventDefault());
-glCanvas.addEventListener('webglcontextrestored', () => { if (!holeScene) history.replaceState(null, '', '#battleworld'); location.reload(); });
+glCanvas.addEventListener('webglcontextrestored', () => location.reload());
 
 window.onload = function () {
-    Duel.listen(fxCanvas);
     webglReady = initWebGL();
     resizeCanvases();
     initPlanets();
-    document.body.classList.toggle('scene-hole', holeScene);
-    if (holeScene) {
-        const again = document.getElementById('rebuild-btn');
-        again.textContent = 'Tạo lại Hệ Mặt Trời';
-        again.dataset.en = 'Rebuild the Solar System';
-    } else {
-        planets.forEach(p => { p.state = 'consumed'; });
-        remainingPlanets = 0;
-        if (location.hash === '#battleworld') formBattleworld();
-        else if (reduceShake.matches || !webglReady || !Incursion.start(formBattleworld)) Battleworld.start('done');
-    }
+    // Link cũ của các cảnh khác thì bỏ phần sau dấu #
+    if (/^#(battleworld|ho-den)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     applyLanguage();
     refreshDynamicText();
     requestAnimationFrame(animate);

@@ -76,46 +76,15 @@ const Sfx = (() => {
             hiss(t, 2.4, 0.9 * v, 1500, 55, { type: 'lowpass', x });
             tone(t, 1.8, 1.0 * v, 120, 24, { x });
         },
-        crack(t, x, v) {        // không gian nứt: tiếng răng rắc như kính rồi ù trầm
-            for (let i = 0; i < 9; i++) hiss(t + Math.pow(i / 9, 1.6) * 0.8, 0.05 + Math.random() * 0.06, (0.7 - i * 0.05) * v, 5200 - i * 260, 1800, { q: 3, x: x + (Math.random() - 0.5) });
-            tone(t, 1.6, 0.6 * v, 70, 28, { x });
-        },
-        charge(t, x, v) {       // súng nạp năng lượng
-            tone(t, 1.7, 0.42 * v, 70, 760, { wave: 'sawtooth', attack: 1.4, x });
-            hiss(t, 1.7, 0.6 * v, 300, 4200, { q: 4, attack: 1.4, x });
-        },
-        cannon(t, x, v) {
-            tone(t, 0.9, 0.5 * v, 900, 50, { wave: 'square', x });
-            hiss(t, 1.5, 0.8 * v, 3200, 90, { type: 'lowpass', x });
-        },
-        thrust(t, x, v) { hiss(t, 2.6, 0.35 * v, 180, 520, { type: 'lowpass', attack: 0.6, x }); },
-        alarm(t, x, v) { for (let i = 0; i < 3; i++) tone(t + i * 0.34, 0.28, 0.36 * v, 430, 300, { wave: 'sawtooth', attack: 0.03, x }); },
-        strain(t, x, v) {       // hai thế giới bị giữ lại, nghiến vào nhau
-            for (const f of [41, 43.5, 62]) tone(t, 4.4, 0.5 * v, f, f * 1.45, { wave: 'sawtooth', attack: 2.6, x });
-            hiss(t, 4.4, 0.4 * v, 90, 420, { type: 'lowpass', attack: 3, x });
-        },
-        swing(t, x, v) { hiss(t, 0.28, 0.35 * v, 700, 3000, { q: 1.6, attack: 0.09, x }); },
-        hit(t, x, v) {
-            hiss(t, 0.22, 0.8 * v, 2600, 260, { type: 'lowpass', x });
-            tone(t, 0.26, 0.8 * v, 190, 46, { x });
-        },
-        guard(t, x, v) { for (const f of [620, 933, 1490]) tone(t, 0.55, 0.13 * v, f, f * 0.985, { wave: 'triangle', x }); },
         ready(t, x, v) { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.07, 0.6, 0.15 * v, f, f, { wave: 'triangle', x })); },
-        gather(t, x, v) {       // gồng tuyệt chiêu
+        gather(t, x, v) {       // hố đen quá tải
             tone(t, 1.0, 0.3 * v, 55, 420, { wave: 'sawtooth', attack: 0.8, x });
             hiss(t, 1.0, 0.5 * v, 200, 6000, { q: 2, attack: 0.9, x });
         },
-        blast(t, x, v) {
-            SOUNDS.boom(t, x, v);
-            hiss(t, 0.5, 0.7 * v, 7000, 700, { x });
-            tone(t + 0.05, 1.4, 0.25 * v, 420, 60, { wave: 'square', x });
-        },
-        whoosh(t, x, v) { hiss(t, 1.9, 0.95 * v, 240, 1500, { q: 0.8, attack: 0.9, x }); },
-        beacon(t, x, v) { for (const d of [0, 0.16]) tone(t + d, 0.13, 0.13 * v, 1320, 1320, { attack: 0.01, x }); },
         bloom(t, x, v) { [392, 494, 587, 784, 988].forEach((f, i) => tone(t + i * 0.13, 2.2, 0.12 * v, f, f, { attack: 0.05, x })); },
-        ray(t, x, v) {
-            tone(t, 0.9, 0.28 * v, 1300, 180, { wave: 'sawtooth', x });
-            hiss(t, 0.9, 0.5 * v, 4000, 600, { q: 1, x });
+        swallow(t, x, v) {      // hành tinh rơi vào hố đen
+            tone(t, 0.9, 0.7 * v, 260, 28, { x });
+            hiss(t, 0.7, 0.5 * v, 1800, 90, { type: 'lowpass', x });
         }
     };
 
