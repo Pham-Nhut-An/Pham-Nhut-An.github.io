@@ -10,6 +10,7 @@ const Skirmish = (() => {
         shang:   { name: 'SHANG-CHI', rgb: [255, 184, 60], suit: '#8c1f22', trim: '#1c1c22', hair: '#17151a', skin: '#e2b48c', power: 'rings' },
         torch:   { name: 'HUMAN TORCH', rgb: [255, 134, 36], suit: '#ff8a2a', trim: '#ffe08a', hair: '#ffd76a', skin: '#ffb04a', flame: true, power: 'fire' },
         strange: { name: 'DOCTOR STRANGE', rgb: [255, 150, 50], suit: '#24406b', tunic: '#1d3459', trim: '#c79a4b', cape: '#a81f2b', hair: '#5b4640', skin: '#e0b592', power: 'time' },
+        magneto: { name: 'MAGNETO', rgb: [178, 122, 255], suit: '#3b2550', tunic: '#5e2a63', trim: '#c4a9e6', cape: '#6a1f38', hair: '#a02c40', skin: '#dcb08f', power: 'magnet' },
         doom:    { name: 'DOOM', rgb: [70, 255, 120], suit: '#66727b', tunic: '#1f5a33', trim: '#c2a24a', cape: '#174527', hair: '#174527', skin: '#a9b3b8', hood: true, power: 'magic' }
     };
     const FIGHTS = [['thor', 'doom'], ['shang', 'gambit'], ['cap', 'cyclops'], ['torch', 'doom'], ['cap', 'doom']];
@@ -306,7 +307,7 @@ const Skirmish = (() => {
         const c = o.ctx;
         c.save();
         c.globalAlpha *= alpha;
-        c.font = '600 10px "JetBrains Mono", monospace';
+        c.font = `600 ${f.size || 10}px "JetBrains Mono", monospace`;
         c.textAlign = 'center';
         const half = c.measureText(f.name).width / 2 + 8;
         const x = Math.max(half, Math.min(o.width - half, o.cx + f.x * PR));
@@ -524,6 +525,7 @@ const Skirmish = (() => {
         drawTimeSpell,
         fadeOut() { cutting = true; },
         reset, step, draw, begin, doomSweep,
+        kit: { HEROES, glowLine, bolt, orb, drawFigure, drawLabel },   // incursion.js dùng chung nét vẽ
         seek(v) { if (event) event.t = v; }
     };
 })();

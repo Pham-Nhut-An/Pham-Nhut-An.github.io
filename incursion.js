@@ -1,9 +1,15 @@
-/* Cảnh mở trang: các chiều không gian nứt ra, ba Trái Đất của ba vũ trụ lộ diện, từ từ va vào nhau,
-   sức mạnh xanh lá của Doctor Doom bùng lên và ép tất cả thành Battleworld (battleworld.js diễn tiếp).
+/* Cảnh mở trang, phỏng theo Avengers: Doomsday. Ba vũ trụ xâm lấn nhau, ba Trái Đất lộ ra qua các vết nứt.
+   Fantastic Four và Captain America đi lắp súng đẩy ba Trái Đất ra xa. Doom lật mặt, dùng chính súng đó bắn huỷ Trái Đất của X-Men.
+   Hai Trái Đất còn lại lao vào nhau, Shang-Chi và Magneto cố giữ nhưng thất bại, rồi Doom rèn chúng thành Battleworld
+   (battleworld.js diễn tiếp).
    Ảnh bề mặt earth.jpg: nửa trên là ban ngày, nửa dưới là đèn đêm, ảnh gốc của NASA. */
 const Incursion = (() => {
     // Mốc thời gian, tính bằng giây từ lúc mở trang
-    const RIFT = 0.7, ARRIVE = 2.0, DRIFT = 5.2, TOUCH = 11.8, CRUSH = 14.4, END = 15.2;
+    const RIFT = 0.7, ARRIVE = 2.0;                    // không gian nứt, các Trái Đất ló ra
+    const SHIP = 5.4, PUSH = 11.6;                     // tàu cất cánh, súng cùng bắn đẩy ra xa
+    const BETRAY = 15.0, FIRE = 16.4, BLAST = 18.2;    // Doom hiện ra, bắn, Trái Đất của X-Men nổ
+    const FALL = 19.4, HOLD = 22.8, FAIL = 27.0;       // hai Trái Đất lao vào nhau, bị giữ lại, rồi tuột
+    const TOUCH = 27.8, CRUSH = 30.4, END = 31.2;      // va chạm, bị ép lại, nổ
 
     const FRAG = `
         precision highp float;
@@ -14,7 +20,9 @@ const Incursion = (() => {
         uniform vec4 uEarth[3];   // x, y, bán kính, độ rõ
         uniform mat3 uSpin[3];    // hướng nhìn -> toạ độ trên bề mặt
         uniform vec4 uRift[3];    // x, y, tầm nứt, bán kính lỗ thủng
-        uniform float uBreak;     // vỏ Trái Đất nứt
+        uniform float uBreak[3];  // vỏ Trái Đất nứt
+        uniform float uHot[3];    // vết nứt màu dung nham (0) hay màu phép của Doom (1)
+        uniform vec3 uBlast;      // Trái Đất của X-Men nổ: x, y, số giây từ lúc nổ
         uniform float uDoom;      // sức mạnh của Doom
         uniform float uFlash;
         uniform sampler2D uMap;
@@ -118,6 +126,7 @@ const Incursion = (() => {
             vec3 other = vec3(0.0);
 
             // Ba Trái Đất: chỗ nào đè nhau thì mặt gần mắt hơn được thấy
+            float cracked = 0.0, green = 0.0;
             float z1 = -9.0, z2 = -9.0, vis = 0.0, rad = 1.0, rim = 0.0;
             vec3 n = vec3(0.0), s = vec3(0.0), tint = vec3(0.0);
             vec2 mid = vec2(0.0);
@@ -133,7 +142,7 @@ const Incursion = (() => {
                 vec3 m = vec3(q, sqrt(1.0 - rr));
                 float z = m.z * E.z;
                 if (z > z1) {
-                    z2 = z1; z1 = z; n = m; s = uSpin[i] * m; vis = E.w; rad = E.z; tint = hue; mid = E.xy;
+                    z2 = z1; z1 = z; n = m; s = uSpin[i] * m; vis = E.w; rad = E.z; tint = hue; mid = E.xy; cracked = uBreak[i]; green = uHot[i];
                     rim = smoothstep(1.0, 1.0 - 3.0 * px / E.z, len);
                 } else if (z > z2) z2 = z;
             }
@@ -211,11 +220,11 @@ const Incursion = (() => {
                 // Mặt hướng vào nhau bị xé nứt trước
                 vec2 toMid = -mid / max(length(mid), 0.001);
                 float face = dot(n.xy, toMid);
-                float hurt = smoothstep(1.0 - 1.9 * uBreak, 1.25 - 1.9 * uBreak, face + (noise3(s * 6.0) - 0.5) * 0.5);
+                float hurt = smoothstep(1.0 - 1.9 * cracked, 1.25 - 1.9 * cracked, face + (noise3(s * 6.0) - 0.5) * 0.5);
                 if (hurt > 0.001) {
                     float e = crust(s * 3.4);
-                    float line = exp(-e * mix(34.0, 15.0, uBreak)) * hurt;
-                    vec3 hot = mix(vec3(1.0, 0.42, 0.10), vec3(0.16, 1.0, 0.36), uDoom);
+                    float line = exp(-e * mix(34.0, 15.0, min(cracked, 1.0))) * hurt;
+                    vec3 hot = mix(vec3(1.0, 0.42, 0.10), vec3(0.16, 1.0, 0.36), max(uDoom, green));
                     surf *= 1.0 - 0.55 * hurt * smoothstep(0.16, 0.0, e);
                     surf += hot * line * 1.25 + mix(vec3(1.0), hot, 0.4) * pow(line, 5.0) * 0.6;
                 }
@@ -224,6 +233,20 @@ const Incursion = (() => {
                 float seam = exp(-(z1 - z2) / rad * 9.0) * step(-8.0, z2);
                 surf += vec3(0.35, 1.0, 0.50) * seam * (0.5 + uDoom) * 1.3;
                 col = mix(col, surf, vis * rim);
+            }
+
+            // Trái Đất của X-Men nổ tung
+            if (uBlast.z > 0.0 && uBlast.z < 4.0) {
+                vec2 d = p - uBlast.xy;
+                float r = length(d), age = uBlast.z, size = 0.55 + 1.15 * (1.0 - exp(-age * 1.7));
+                if (r < size * 1.5) {
+                    float f = fbm3(vec3(d * 2.6 / size, age * 0.7) + 1.5 * fbm3(vec3(d * 3.4 / size, 3.0 - age)));
+                    float body = smoothstep(1.0, 0.15, r / size + (f - 0.47) * 1.3) * exp(-age * 1.15);
+                    col = mix(col, vec3(0.05, 0.75, 0.22) * f * 1.8 + vec3(0.7, 1.0, 0.8) * pow(f, 2.5) * 2.4 * exp(-age * 1.4), min(body * 1.7, 1.0));
+                }
+                float ring = (r - 0.4 - age * 1.9) / (0.05 + age * 0.07);
+                col += vec3(0.25, 1.0, 0.45) * exp(-ring * ring) * exp(-age * 1.5) * 0.9;
+                col += vec3(0.75, 1.0, 0.85) * exp(-age * 5.0) * exp(-r * 0.9) * 1.1;
             }
 
             if (uDoom > 0.001) {
@@ -241,6 +264,7 @@ const Incursion = (() => {
 
     const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
     const mix = (a, b, k) => a + (b - a) * k;
+    const clamp01 = v => Math.max(0, Math.min(1, v));
     let program = null, u = {}, map = null, glRef = null;
     let active = false, t = 0, dir = 1, cues = [], rocks = [], onDone = null;
 
@@ -261,7 +285,7 @@ const Incursion = (() => {
         gl.bindAttribLocation(pr, 0, 'aPos');
         gl.linkProgram(pr);
         if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return console.error('Incursion link:', gl.getProgramInfoLog(pr));
-        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uEarth', 'uSpin', 'uRift', 'uBreak', 'uDoom', 'uFlash', 'uMap'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
+        ['uResolution', 'uCenter', 'uRadius', 'uTime', 'uEarth', 'uSpin', 'uRift', 'uBreak', 'uHot', 'uBlast', 'uDoom', 'uFlash', 'uMap'].forEach(n => { u[n] = gl.getUniformLocation(pr, n); });
         program = pr;
         glRef = gl;
 
@@ -286,39 +310,62 @@ const Incursion = (() => {
         img.src = 'earth.jpg';
     }
 
-    // Chỗ đứng của ba Trái Đất, theo đơn vị bán kính Battleworld, y hướng lên
+    // ---------------------------------------------------------------- đường đi của ba Trái Đất
+    // 0: Trái Đất-10005 của X-Men, 1: Trái Đất-616, 2: Trái Đất-828 của Fantastic Four.
+    // Đơn vị là bán kính Battleworld, y hướng lên. home: chỗ hiện ra, near: sau khi trôi lại gần, far: sau khi bị đẩy ra,
+    // aim: chỗ các tia đẩy gặp nhau, axis: hướng từ tâm tới Trái Đất-616 lúc hai Trái Đất cuối va nhau
     function layout(o, PR) {
         const hw = o.width / 2 / PR;
-        if (hw < 2.1) return { size: 0.52, from: [[-hw * 0.42, 1.12], [hw * 0.46, 0.14], [-hw * 0.38, -0.92]], meet: [120, 0, 240] };
-        const x = Math.min(hw * 0.64, 2.5);
-        return { size: 0.58, from: [[-x, -0.22], [0, 0.42], [x, -0.12]], meet: [210, 90, 330] };
+        const top = (o.height * 0.45 - 104) / PR, up = Math.min(1.16, top - 0.51);    // chừa chỗ cho menu ở trên
+        if (hw < 2.1) return {
+            size: 0.50, aim: [-hw * 0.42, 0.12], axis: [0.35, 0.937], hero: 1.25, throne: [0, Math.min(1.45, top - 0.32)],
+            home: [[-hw * 0.42, up * 0.95], [hw * 0.46, 0.16], [-hw * 0.38, -0.92]],
+            near: [[-hw * 0.38, up * 0.82], [hw * 0.42, 0.14], [-hw * 0.34, -0.74]],
+            far: [[-hw * 0.46, up], [hw * 0.54, 0.16], [-hw * 0.44, -0.98]]
+        };
+        const x = Math.min(hw * 0.64, 2.4);
+        return {
+            size: 0.55, aim: [0, -0.52], axis: [-1, 0], hero: 1.5, throne: [0, 0.98],
+            home: [[-x, -0.20], [0, 0.42], [x, -0.12]],
+            near: [[-x * 0.70, -0.24], [0, 0.44], [x * 0.70, -0.18]],
+            far: [[-x * 1.04, -0.16], [0, 0.60], [x * 1.04, -0.12]]
+        };
     }
 
-    function scene(o, PR) {
-        const { size, from, meet } = layout(o, PR);
-        return from.map(([fx, fy], i) => {
+    function scene(L) {
+        const { size, home, near, far, axis } = L;
+        return home.map((h, i) => {
             const born = ARRIVE + i * 0.75;
-            const come = 1 - Math.pow(1 - Math.max(0, Math.min(1, (t - born) / 3.0)), 3);
-            const swell = 1 + 0.10 * smooth(DRIFT, TOUCH, t) - 0.22 * smooth(TOUCH, CRUSH, t);
+            const come = 1 - Math.pow(1 - clamp01((t - born) / 3.0), 3);
+            const swell = 1 + 0.10 * smooth(FALL, TOUCH, t) - 0.14 * smooth(TOUCH, CRUSH, t);
             const r = Math.max(0.001, size * mix(0.05, 1, come) * swell * (1 - 0.8 * smooth(CRUSH, END, t)));
-            // Đi chậm lúc đầu, nhanh dần khi trọng lực kéo mạnh
-            const k = Math.pow(Math.max(0, Math.min(1, (t - DRIFT) / (TOUCH - DRIFT))), 1.9);
-            const gap = size * 1.10 * 1.155 * mix(1, 0.42, smooth(TOUCH, CRUSH, t)) * (1 - smooth(CRUSH, END, t));
-            const a = (meet[i] - 40 * smooth(TOUCH, END, t)) * Math.PI / 180;
-            const bow = Math.sin(Math.PI * k) * 0.16, tx = Math.cos(a) * gap, ty = Math.sin(a) * gap;
-            const bob = Math.sin(t * 0.8 + i * 2.1) * 0.02 * (1 - k);
-            const x = mix(fx, tx, k) - (ty - fy) * bow, y = mix(fy, ty, k) + (tx - fx) * bow + bob;
-            return { x, y, r, vis: smooth(born, born + 0.8, t), fx, fy, size, born };
+            const draw = Math.pow(clamp01((t - SHIP) / (PUSH - SHIP)), 1.6), pushed = 1 - Math.pow(1 - clamp01((t - PUSH - 0.4) / 3.0), 3);
+            let x = mix(mix(h[0], near[i][0], draw), far[i][0], pushed), y = mix(mix(h[1], near[i][1], draw), far[i][1], pushed);
+            y += Math.sin(t * 0.8 + i * 2.1) * 0.02 * (1 - smooth(FALL, HOLD, t));
+            if (i && t > FALL) {
+                // Khoảng hở giữa hai mặt cầu: khép nhanh, bị giữ lại, nhích dần, rồi sập vào nhau
+                const gap = mix(mix(0.86, 0.60, smooth(HOLD, FAIL, t)), -0.05, Math.pow(clamp01((t - FAIL) / (TOUCH - FAIL)), 1.8));
+                const reach = (size * 1.10 + gap / 2) * mix(1, 0.40, smooth(TOUCH, CRUSH, t)) * (1 - smooth(CRUSH, END, t));
+                const go = Math.pow(smooth(FALL, HOLD, t), 1.3), side = i === 1 ? 1 : -1, turn = -0.6 * smooth(TOUCH, END, t);
+                const ax = axis[0] * Math.cos(turn) - axis[1] * Math.sin(turn), ay = axis[0] * Math.sin(turn) + axis[1] * Math.cos(turn);
+                const strain = holding() * 0.010;
+                x = mix(x, ax * reach * side, go) + Math.sin(t * 47 + i) * strain;
+                y = mix(y, ay * reach * side, go) + Math.cos(t * 53 + i) * strain;
+            }
+            const vis = smooth(born, born + 0.8, t) * (i ? 1 : 1 - smooth(BLAST, BLAST + 0.25, t));
+            return { x, y, r, vis, fx: h[0], fy: h[1], size };
         });
     }
+    const holding = () => smooth(HOLD - 0.4, HOLD + 0.3, t) * (1 - smooth(FAIL, FAIL + 0.3, t));
 
-    // Đá bắn ra từ các chỗ va chạm. Vị trí tính thẳng từ thời gian nên tua ngược cũng đúng
+    // Đá bắn ra từ vụ nổ và chỗ va chạm. Vị trí tính thẳng từ thời gian nên tua ngược cũng đúng
     function makeRocks() {
-        rocks = Array.from({ length: 90 }, () => {
-            const a = Math.random() * Math.PI * 2;
+        rocks = Array.from({ length: 150 }, (_, n) => {
+            const blast = n < 70, a = Math.random() * Math.PI * 2;
             return {
-                at: TOUCH - 0.1 + Math.pow(Math.random(), 1.4) * 2.6, a, v: 0.35 + Math.random() * 1.3, off: Math.random() * 0.45,
-                size: 1.5 + Math.pow(Math.random(), 2) * 8, spin: (Math.random() - 0.5) * 7, green: Math.random() < 0.55,
+                blast, a, at: blast ? BLAST + Math.random() * 0.15 : TOUCH - 0.1 + Math.pow(Math.random(), 1.4) * 2.6,
+                v: 0.35 + Math.random() * 1.3, off: Math.random() * 0.45,
+                size: 1.5 + Math.pow(Math.random(), 2) * (blast ? 11 : 8), spin: (Math.random() - 0.5) * 7, green: Math.random() < 0.6,
                 pts: Array.from({ length: 6 }, (_, k) => { const b = k / 6 * Math.PI * 2, d = 0.55 + Math.random() * 0.45; return [Math.cos(b) * d, Math.sin(b) * d]; })
             };
         });
@@ -330,12 +377,12 @@ const Incursion = (() => {
         t = 0;
         dir = 1;
         onDone = done;
-        cues = [RIFT, ARRIVE + 0.4, TOUCH, CRUSH];
+        cues = [[RIFT, 0.3], [ARRIVE + 0.4, 0.25], [PUSH, 0.4], [FIRE, 0.4], [BLAST, 0.9], [FAIL, 0.4], [TOUCH, 0.9], [CRUSH, 0.5]];
         makeRocks();
         return true;
     }
 
-    // Sau khi Doctor Strange tua Battleworld về trước vụ nổ: ba Trái Đất tách ra, vết nứt khép lại, rồi diễn lại
+    // Sau khi Doctor Strange tua Battleworld về trước vụ nổ: mọi thứ chạy lùi, vết nứt khép lại, rồi diễn lại
     function startReversed(done) {
         if (!start(done)) return false;
         t = END;
@@ -347,24 +394,26 @@ const Incursion = (() => {
 
     function step(dt, hold) {
         if (!active) return;
+        Skirmish.step(dt, false);       // cho áo choàng và tia lửa của nhân vật chuyển động
         if (dir < 0) {
             t = Math.max(0, t - dt * END / 4.6);
             if (t === 0 && !hold) dir = 1;
             return;
         }
         t += dt;
-        while (cues.length && t >= cues[0]) {
-            const level = { [RIFT]: 0.3, [TOUCH]: 0.8, [CRUSH]: 0.5 }[cues.shift()] || 0.25;
+        while (cues.length && t >= cues[0][0]) {
+            const [, level] = cues.shift();
             if (window.Music) Music.boom(level);
         }
         if (t >= END) { stop(); onDone(); }
     }
 
     // Độ rung máy quay, tính bằng pixel
-    const shake = () => (active ? 5 * smooth(TOUCH - 0.1, TOUCH + 0.1, t) * (1 - 0.65 * smooth(TOUCH + 0.2, TOUCH + 1.4, t)) + 9 * smooth(CRUSH - 0.8, END, t) + 1.5 * smooth(RIFT, RIFT + 0.1, t) * (1 - smooth(RIFT + 0.2, RIFT + 0.8, t)) : 0);
+    const jolt = (at, power, calm) => power * smooth(at - 0.05, at + 0.05, t) * (1 - smooth(at + 0.1, at + calm, t));
+    const shake = () => (active ? jolt(RIFT, 1.5, 0.8) + jolt(BLAST, 9, 1.6) + jolt(TOUCH, 7, 1.6) + 1.6 * holding() + 9 * smooth(CRUSH - 0.8, END, t) : 0);
 
     function render(gl, o, PR) {
-        const E = scene(o, PR), doom = smooth(TOUCH - 0.15, CRUSH, t);
+        const L = layout(o, PR), E = scene(L), doom = smooth(TOUCH - 0.15, CRUSH, t);
         gl.useProgram(program);
         gl.bindTexture(gl.TEXTURE_2D, map);
         gl.uniform1i(u.uMap, 0);
@@ -375,30 +424,35 @@ const Incursion = (() => {
         gl.uniform4fv(u.uEarth, E.flatMap(e => [e.x, e.y, e.r, e.vis]));
         gl.uniformMatrix3fv(u.uSpin, false, E.flatMap((e, i) => {
             // Mỗi vũ trụ quay một mặt khác nhau về phía mình: châu Mỹ, châu Á, châu Âu và châu Phi
-            const lon = [-1.6, 1.75, 0.35][i] - t * 0.05, lat = [0.30, 0.22, 0.25][i];
+            const lon = [-1.6, 1.75, 0.35][i] - t * 0.03, lat = [0.30, 0.22, 0.25][i];
             const cl = Math.cos(lon), sl = Math.sin(lon), ca = Math.cos(lat), sa = Math.sin(lat);
             return [cl, 0, -sl, -sl * sa, ca, -cl * sa, sl * ca, sa, cl * ca];
         }));
         gl.uniform4fv(u.uRift, E.flatMap((e, i) => {
             const at = RIFT + i * 0.75, wide = smooth(at, at + 0.5, t) * 0.7 + smooth(at + 0.5, at + 4, t) * 1.5 + 2.2 * smooth(TOUCH - 0.2, CRUSH, t);
-            return [e.fx, e.fy, wide, e.size * 1.35 * smooth(at + 0.5, at + 2.4, t)];
+            const gone = i ? 1 : 1 - smooth(BLAST + 0.4, BLAST + 2.6, t);       // vũ trụ của X-Men tắt hẳn
+            return [e.fx, e.fy, wide * gone, e.size * 1.35 * smooth(at + 0.5, at + 2.4, t) * gone];
         }));
-        gl.uniform1f(u.uBreak, 0.42 * smooth(TOUCH - 2.4, TOUCH, t) + 0.75 * smooth(TOUCH, CRUSH, t));
+        const late = 0.40 * smooth(HOLD, FAIL, t) + 0.12 * smooth(FAIL, TOUCH, t) + 0.70 * smooth(TOUCH, CRUSH, t);
+        gl.uniform1fv(u.uBreak, [1.1 * smooth(FIRE + 0.35, BLAST, t), late, late]);
+        gl.uniform1fv(u.uHot, [1, 0, 0]);
+        gl.uniform3f(u.uBlast, E[0].x, E[0].y, t - BLAST);
         gl.uniform1f(u.uDoom, doom);
         gl.uniform1f(u.uFlash, Math.pow(smooth(CRUSH + 0.2, END, t), 2));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        drawRocks(o, PR);
+        drawRocks(o, PR, E[0]);
+        drawStory(o, PR, L, E);
     }
 
-    function drawRocks(o, PR) {
+    function drawRocks(o, PR, home) {
         const c = o.ctx, suck = smooth(CRUSH - 0.3, END, t);
         for (const k of rocks) {
             const age = t - k.at;
-            if (age <= 0) continue;
-            const d = (k.off + k.v * (1 - Math.exp(-age * 0.9)) * 1.6) * (1 - suck), size = k.size * PR / 190;
+            if (age <= 0 || (k.blast && age > 3)) continue;
+            const pull = k.blast ? 0 : suck, d = (k.off + k.v * (1 - Math.exp(-age * 0.9)) * 1.6) * (1 - pull), size = k.size * PR / 190;
             c.save();
-            c.globalAlpha = Math.min(1, age * 5) * (1 - smooth(0, 0.6, suck));
-            c.translate(o.cx + Math.cos(k.a) * d * PR, o.cy - Math.sin(k.a) * d * PR);
+            c.globalAlpha = Math.min(1, age * 5) * (1 - smooth(0, 0.6, pull)) * (k.blast ? 1 - smooth(1.4, 3, age) : 1);
+            c.translate(o.cx + (Math.cos(k.a) * d + (k.blast ? home.x : 0)) * PR, o.cy - (Math.sin(k.a) * d + (k.blast ? home.y : 0)) * PR);
             c.rotate(age * k.spin);
             c.beginPath();
             k.pts.forEach(([x, y], i) => (i ? c.lineTo(x * size, y * size) : c.moveTo(x * size, y * size)));
@@ -412,10 +466,211 @@ const Incursion = (() => {
         }
     }
 
+    // ---------------------------------------------------------------- nhân vật, tàu và súng (lớp 2D, y hướng xuống)
+    const { HEROES, glowLine, bolt, orb, drawFigure, drawLabel } = Skirmish.kit;
+    const CYAN = [120, 210, 255], GREEN = HEROES.doom.rgb, GOLD = HEROES.shang.rgb, VIOLET = HEROES.magneto.rgb;
+    const cast = {}, actor = id => cast[id] || (cast[id] = { ...HEROES[id], seed: id.length, dir: 1, vx: 0 });
+    const blend = (a, b, k) => a.map((v, i) => Math.round(mix(v, b[i], k)));
+    const FLIGHTS = [[SHIP, SHIP + 2.4, 2, 1], [SHIP + 3.0, SHIP + 5.2, 1, 0], [FIRE - 0.4, BLAST - 0.1, 0, 1]];   // chuyến cuối đón X-Men chạy thoát
+    const BUILT = [SHIP + 5.0, SHIP + 2.3, SHIP - 0.9];
+
+    // Súng: đế nằm trên mặt đất, nòng có các vòng lớn, lõi sáng. a: hướng nòng
+    function drawCannon(c, x, y, a, grow, rgb, power) {
+        if (grow < 0.02) return;
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        c.scale(grow, grow);
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = '#39424c';
+        c.strokeStyle = '#aeb9c4';
+        c.lineWidth = 0.006;
+        c.beginPath();
+        c.moveTo(-0.05, -0.075); c.lineTo(0.03, -0.045); c.lineTo(0.03, 0.045); c.lineTo(-0.05, 0.075);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#59646f';
+        c.fillRect(0.02, -0.020, 0.17, 0.040);
+        for (const [px, r] of [[0.06, 0.085], [0.12, 0.070], [0.18, 0.055]]) {
+            c.strokeStyle = '#2b323a';
+            c.lineWidth = 0.022;
+            c.beginPath(); c.ellipse(px, 0, r * 0.32, r, 0, 0, Math.PI * 2); c.stroke();
+            c.strokeStyle = '#c9d3dc';
+            c.lineWidth = 0.009;
+            c.beginPath(); c.ellipse(px, 0, r * 0.32, r, 0, 0, Math.PI * 2); c.stroke();
+        }
+        c.globalCompositeOperation = 'lighter';
+        orb(c, 0.20, 0, 0.06 + 0.08 * power, rgb, 0.45 + 0.55 * power);
+        c.restore();
+    }
+
+    // Tàu của Fantastic Four: thân bạc, cánh xanh, biểu tượng số 4
+    function drawShip(c, x, y, a, s) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        c.scale(s, s * (Math.abs(a) > Math.PI / 2 ? -1 : 1));
+        c.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 9; i++) orb(c, -0.17 - i * 0.045, 0, 0.055 * (1 - i / 11) * (0.85 + Math.random() * 0.3), i < 3 ? [190, 235, 255] : [70, 150, 255], 0.75 * (1 - i / 9));
+        c.globalCompositeOperation = 'source-over';
+        const shape = (fill, pts) => { c.fillStyle = fill; c.beginPath(); pts.forEach(p => (p.length === 2 ? c.lineTo(...p) : c.quadraticCurveTo(...p))); c.closePath(); c.fill(); };
+        shape('#2c62b8', [[-0.16, -0.02], [-0.21, -0.115], [-0.13, -0.10], [-0.02, -0.03]]);
+        shape('#2c62b8', [[-0.16, 0.02], [-0.21, 0.115], [-0.13, 0.10], [-0.02, 0.03]]);
+        shape('#e8eef4', [[-0.17, -0.035], [0.02, -0.062, 0.19, 0], [0.02, 0.062, -0.17, 0.035]]);
+        shape('#9fb0c0', [[-0.17, 0.005], [0.04, 0.02, 0.19, 0], [0.02, 0.062, -0.17, 0.035]]);
+        shape('#7fd0ff', [[0.07, -0.026], [0.11, -0.024, 0.135, -0.006], [0.10, -0.004, 0.07, -0.006]]);
+        c.fillStyle = '#2c62b8';
+        c.beginPath(); c.arc(-0.03, -0.004, 0.030, 0, Math.PI * 2); c.fill();
+        if (Math.abs(a) > Math.PI / 2) { c.translate(-0.06, 0); c.scale(-1, 1); }   // bay sang trái thì số 4 vẫn xuôi chiều
+        c.strokeStyle = '#fff';           // số 4
+        c.lineWidth = 0.007;
+        c.beginPath();
+        c.moveTo(-0.016, 0.004); c.lineTo(-0.046, 0.004); c.lineTo(-0.028, -0.022); c.lineTo(-0.028, 0.017);
+        c.stroke();
+        c.restore();
+    }
+
+    function drawStory(o, PR, L, E) {
+        const c = o.ctx, P = E.map(e => [e.x, -e.y]), aim = [L.aim[0], -L.aim[1]];
+        const tag = (name, rgb, x, y, alpha) => drawLabel(o, PR, { name, rgb, x, y, size: o.width < 640 ? 11 : 12 }, alpha);
+        c.save();
+        c.translate(o.cx, o.cy);
+        c.scale(PR, PR);
+        c.lineCap = c.lineJoin = 'round';
+
+        // Súng trên từng Trái Đất
+        const turned = smooth(BETRAY + 0.5, FIRE - 0.1, t), rgb = blend(CYAN, GREEN, smooth(BETRAY + 0.2, BETRAY + 0.8, t));
+        const push = smooth(PUSH, PUSH + 0.4, t) * (1 - smooth(BETRAY - 0.2, BETRAY + 0.3, t));
+        const kill = smooth(FIRE, FIRE + 0.25, t) * (1 - smooth(BLAST + 0.1, BLAST + 0.5, t));
+        const guns = P.map((p, i) => {
+            const base = Math.atan2(aim[1] - p[1], aim[0] - p[0]);
+            const x = p[0] + Math.cos(base) * E[i].r * 0.97, y = p[1] + Math.sin(base) * E[i].r * 0.97;
+            let swing = i ? Math.atan2(P[0][1] - y, P[0][0] - x) - base : 0;
+            swing = Math.atan2(Math.sin(swing), Math.cos(swing));
+            const a = base + swing * turned;
+            return { x, y, a, grow: smooth(BUILT[i], BUILT[i] + 0.7, t) * (i ? 1 - smooth(FALL, FALL + 0.8, t) : 1 - smooth(BLAST - 0.1, BLAST + 0.1, t)), mx: x + Math.cos(a) * 0.2, my: y + Math.sin(a) * 0.2 };
+        });
+        c.globalCompositeOperation = 'lighter';
+        if (push > 0.01) {
+            for (const g of guns) glowLine(c, bolt([g.mx, g.my], aim, 0.05), CYAN, 0.012 * (0.8 + Math.random() * 0.4), push);
+            orb(c, ...aim, 0.24 + Math.random() * 0.03, CYAN, push);
+            for (let i = 0; i < 3; i++) {       // sóng đẩy lan ra
+                const k = (t * 0.7 + i / 3) % 1;
+                c.strokeStyle = `rgba(150, 225, 255, ${(1 - k) * 0.55 * push})`;
+                c.lineWidth = 0.02 * (1 - k) + 0.003;
+                c.beginPath(); c.arc(...aim, 0.15 + k * 1.5, 0, Math.PI * 2); c.stroke();
+            }
+        }
+        if (kill > 0.01) for (const g of guns.slice(1)) {
+            const dx = P[0][0] - g.mx, dy = P[0][1] - g.my, len = Math.hypot(dx, dy), stop = (len - E[0].r * 0.85) / len * smooth(FIRE, FIRE + 0.35, t);
+            const hit = [g.mx + dx * stop, g.my + dy * stop];
+            glowLine(c, [[g.mx, g.my], hit], GREEN, 0.028 * (0.85 + Math.random() * 0.3), kill);
+            glowLine(c, bolt([g.mx, g.my], hit, 0.10), GREEN, 0.006, kill * 0.8);
+            orb(c, ...hit, 0.24 + Math.random() * 0.05, GREEN, kill);
+        }
+        guns.forEach((g, i) => drawCannon(c, g.x, g.y, g.a, g.grow * (0.75 + 0.25 * L.hero), rgb, Math.max(push, i ? Math.max(kill, turned * 0.7) : 0)));
+
+        // Tàu bay giữa các Trái Đất
+        let ship = null;
+        for (const [a, b, from, to] of FLIGHTS) {
+            if (t <= a || t >= b) continue;
+            const at = k => { const q = k * k * (3 - 2 * k); return [mix(P[from][0], P[to][0], q), mix(P[from][1], P[to][1], q) - Math.sin(Math.PI * q) * 0.38]; };
+            const k = (t - a) / (b - a), p = at(k), q = at(Math.min(1, k + 0.02)), z = at(Math.max(0, k - 0.02));
+            ship = [p[0], p[1], smooth(0, 0.18, k) * (1 - smooth(0.85, 1, k))];
+            drawShip(c, p[0], p[1], Math.atan2(q[1] - z[1], q[0] - z[0]), (0.35 + 0.95 * ship[2]) * 0.95);
+        }
+
+        // Doom hiện ra ở chỗ các tia gặp nhau, rồi lần nữa trên cao lúc rèn Battleworld
+        const doom = actor('doom'), first = smooth(BETRAY - 0.1, BETRAY + 0.5, t) * (1 - smooth(FALL - 0.2, FALL + 0.5, t));
+        const last = smooth(TOUCH - 0.5, TOUCH + 0.4, t) * (1 - smooth(CRUSH + 0.1, END - 0.2, t));
+        if (first + last > 0.01) {
+            const on = Math.max(first, last);
+            [doom.x, doom.y] = first > last ? aim : [L.throne[0], -L.throne[1]];
+            doom.y += Math.sin(t * 2.2) * 0.02;
+            doom.dir = first > last && P[0][0] < doom.x ? -1 : 1;
+            doom.s = 1.75 * on * (0.7 + 0.3 * L.hero / 1.5);
+            c.globalCompositeOperation = 'lighter';
+            orb(c, doom.x, doom.y, 0.42 + Math.random() * 0.02, GREEN, 0.38 * on);
+            if (first > last && turned > 0.02 && t < BLAST) for (const g of guns.slice(1)) glowLine(c, bolt([doom.x, doom.y - 0.05], [g.x, g.y], 0.10), GREEN, 0.005, 0.75 * on);
+            if (last > first) for (let i = -1; i < 2; i++) glowLine(c, bolt([doom.x + i * 0.12, doom.y], [i * 0.16, 0], 0.14), GREEN, 0.007, on);
+            drawFigure(c, doom, 1, 0);
+        }
+
+        // Shang-Chi và Magneto chống hai Trái Đất
+        const grip = holding(), away = smooth(FAIL, FAIL + 0.8, t), inn = smooth(HOLD - 1.0, HOLD - 0.1, t);
+        const shang = actor('shang'), magneto = actor('magneto');
+        if (inn > 0.01 && away < 0.99) {
+            const ax = [L.axis[0], -L.axis[1]], n = [ax[1], -ax[0]], up = n[1] < 0 || (n[1] === 0 && n[0] < 0) ? 1 : -1;
+            const face = side => [P[side > 0 ? 1 : 2][0] - ax[0] * side * E[1].r * 0.97, P[side > 0 ? 1 : 2][1] - ax[1] * side * E[1].r * 0.97];
+            for (const [f, k] of [[shang, 1], [magneto, -1]]) {
+                const d = (0.20 * L.hero / 1.25 + (1 - inn) * 0.9 + away * 1.5) * k * up;
+                f.x = n[0] * d + Math.sin(t * 31 + k) * 0.006 * grip;
+                f.y = n[1] * d + Math.cos(t * 37 + k) * 0.006 * grip;
+                f.s = L.hero * inn * (1 - away);
+                f.vx = away;
+            }
+            shang.dir = Math.sign(P[1][0] - shang.x) || 1;
+            magneto.dir = Math.sign(P[2][0] - magneto.x) || 1;
+            c.globalCompositeOperation = 'lighter';
+            if (grip > 0.01) {
+                // Đường sức từ ôm hai hành tinh
+                c.setLineDash([0.10, 0.05]);
+                for (let i = -4; i <= 4; i++) {
+                    if (!i) continue;
+                    const a = face(1), b = face(-1), w = i * 0.13;
+                    c.lineDashOffset = -t * 0.9 * Math.sign(i);
+                    for (const [lw, al] of [[0.022, 0.20], [0.006, 0.85]]) {
+                        c.strokeStyle = `rgba(${VIOLET}, ${al * grip})`;
+                        c.lineWidth = lw;
+                        c.beginPath();
+                        c.moveTo(a[0] + ax[0] * 0.16 * Math.abs(i) / 4 + n[0] * w, a[1] + ax[1] * 0.16 * Math.abs(i) / 4 + n[1] * w);
+                        c.quadraticCurveTo(n[0] * w * 2.1, n[1] * w * 2.1, b[0] - ax[0] * 0.16 * Math.abs(i) / 4 + n[0] * w, b[1] - ax[1] * 0.16 * Math.abs(i) / 4 + n[1] * w);
+                        c.stroke();
+                    }
+                }
+                c.setLineDash([]);
+                // Thập Luân: năm chiếc chống mỗi bên
+                for (const side of [1, -1]) {
+                    const to = face(side), from = [shang.x, shang.y - 0.03];
+                    glowLine(c, bolt(from, to, 0.03), GOLD, 0.007, grip * 0.8);
+                    orb(c, ...to, 0.16, GOLD, grip * 0.6);
+                    for (let i = 0; i < 5; i++) {
+                        const k = 0.35 + i * 0.14 + Math.sin(t * 9 + i) * 0.015;
+                        for (const [lw, al, col] of [[0.024, 0.35, GOLD], [0.009, 1, [255, 236, 180]]]) {
+                            c.strokeStyle = `rgba(${col}, ${al * grip})`;
+                            c.lineWidth = lw;
+                            c.beginPath();
+                            c.ellipse(mix(from[0], to[0], k), mix(from[1], to[1], k), 0.018, 0.05 + i * 0.012, Math.atan2(to[1] - from[1], to[0] - from[0]), 0, Math.PI * 2);
+                            c.stroke();
+                        }
+                    }
+                }
+                orb(c, magneto.x, magneto.y, 0.30, VIOLET, grip * 0.35);
+            }
+            drawFigure(c, shang, 1, 0);
+            drawFigure(c, magneto, 1, 0);
+        }
+        c.restore();
+
+        // Bảng tên
+        const intro = smooth(4.4, 5.0, t) * (1 - smooth(9.4, 10.2, t));
+        [[T('TRÁI ĐẤT-10005 · X-MEN', 'EARTH-10005 · X-MEN'), [255, 140, 110]], [T('TRÁI ĐẤT-616 · AVENGERS', 'EARTH-616 · AVENGERS'), [200, 160, 255]], [T('TRÁI ĐẤT-828 · FANTASTIC FOUR', 'EARTH-828 · FANTASTIC FOUR'), CYAN]]
+            .forEach(([name, col], i) => tag(name, col, P[i][0], P[i][1] + E[i].r + 0.32, intro));
+        if (ship) tag(t < BETRAY ? 'FANTASTIC FOUR + CAPTAIN AMERICA' : T('ĐÓN X-MEN THOÁT RA', 'RESCUING THE X-MEN'), CYAN, ship[0], ship[1] + 0.03, ship[2]);
+        tag('DOCTOR DOOM', GREEN, doom.x, doom.y + (first > last ? 0.50 : -0.10), Math.max(first, last * 0.9));
+        const names = inn * (1 - smooth(FAIL - 0.4, FAIL, t));
+        tag('SHANG-CHI', GOLD, shang.x, shang.y - 0.10, names);
+        tag('MAGNETO', VIOLET, magneto.x, magneto.y + 0.48, names);
+    }
+
     return {
         init, start, startReversed, stop, step, render, shake,
         get active() { return active; },
-        get stage() { return dir < 0 ? 'back' : t < DRIFT ? 'rift' : t < TOUCH ? 'drift' : 'doom'; },
+        get stage() {
+            if (dir < 0) return 'back';
+            return t < SHIP - 0.6 ? 'rift' : t < PUSH ? 'ship' : t < BETRAY ? 'push' : t < FALL ? 'betray' : t < HOLD - 0.6 ? 'fall' : t < FAIL + 0.3 ? 'hold' : 'doom';
+        },
         seek(v) { t = v; }
     };
 })();

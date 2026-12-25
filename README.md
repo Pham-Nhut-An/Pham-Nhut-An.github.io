@@ -3,7 +3,7 @@
 Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự án nhỏ.
 
 - `index.html`: toàn bộ nội dung, và cảnh hố đen Gargantua với sáu hành tinh.
-- `incursion.js`: cảnh mở trang, không gian nứt ra rồi ba Trái Đất va nhau. Các mốc thời gian nằm ở dòng `RIFT` tới `END`. Ảnh bề mặt là `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe).
+- `incursion.js`: cảnh mở trang phỏng theo Avengers: Doomsday: ba Trái Đất xâm lấn, lắp súng đẩy, Doom lật mặt, Shang-Chi và Magneto cố giữ, rồi va chạm. Các mốc thời gian nằm ở dòng `RIFT` tới `END`. Ảnh bề mặt là `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe).
 - `battleworld.js`: vụ nổ và Battleworld ráp lại. Mở thẳng bằng `/#battleworld`.
 - `title.js`: tựa phim BATTLEWORLD. Các mốc thời gian nằm ở dòng `IN`, `SWEEP`, `OUT`, `END`.
 - `skirmish.js`: các trận đánh, phép của Doom và cảnh Doctor Strange quay ngược thời gian trên Battleworld. Màu và cặp đấu nằm ở `HEROES`, `FIGHTS` đầu file.
