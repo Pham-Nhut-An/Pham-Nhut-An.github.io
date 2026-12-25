@@ -82,7 +82,7 @@ const Incursion = (() => {
                 if (dd < md) { md = dd; best = v; bid = c; }
             }
             float hole = fallen(bid, g.y + best.y, seed, open), e = 9.0;
-            for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
                 vec2 o = vec2(float(x), float(y)), c = i + o;
                 vec2 v = o + 0.08 + 0.84 * hash22(vec2(mod(c.x, SPOKES), c.y) + seed) - f;
                 vec2 w = v - best;
@@ -117,10 +117,32 @@ const Incursion = (() => {
             float facet = 0.0, through = 0.0;
             vec3 other = vec3(0.0);
 
+            // Ba Trái Đất: chỗ nào đè nhau thì mặt gần mắt hơn được thấy
+            float z1 = -9.0, z2 = -9.0, vis = 0.0, rad = 1.0, rim = 0.0;
+            vec3 n = vec3(0.0), s = vec3(0.0), tint = vec3(0.0);
+            vec2 mid = vec2(0.0);
+            vec3 halo = vec3(0.0);
+            for (int i = 0; i < 3; i++) {
+                vec4 E = uEarth[i];
+                if (E.w < 0.001) continue;
+                vec2 q = (p - E.xy) / E.z;
+                float rr = dot(q, q), len = sqrt(rr);
+                vec3 hue = mix(vec3(0.34, 0.60, 1.0), realm(i), 0.30);
+                float lit = 0.3 + 0.7 * smoothstep(-0.8, 0.8, dot(q / max(len, 0.001), vec2(-0.79, 0.61)));
+                if (rr >= 1.0) { halo += hue * exp(-(len - 1.0) * 15.0) * E.w * lit * 0.75; continue; }
+                vec3 m = vec3(q, sqrt(1.0 - rr));
+                float z = m.z * E.z;
+                if (z > z1) {
+                    z2 = z1; z1 = z; n = m; s = uSpin[i] * m; vis = E.w; rad = E.z; tint = hue; mid = E.xy;
+                    rim = smoothstep(1.0, 1.0 - 3.0 * px / E.z, len);
+                } else if (z > z2) z2 = z;
+            }
+            bool hidden = vis * rim > 0.999;    // nền ở đây bị hành tinh che kín, khỏi tính
+
             // Không gian vỡ quanh ba điểm xâm lấn
             for (int i = 0; i < 3; i++) {
                 vec4 F = uRift[i];
-                if (F.z < 0.01) continue;
+                if (hidden || F.z < 0.01) continue;
                 vec2 d = p - F.xy;
                 float r = length(d), fi = float(i);
                 float reach = F.z * (0.55 + 0.9 * noise3(vec3(d / max(r, 0.001) * 2.3, fi * 7.0)));
@@ -150,8 +172,8 @@ const Incursion = (() => {
             }
             glow = mix(glow, vec3(0.10, 1.0, 0.30) * dot(glow, vec3(0.45)), uDoom * 0.85);
 
-            float dust = fbm3(vec3(p * 0.55, 2.0));
-            col = stars(sky + bend) + vec3(0.035, 0.05, 0.10) * smoothstep(0.4, 0.8, dust);
+            float dust = noise3(vec3(p * 0.9, 2.0)) * 0.7 + noise3(vec3(p * 2.1, 5.0)) * 0.3;
+            if (!hidden) col = stars(sky + bend) + vec3(0.030, 0.042, 0.085) * smoothstep(0.25, 1.0, dust);
             col += max(facet, 0.0) * vec3(0.55, 0.62, 0.85);
             other = mix(other, vec3(0.05, 0.75, 0.22) * dot(other, vec3(0.6)), uDoom * 0.9);
             col = mix(col, other, through) + glow;
@@ -168,25 +190,7 @@ const Incursion = (() => {
                 col += (vec3(0.02, 0.55, 0.12) * smoothstep(0.35, 0.8, f1) + vec3(0.25, 1.0, 0.40) * vein * 1.2) * fall * uDoom;
             }
 
-            // Ba Trái Đất: chỗ nào đè nhau thì mặt gần mắt hơn được thấy
-            float z1 = -9.0, z2 = -9.0, vis = 0.0, rad = 1.0, rim = 0.0;
-            vec3 n = vec3(0.0), s = vec3(0.0), tint = vec3(0.0);
-            vec2 mid = vec2(0.0);
-            for (int i = 0; i < 3; i++) {
-                vec4 E = uEarth[i];
-                if (E.w < 0.001) continue;
-                vec2 q = (p - E.xy) / E.z;
-                float rr = dot(q, q), len = sqrt(rr);
-                vec3 hue = mix(vec3(0.34, 0.60, 1.0), realm(i), 0.30);
-                float lit = 0.3 + 0.7 * smoothstep(-0.8, 0.8, dot(q / max(len, 0.001), vec2(-0.79, 0.61)));
-                if (rr >= 1.0) { col += hue * exp(-(len - 1.0) * 15.0) * E.w * lit * 0.75; continue; }
-                vec3 m = vec3(q, sqrt(1.0 - rr));
-                float z = m.z * E.z;
-                if (z > z1) {
-                    z2 = z1; z1 = z; n = m; s = uSpin[i] * m; vis = E.w; rad = E.z; tint = hue; mid = E.xy;
-                    rim = smoothstep(1.0, 1.0 - 3.0 * px / E.z, len);
-                } else if (z > z2) z2 = z;
-            }
+            col += halo;
             if (z1 > -8.0) {
                 vec3 L = normalize(vec3(-0.62, 0.48, 0.62));
                 float ndl = dot(n, L), day = smoothstep(-0.10, 0.60, ndl);

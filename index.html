@@ -807,7 +807,7 @@
     <script src="music.js?v=4"></script>
     <script src="skirmish.js?v=6"></script>
     <script src="title.js?v=1"></script>
-    <script src="incursion.js?v=1"></script>
+    <script src="incursion.js?v=2"></script>
     <script src="battleworld.js?v=9"></script>
     <script>
         // ======================================================================
@@ -1025,11 +1025,29 @@
             }
         }
 
+        // Cảnh mở trang nặng nhất: máy yếu thì hạ độ phân giải của lớp WebGL cho mượt, xong cảnh thì trả lại
+        let quality = 1, slowTime = 0, slowFrames = 0;
+        function tuneQuality(elapsed) {
+            let want = quality;
+            if (!Incursion.active) want = 1;
+            else if (elapsed < 250) {
+                slowTime += elapsed;
+                if (++slowFrames === 15) {
+                    if (slowTime / 15 > 21) want = Math.max(0.45, quality * 0.8);
+                    slowTime = slowFrames = 0;
+                }
+            }
+            if (want === quality) return;
+            quality = want;
+            slowTime = slowFrames = 0;
+            resizeCanvases();
+        }
+
         function resizeCanvases() {
             width = window.innerWidth;
             height = window.innerHeight;
             dpr = Math.min(window.devicePixelRatio || 1, 2);
-            glDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            glDpr = Math.min(window.devicePixelRatio || 1, 1.5) * quality;
 
             fxCanvas.width = Math.floor(width * dpr);
             fxCanvas.height = Math.floor(height * dpr);
@@ -1998,6 +2016,7 @@
             const stage = Incursion.stage;
             Incursion.step(Math.min(elapsed, 100) / 1000, Battleworld.rewinding);
             if (Incursion.active && Incursion.stage !== stage) updatePlanetHUD(false);
+            tuneQuality(elapsed);
             const charge = Battleworld.active && !Battleworld.exploded ? Battleworld.chargeState() : null;
 
             // Smooth transitions for camera parallax, tilt, theme, surge & flare
