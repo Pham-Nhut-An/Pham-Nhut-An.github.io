@@ -197,6 +197,14 @@
         .ui-fade {
             transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
         }
+        /* Màn hình cảm ứng: nút trên thanh menu đủ to để bấm trúng */
+        @media (pointer: coarse) {
+            header button { min-height: 2.5rem; min-width: 2.25rem; justify-content: center; }
+        }
+
+        /* Điện thoại hẹp: bỏ ô tên để các nút nằm gọn một hàng */
+        @media (max-width: 379px) { header > div:first-child { display: none; } }
+
         /* Đang lái tàu: ẩn giao diện chính, chỉ còn nút rời tàu và dòng hướng dẫn */
         body.flying header, body.flying footer { visibility: hidden; }
         #ship-ui { position: fixed; inset: 0; z-index: 12; pointer-events: none; visibility: hidden; }
@@ -494,7 +502,7 @@
                     <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                         <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">WebGL · GLSL</div>
                         <h3 class="font-display font-semibold text-white mb-1" data-en="Gargantua black hole">Hố đen Gargantua</h3>
-                        <p class="text-xs text-slate-400" data-en="The page you&#x27;re looking at. Hold anywhere to pull every planet into the black hole and see what happens.">Chính là trang bạn đang xem. Nhấn giữ để hố đen hút hết các hành tinh, rồi xem chuyện gì xảy ra.</p>
+                        <p class="text-xs text-slate-400" data-en="The page you&#x27;re looking at. Hold anywhere to pull every planet into the black hole, catch a passing comet, or fly a spaceship right into it.">Chính là trang bạn đang xem. Nhấn giữ để hố đen hút hết các hành tinh, chụp sao chổi bay ngang, hoặc lái tàu vũ trụ bay thẳng vào trong.</p>
                     </article>
                 </div>
 
