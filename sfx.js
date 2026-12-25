@@ -90,6 +90,10 @@ const Sfx = (() => {
             tone(t, 1.6, 0.13, 330 / v, 330 / v, { wave: 'triangle', attack: 0.02, x });
             hiss(t, 0.9, 0.5 * v, 900, 110, { type: 'lowpass', x });
         },
+        pull(t, x, v) {         // nhấn giữ: tiếng hút trầm, phát nối tiếp nhau
+            hiss(t, 1.7, 0.4 * v, 620, 150, { q: 1.4, attack: 0.6, x });
+            tone(t, 1.7, 0.4 * v, 62, 44, { attack: 0.6, x });
+        },
         comet(t, x, v) {        // sao chổi bay tới: tiếng gió lấp lánh
             hiss(t, 3.2, 0.3 * v, 5200, 1300, { q: 3, attack: 1, x });
             [1568, 1976, 2349].forEach((f, i) => tone(t + 0.15 + i * 0.16, 1.3, 0.05 * v, f, f, { x }));

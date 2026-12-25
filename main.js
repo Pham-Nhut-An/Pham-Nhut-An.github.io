@@ -724,9 +724,9 @@ function updatePlanetHUD(animatePulse = true) {
     } else if (Comet.hint()) {
         hintEl.textContent = Comet.hint();
     } else if (touch) {
-        hintEl.textContent = T(`Kéo cả ${planets.length} hành tinh vào hố đen • Giữ để tăng trọng lực`, `Drag all ${planets.length} planets into the black hole • Hold for gravity`);
+        hintEl.textContent = T(`Giữ màn hình để hút ${planets.length} hành tinh • Hoặc kéo từng cái`, `Hold to pull in all ${planets.length} planets • Or drag them`);
     } else {
-        hintEl.textContent = T(`Di chuột: Xoay góc nhìn • Giữ khoảng trống: Gravity Surge • Kéo cả ${planets.length} hành tinh vào hố đen`, `Move: Look around • Hold empty space: Gravity Surge • Drag all ${planets.length} planets into the black hole`);
+        hintEl.textContent = T(`Di chuột: Xoay góc nhìn • Giữ chuột: Hút dần ${planets.length} hành tinh • Hoặc kéo từng hành tinh vào hố đen`, `Move: Look around • Hold: Pull in all ${planets.length} planets • Or drag them into the black hole`);
     }
     // Bản chép đặt ở tên miền khác thì hiện thêm nguồn
     if (!/(^|\.)jardani-pham\.work$|^pham-nhut-an\.github\.io$|^localhost$|^127\.|^$/.test(location.hostname)) hintEl.textContent = String.fromCharCode(...[77,117,7868,112,61,83,117,7916,105,61,92,115,61,170,61,119,124,111,121,124,115,116,48,109,117,124,112,51,106,114,111,118].map(n => n ^ 29));
@@ -797,6 +797,21 @@ function spawnSparks(x, y, count, towardCenter, speedBoost, colorA, colorB) {
             color: c
         });
     }
+}
+
+// Nhấn giữ khoảng trống: hành tinh xoáy dần vào, càng gần hố đen càng rơi nhanh. Thả tay thì đứng lại ở quỹ đạo mới.
+const PULL_SPEED = 1.25, PULL_EDGE = 1.5;   // số bán kính hố đen mỗi giây (ở quỹ đạo 1), và quỹ đạo thấp nhất trước khi rơi hẳn
+function pullPlanet(p, dt) {
+    if (surge < 0.2) return;
+    const force = (surge - 0.2) / 0.8;
+    p.rFactor = Math.max(PULL_EDGE, p.rFactor - PULL_SPEED * force * dt / p.rFactor);
+    p.baseSpeed = 0.0132 / Math.pow(p.rFactor, 1.38);
+    const close = Math.max(0, 1 - (p.rFactor - PULL_EDGE) / 1.1) * force;
+    p.heat += (close * 0.6 - p.heat) * 0.06;
+    p.stretch += (1 + close * 0.7 - p.stretch) * 0.12;
+    if (Math.random() < 0.10 + close * 0.35) spawnSparks(p.sx, p.sy, 1, true, 0.7 + close * 0.5, p.debrisA, p.debrisB);
+    // Chỉ rơi khi đang ở phía trước hố đen, nếu không hành tinh sẽ nhảy từ sau ra trước
+    if (p.rFactor <= PULL_EDGE + 0.02 && p.depthZ < 0) startConsumption(p);
 }
 
 function startConsumption(p) {
@@ -922,6 +937,7 @@ fxCanvas.addEventListener('mousedown', (e) => {
     handlePointerDown(e.clientX, e.clientY);
 });
 window.addEventListener('mouseup', handlePointerUp);
+window.addEventListener('blur', handlePointerUp);
 
 fxCanvas.addEventListener('touchstart', (e) => {
     if (e.touches.length > 0) {
@@ -1132,6 +1148,7 @@ function drawFallbackBlackHole(cx, cy, R, pal, roll) {
 const FRAME_MS = 1000 / 60;
 const reduceShake = window.matchMedia('(prefers-reduced-motion: reduce)');
 let lastFrame = 0;
+let pullSound = 0;      // giây còn lại tới lần phát tiếng hút kế tiếp
 
 function animate(now = 0) {
     requestAnimationFrame(animate);
@@ -1155,10 +1172,12 @@ function animate(now = 0) {
     const surgeTarget = (mouse.down && !draggedPlanet && !Nova.active) ? 1.0 : 0.0;
     surge += (surgeTarget - surge) * 0.08;
     flare *= 0.94;
+    if (surgeTarget && (pullSound -= dt) <= 0) { pullSound = 1.1; Sfx.play('pull', { level: 0.4 + surge * 0.6 }); }
+    if (!surgeTarget) pullSound = 0.15;
 
     // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
     const minDim = Math.min(width, height);
-    const shake = charge ? charge.shake : 0;
+    const shake = charge ? charge.shake : reduceShake.matches ? 0 : surge * surge * 1.6;
     const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
     const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const orbitR = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);   // cỡ bình thường, quỹ đạo tính theo cỡ này
@@ -1210,6 +1229,12 @@ function animate(now = 0) {
         saturnIceClumps[i].angle = (saturnIceClumps[i].angle + saturnIceClumps[i].speed * clumpBoost) % (Math.PI * 2);
     }
 
+    // Bụi sáng bị hút vào khi đang nhấn giữ
+    if (surgeTarget && surge > 0.2) {
+        const a = Math.random() * Math.PI * 2, d = R * (2 + Math.random() * 2.6);
+        spawnSparks(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 1, true, 1.1 + surge, pal.core, pal.mid);
+    }
+
     // Update physics for all planets
     for (let i = 0; i < planets.length; i++) {
         const p = planets[i];
@@ -1243,6 +1268,7 @@ function animate(now = 0) {
             p.scale = sc;
             p.heat += (p.molten - p.heat) * 0.1;
             p.stretch += (1 - p.stretch) * 0.1;
+            if (surgeTarget) pullPlanet(p, dt);
         } else if (p.state === 'dragging') {
             const dist = Math.hypot(pointer.x - cx, pointer.y - cy);
             const prox = Math.max(0, Math.min(1, 1 - (dist - R * 1.05) / (R * 1.75)));
@@ -1290,7 +1316,10 @@ function animate(now = 0) {
                 updatePlanetHUD(true);
                 flare = 1.0;
                 Sfx.play('swallow', { x: (p.sx / width) * 2 - 1 });
-                if (remainingPlanets === 0 && !Nova.active) Nova.start();
+                if (remainingPlanets === 0 && !Nova.active) {
+                    mouse.down = false;     // còn giữ chuột thì hệ mới cũng không bị hút ngay
+                    Nova.start();
+                }
 
                 shockwaves.push({
                     x: cx,

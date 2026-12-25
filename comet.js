@@ -264,7 +264,7 @@ const Comet = (() => {
     function hint() {
         if (c && c.state === 'flying') return T('Có sao chổi! Chụp lấy rồi ném vào hố đen', 'A comet! Catch it and throw it into the black hole');
         if (c && c.state === 'held') return T('Kéo hoặc ném sao chổi vào hố đen', 'Drag or throw the comet into the black hole');
-        if (seeds.length) return T('Kéo hết hành tinh vào • Hệ mới sẽ có hành tinh hiếm', 'Drag every planet in • The next system gets a rare planet');
+        if (seeds.length) return T('Hút hết hành tinh vào • Hệ mới sẽ có hành tinh hiếm', 'Pull every planet in • The next system gets a rare planet');
         return '';
     }
 

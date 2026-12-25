@@ -64,8 +64,11 @@
             background-color: #020307;
             color: #f8fafc;
             font-family: 'Be Vietnam Pro', sans-serif;
+            -webkit-user-select: none;      /* iPhone cần tên này, nếu không giữ lâu sẽ bôi đen chữ */
             user-select: none;
+            -webkit-touch-callout: none;
         }
+        input, textarea { -webkit-user-select: text; user-select: text; }
 
         /* Layer 1: WebGL Gargantua Shader Canvas */
         #gl-canvas {
@@ -459,7 +462,7 @@
                     <article class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                         <div class="font-mono text-[11px] accent-text uppercase tracking-wider mb-1.5">WebGL · GLSL</div>
                         <h3 class="font-display font-semibold text-white mb-1" data-en="Gargantua black hole">Hố đen Gargantua</h3>
-                        <p class="text-xs text-slate-400" data-en="The page you&#x27;re looking at. Drag all six planets into the black hole and see what happens.">Chính là trang bạn đang xem. Kéo cả sáu hành tinh vào hố đen để xem chuyện gì xảy ra.</p>
+                        <p class="text-xs text-slate-400" data-en="The page you&#x27;re looking at. Hold anywhere to pull all six planets into the black hole and see what happens.">Chính là trang bạn đang xem. Nhấn giữ để hố đen hút hết sáu hành tinh, rồi xem chuyện gì xảy ra.</p>
                     </article>
                 </div>
 
@@ -591,7 +594,7 @@
         uniform float uTime;
         uniform float uTilt;   // Smooth roll angle: -18 deg (-0.314 rad) or 0 deg
         uniform vec2 uMouse;   // Normalized pointer [-1, 1] for subtle parallax
-        uniform float uSurge;  // 0.0 -> 1.0 Gravity Surge
+        uniform float uSurge;  // 0.0 -> 1.0 đang nhấn giữ
         uniform float uFlare;  // 0.0 -> 1.0 Planet consumption energy flare
         uniform float uTheme;  // 0.0 = Gargantua Amber, 1.0 = Singularity Cyan
 
@@ -813,9 +816,9 @@
     <script src="links.js?v=5"></script>
     <script src="library.js?v=3"></script>
     <script src="music.js?v=6"></script>
-    <script src="sfx.js?v=5"></script>
+    <script src="sfx.js?v=6"></script>
     <script src="nova.js?v=2"></script>
-    <script src="comet.js?v=1"></script>
-    <script src="main.js?v=6"></script>
+    <script src="comet.js?v=2"></script>
+    <script src="main.js?v=7"></script>
 </body>
 </html>
