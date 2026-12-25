@@ -113,12 +113,6 @@ const Sfx = (() => {
         whoosh(t, x, v) { hiss(t, 1.9, 0.95 * v, 240, 1500, { q: 0.8, attack: 0.9, x }); },
         beacon(t, x, v) { for (const d of [0, 0.16]) tone(t + d, 0.13, 0.13 * v, 1320, 1320, { attack: 0.01, x }); },
         bloom(t, x, v) { [392, 494, 587, 784, 988].forEach((f, i) => tone(t + i * 0.13, 2.2, 0.12 * v, f, f, { attack: 0.05, x })); },
-        bird(t, x, v) { for (let i = 0; i < 3; i++) tone(t + i * 0.13, 0.12, 0.12 * v, 1500 + i * 260, 2500 + i * 200, { attack: 0.02, x }); },
-        feather(t, x, v) { tone(t, 0.1, 0.11 * v, 1900, 900, { wave: 'triangle', x }); },
-        roar(t, x, v) {         // trùm gầm
-            for (const f of [52, 55, 79]) tone(t, 2.6, 0.3 * v, f * 1.6, f * 0.7, { wave: 'sawtooth', attack: 0.35, x });
-            hiss(t, 2.4, 0.5 * v, 700, 120, { q: 1.5, attack: 0.3, x });
-        },
         ray(t, x, v) {
             tone(t, 0.9, 0.28 * v, 1300, 180, { wave: 'sawtooth', x });
             hiss(t, 0.9, 0.5 * v, 4000, 600, { q: 1, x });

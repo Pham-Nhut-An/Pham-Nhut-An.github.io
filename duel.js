@@ -65,7 +65,7 @@ const Duel = (() => {
     }
 
     function paint() {
-        document.body.classList.toggle('dueling', on || Eclipse.active);
+        document.body.classList.toggle('dueling', on);
         el('duel-ui').classList.toggle('done', !fighting());
         updatePlanetHUD(false);
     }
@@ -197,7 +197,7 @@ const Duel = (() => {
         return d > 0.004 ? [dx / d * s, dy / d * s] : [0, 0];
     }
 
-    // Hướng bay và nút đang giữ, dùng chung với eclipse.js
+    // Hướng bay và nút đang giữ
     function heading(f, top) {
         const held = c => input.keys.has(c);
         const kx = (held('KeyD') || held('ArrowRight') ? 1 : 0) - (held('KeyA') || held('ArrowLeft') ? 1 : 0);
@@ -420,7 +420,7 @@ const Duel = (() => {
     }
 
     // ---------------------------------------------------------------- điều khiển
-    const fighting = () => (on && ending < 0) || Eclipse.playing;
+    const fighting = () => on && ending < 0;
     const playing = () => fighting() && activePanel === 'home';
 
     // Ngón tay che mất nhân vật nên cho nhân vật bay phía trên ngón tay một chút
@@ -431,7 +431,7 @@ const Duel = (() => {
     };
 
     function quit() {
-        if (Eclipse.active) Eclipse.quit(); else if (on && ending < 0) finish(null);
+        if (on && ending < 0) finish(null);
     }
 
     function listen(canvas) {
@@ -452,7 +452,7 @@ const Duel = (() => {
         };
         window.addEventListener('pointerup', lift);
         window.addEventListener('pointercancel', lift);
-        canvas.addEventListener('contextmenu', e => { if (on || Eclipse.active) e.preventDefault(); });
+        canvas.addEventListener('contextmenu', e => { if (on) e.preventDefault(); });
         window.addEventListener('blur', () => { input.keys.clear(); input.hit = input.guard = false; input.finger = null; });
         window.addEventListener('keydown', e => {
             if (!playing() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -475,7 +475,7 @@ const Duel = (() => {
     }
 
     return { start, stop, step, draw, hint, listen, get active() { return on; }, get slow() { return ult >= 0 ? 0.45 : rage >= 0 ? 0.7 : 1; },
-        controls: { input, heading, bounds, meter, paint, reset: clearInput, set view(v) { view = v; } },
+        set view(v) { view = v; },
         get state() { return { me, foe, ending, winner, input, ult, get power() { return power; }, set power(v) { power = v; }, rage, aim, get foePower() { return foePower; }, set foePower(v) { foePower = v; } }; }
     };
 })();

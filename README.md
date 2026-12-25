@@ -7,8 +7,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `duel.js`: bấm vào một nhân vật lúc hai bên đang đánh nhau trên Battleworld để điều khiển. Máu, sát thương, tốc độ nằm ở đầu file.
 - `finisher.js`: tuyệt chiêu khi thanh năng lượng đầy (phím E, điện thoại có nút). Đối thủ do máy điều khiển cũng tung được. Bảng `MOVES` ghi mỗi nhân vật dùng kiểu nào.
-- `eclipse.js`: trùm cuối Nguyệt Thực và đàn chim Lạc, ra sau khi thắng ba trận (`WINS` trong `skirmish.js`). Trùm, chim và kén búp sen là hình tự thiết kế cho trang này.
-- `sky.js`: thiên thạch và kén cứu sinh búp sen SEN-07. Tần suất nằm ở `GAP`, `HIT_CHANCE`, `POD_CHANCE` đầu file.
+- `sky.js`: thiên thạch và kén cứu sinh búp sen SEN-07 (hình tự thiết kế). Tần suất nằm ở `GAP`, `HIT_CHANCE`, `POD_CHANCE` đầu file.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `incursion.js`: cảnh mở trang phỏng theo Avengers: Doomsday: ba Trái Đất xâm lấn, lắp pháo đẩy, Doom chiếm cả ba khẩu, Namor và Human Torch phá hai khẩu, khẩu còn lại bắn nổ Trái Đất của X-Men, Shang-Chi và Magneto cố giữ, rồi va chạm. Các mốc thời gian nằm ở dòng `RIFT` tới `END`. Ảnh bề mặt là `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe).
 - `battleworld.js`: vụ nổ và Battleworld ráp lại. Mở thẳng bằng `/#battleworld`.
@@ -31,7 +30,7 @@ Cảnh hố đen được cất chứ không xoá. Xem riêng bằng `/#ho-den`.
 
 ## Mật mã ẩn
 
-Ở trang chủ, khi Battleworld đã ráp xong, gõ trên bàn phím: `sao` (mưa thiên thạch), `sen` (kén cứu sinh), `trum` (gọi trùm), `doom` (phép xanh), hoặc tên một nhân vật như `thor`, `loki`, `namor` để gọi ra đánh. Điện thoại: chạm nhanh năm lần vào tên PHẠM NHỰT AN. Thêm mật mã ở `SECRETS` trong `main.js`.
+Ở trang chủ, khi Battleworld đã ráp xong, gõ trên bàn phím: `sao` (mưa thiên thạch), `sen` (kén cứu sinh), `doom` (phép xanh), hoặc tên một nhân vật như `thor`, `loki`, `namor` để gọi ra đánh. Điện thoại: chạm nhanh năm lần vào tên PHẠM NHỰT AN. Thêm mật mã ở `SECRETS` trong `main.js`.
 
 ## Thêm dự án
 

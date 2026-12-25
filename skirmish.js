@@ -37,8 +37,7 @@ const Skirmish = (() => {
     let event = null, wait = 0, turn = 0, bag = [], clock = 0;
     let sparks = [], rings = [];
     let view = null, hovered = -1;  // khung hình gần nhất và nhân vật đang nằm dưới con trỏ
-    const WINS = 3;                 // thắng bấy nhiêu trận thì trùm xuất hiện, xem eclipse.js
-    let wins = 0, summoned = null, shaking = 0;
+    let summoned = null, shaking = 0;
     let cut = 1, cutting = false;   // làm mờ dần trận đang diễn ra khi bắt đầu tua ngược
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -46,7 +45,7 @@ const Skirmish = (() => {
     const mix = (a, b, k) => a + (b - a) * k;
     const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
 
-    function reset() { Duel.stop(); Eclipse.stop(); Sky.reset(); shaking = 0; hovered = -1; event = null; cut = 1; cutting = false; wait = 4.5; turn = 0; sparks = []; rings = []; }
+    function reset() { Duel.stop(); Sky.reset(); shaking = 0; hovered = -1; event = null; cut = 1; cutting = false; wait = 4.5; turn = 0; sparks = []; rings = []; }
 
     // Rút lần lượt từ bộ cặp đấu đã xáo, hết bộ mới xáo lại, và tránh một nhân vật ra hai trận liền
     let last = [];
@@ -77,17 +76,12 @@ const Skirmish = (() => {
         sparks = sparks.filter(p => p.life > 0);
         for (const r of rings) r.t += dt;
         rings = rings.filter(r => r.t < 0.7);
-        if (cutting) { cut = Math.max(0, cut - dt * 1.4); if (!cut) { event = null; Duel.stop(); Eclipse.stop(); } }
+        if (cutting) { cut = Math.max(0, cut - dt * 1.4); if (!cut) { event = null; Duel.stop(); } }
         dt = real;
-        Sky.step(dt, ready && !cutting && !Eclipse.active && activePanel === 'home', Duel.active);
+        Sky.step(dt, ready && !cutting && activePanel === 'home', Duel.active);
         if (!ready || cutting) return;
         if (Duel.active) {
-            if (Duel.step(dt)) {
-                if (Duel.state.winner && Duel.state.winner === Duel.state.me) wins++;
-                event = null; wait = wins >= WINS ? 3 : 5 + Math.random() * 3; Duel.stop();
-            }
-        } else if (Eclipse.active) {
-            if (Eclipse.step(dt)) { wait = 7; Eclipse.stop(); }
+            if (Duel.step(dt)) { event = null; wait = 5 + Math.random() * 3; Duel.stop(); }
         } else if (summoned && !(event && event.kind === 'fight' && event.t < 1)) {
             const go = summoned;
             summoned = null;
@@ -98,17 +92,13 @@ const Skirmish = (() => {
             event.t += dt;
             if (event.t > (event.kind === 'doom' ? DOOM_LEN : FIGHT_LEN)) { event = null; hovered = -1; wait = 6 + Math.random() * 5; updatePlanetHUD(false); }
         } else if ((wait -= dt) <= 0) {
-            if (wins >= WINS) { callBoss(); return; }
             begin(turn++ % 3 === 2 ? 'doom' : 'fight');   // cứ hai trận đánh thì tới một lần Doom
         }
     }
 
-    function callBoss() { wins = 0; Eclipse.start(); }
-
-    // Mật mã ẩn (main.js): gọi một nhân vật, phép xanh hoặc trùm ra ngay. Trả về false nếu không có tên đó
+    // Mật mã ẩn (main.js): gọi một nhân vật, hoặc phép xanh ra ngay. Trả về false nếu không có tên đó
     function summon(name) {
         if (name === 'doom') summoned = () => begin('doom');
-        else if (name === 'boss') summoned = callBoss;
         else {
             const list = FIGHTS.map((p, i) => i).filter(i => FIGHTS[i].includes(name));
             if (!list.length) return false;
@@ -133,7 +123,7 @@ const Skirmish = (() => {
 
     // Bấm trúng nhân vật thì người xem điều khiển nhân vật đó. true: cú bấm đã được dùng, đừng xoay hành tinh
     function grab(px, py) {
-        if (Duel.active || Eclipse.active) return true;
+        if (Duel.active) return true;
         const i = heroAt(px, py);
         if (i < 0) return false;
         hovered = -1;
@@ -698,14 +688,8 @@ const Skirmish = (() => {
     function draw(o, PR) {
         const c = o.ctx;
         view = { cx: o.cx, cy: o.cy, width: o.width, height: o.height, PR };
-        Duel.controls.view = view;
+        Duel.view = view;
         Sky.draw(o, PR, PEN);
-        if (Eclipse.active) {
-            c.save();
-            c.globalAlpha = cut;
-            Eclipse.draw(o, PR, PEN);
-            c.restore();
-        }
         if (event && event.kind === 'fight') {   // phép của Doom vẽ trong shader của battleworld.js
             c.save();
             c.globalAlpha = cut;
@@ -842,9 +826,7 @@ const Skirmish = (() => {
         fadeOut() { cutting = true; },
         reset, step, draw, begin, doomSweep, hover, grab, summon, burst, ring, jolt,
         shake: () => shaking,
-        get wins() { return wins; },
-        set wins(v) { wins = v; },
-        hint: () => Duel.hint() || Eclipse.hint() || (event && event.kind === 'fight' && !cutting ? T('Bấm vào một nhân vật để điều khiển', 'Pick a fighter to take control') + ` • ${T('Gọi trùm', 'Boss')} ${wins}/${WINS}` : ''),
+        hint: () => Duel.hint() || (event && event.kind === 'fight' && !cutting ? T('Bấm vào một nhân vật để điều khiển', 'Pick a fighter to take control') : ''),
         kit: { HEROES, glowLine, bolt, orb, drawFigure, drawLabel, drawAttack },   // incursion.js dùng chung nét vẽ
         seek(v) { if (event) event.t = v; }
     };

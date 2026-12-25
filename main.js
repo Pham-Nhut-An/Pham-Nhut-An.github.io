@@ -923,7 +923,7 @@ function handlePointerMove(clientX, clientY) {
 
     if (Battleworld.active) {
         if (mouse.down) Battleworld.drag(pointer.vx, pointer.vy);
-        fxCanvas.style.cursor = mouse.down ? 'grabbing' : Duel.active || Eclipse.active ? 'crosshair' : Skirmish.hover(clientX, clientY) ? 'pointer' : 'grab';
+        fxCanvas.style.cursor = mouse.down ? 'grabbing' : Duel.active ? 'crosshair' : Skirmish.hover(clientX, clientY) ? 'pointer' : 'grab';
         return;
     }
     if (draggedPlanet) {
@@ -1576,15 +1576,14 @@ function animate(now = 0) {
 // Không dùng onclick="..." trong HTML, vì chính sách bảo mật (CSP) của trang chặn hết mã viết thẳng vào thẻ.
 // ======================================================================
 // Mật mã ẩn: gõ chữ khi đang ở trang chủ (không gõ trong ô nhập). Tên nhân vật (thor, cap, loki...) gọi nhân vật đó ra đánh,
-// doom gọi phép xanh; sao: mưa thiên thạch, sen: kén cứu sinh, trum: Nguyệt Thực.
+// doom gọi phép xanh; sao: mưa thiên thạch, sen: kén cứu sinh.
 const SECRETS = {
     sao: () => Sky.shower(12),
-    sen: () => Sky.lotusPod(),
-    trum: () => Skirmish.summon('boss')
+    sen: () => Sky.lotusPod()
 };
 let typed = '', typedAt = 0;
 function secret(word) {
-    if (!Battleworld.done || Duel.active || Eclipse.active || reduceShake.matches) return false;
+    if (!Battleworld.done || Duel.active || reduceShake.matches) return false;
     if (SECRETS[word]) SECRETS[word](); else if (!Skirmish.summon(word)) return false;
     Sfx.play('ready', { level: 0.6 });
     return true;
