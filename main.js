@@ -720,10 +720,8 @@ function updatePlanetHUD(animatePulse = true) {
             : `0/${TOTAL_PLANETS}`;
     }
     const touch = window.matchMedia('(pointer: coarse)').matches;
-    if (nova >= NOVA_BANG) {
-        hintEl.textContent = T('Hệ hành tinh mới đang hình thành…', 'A new planetary system is forming…');
-    } else if (remainingPlanets === 0) {
-        hintEl.textContent = T('Hố đen quá tải…', 'The black hole is overloading…');
+    if (Nova.active) {
+        hintEl.textContent = Nova.hint();
     } else if (touch) {
         hintEl.textContent = T('Kéo cả 6 hành tinh vào hố đen • Giữ để tăng trọng lực', 'Drag all 6 planets into the black hole • Hold for gravity');
     } else {
@@ -738,57 +736,10 @@ function updatePlanetHUD(animatePulse = true) {
     }
 }
 
-const EMERGE_TIME = 1.9; // giây để một hành tinh ra tới quỹ đạo
-
-// ======================================================================
-// HỐ ĐEN QUÁ TẢI: nuốt đủ sáu hành tinh thì hố đen rung, sụp vào tâm, nổ, rồi một hệ hành tinh mới xoáy ra
-// ======================================================================
-const NOVA_BANG = 1.7, NOVA_BIRTH = 2.7, NOVA_END = 4.2;
-let nova = -1, novaFlash = 0;      // giây kể từ lúc quá tải, -1 là không có gì
-
-const ease = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-
-function startNova() {
-    if (reduceShake.matches) { initPlanets(); return; }
-    nova = 0;
-    Sfx.play('gather');
-}
-
-function stepNova(dt) {
-    novaFlash *= Math.pow(0.05, dt);
-    if (nova < 0) return;
-    const before = nova;
-    nova += dt;
-    if (before < NOVA_BANG && nova >= NOVA_BANG) {
-        novaFlash = 1;
-        flare = 1.6;
-        Music.boom();
-        PLANET_SPECS.forEach((p, i) => {
-            spawnSparks(currentCx, currentCy, 34, false, 1.6 + i * 0.35, p.debrisA, p.debrisB);
-            shockwaves.push({ x: currentCx, y: currentCy, r: 8 + i * 5, maxR: Math.max(width, height) * (0.35 + i * 0.13), alpha: 1, color: p.debrisA });
-        });
-        updatePlanetHUD(false);
-    }
-    if (before < NOVA_BIRTH && nova >= NOVA_BIRTH) { Sfx.play('bloom'); initPlanets(true); }
-    if (nova >= NOVA_END) { nova = -1; updatePlanetHUD(false); }
-}
-
-// Hình dạng hố đen trong lúc quá tải
-function novaState() {
-    if (nova < 0) return null;
-    const load = ease(0, NOVA_BANG, nova), crush = ease(NOVA_BANG - 0.45, NOVA_BANG, nova), grow = ease(NOVA_BANG, NOVA_BIRTH + 0.3, nova);
-    const quiet = 1 - grow;
-    return {
-        surge: load * 1.5 * quiet, flare: load * load * 1.6 * quiet,
-        scale: (1 + 0.10 * load * quiet) * (1 - 0.86 * crush * quiet),
-        shake: nova < NOVA_BANG ? load * load * 7 : 14 * (1 - ease(NOVA_BANG, NOVA_BANG + 0.8, nova))
-    };
-}
-
-// emerging: các hành tinh lần lượt xoáy ra từ hố đen thay vì có sẵn trên quỹ đạo
-function initPlanets(emerging = false) {
+// specs: bộ hành tinh, nova.js đưa vào bộ đã xáo trộn
+function initPlanets(specs = PLANET_SPECS) {
     planets = [];
-    remainingPlanets = emerging ? 0 : TOTAL_PLANETS;
+    remainingPlanets = TOTAL_PLANETS;
     updatePlanetHUD(false);
 
     // Generate all planet textures once
@@ -800,8 +751,8 @@ function initPlanets(emerging = false) {
     ensureSaturnRingBuffers();
 
     const baseOffset = Math.random() * Math.PI * 2;
-    for (let i = 0; i < PLANET_SPECS.length; i++) {
-        const spec = PLANET_SPECS[i];
+    for (let i = 0; i < specs.length; i++) {
+        const spec = specs[i];
         // Spread planets evenly with randomized start positions on every reload
         const angle = baseOffset + (Math.PI * 2 * i) / PLANET_SPECS.length + (Math.random() - 0.5) * 0.55;
         planets.push({
@@ -811,7 +762,8 @@ function initPlanets(emerging = false) {
             ySpread: (Math.random() - 0.5) * 0.14,
             spinOffset: Math.random() * 256,
             ringAngle: Math.random() * Math.PI * 2,
-            born: emerging ? -0.05 - 0.3 * i : EMERGE_TIME,
+            formAt: null,   // khác null: còn là mảnh vụn, xem nova.js
+            molten: 0,
             state: 'orbiting', // 'orbiting' | 'dragging' | 'consuming' | 'consumed'
             sx: 0,
             sy: 0,
@@ -857,7 +809,7 @@ function startConsumption(p) {
 function findHitPlanet(px, py) {
     let best = null;
     let bestDist = Infinity;
-    if (planets.some(p => p.born < EMERGE_TIME)) return null;
+    if (Nova.active) return null;
     const pointerDistFromBH = Math.hypot(px - currentCx, py - currentCy);
     for (let i = 0; i < planets.length; i++) {
         const p = planets[i];
@@ -1177,8 +1129,10 @@ function animate(now = 0) {
     lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
     time += 0.016;
-    stepNova(Math.min(elapsed, 100) / 1000);
-    const charge = novaState();
+    const dt = Math.min(elapsed, 100) / 1000, saying = Nova.hint();
+    Nova.step(dt);
+    if (Nova.hint() !== saying) updatePlanetHUD(false);
+    const charge = Nova.state();
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
     mouse.x += (mouse.targetX - mouse.x) * 0.055;
@@ -1186,7 +1140,7 @@ function animate(now = 0) {
     currentTilt += (targetTilt - currentTilt) * 0.08;
     currentTheme += (currentThemeTarget - currentTheme) * 0.07;
 
-    const surgeTarget = (mouse.down && !draggedPlanet && nova < 0) ? 1.0 : 0.0;
+    const surgeTarget = (mouse.down && !draggedPlanet && !Nova.active) ? 1.0 : 0.0;
     surge += (surgeTarget - surge) * 0.08;
     flare *= 0.94;
 
@@ -1195,7 +1149,8 @@ function animate(now = 0) {
     const shake = charge ? charge.shake : 0;
     const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
     const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
-    const R = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03) * (charge ? charge.scale : 1);
+    const orbitR = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);   // cỡ bình thường, quỹ đạo tính theo cỡ này
+    const R = orbitR * (charge ? charge.scale : 1);
     const pitch = Math.max(0.13, Math.min(0.28, 0.185 + mouse.y * 0.055));
     const planetPitch = Math.max(0.22, Math.min(0.38, pitch * 1.44));
     const roll = currentTilt + mouse.x * 0.04;
@@ -1256,24 +1211,12 @@ function animate(now = 0) {
         }
 
         if (p.state === 'orbiting') {
-            let grow = 1;
-            if (p.born < EMERGE_TIME) {
-                const before = p.born;
-                p.born += 1 / 60;
-                if (before < 0 && p.born >= 0) {
-                    remainingPlanets++;
-                    updatePlanetHUD(true);
-                    spawnSparks(cx, cy, 14, false, 1.1, p.debrisA, p.debrisB);
-                }
-                const q = Math.max(0, Math.min(1, p.born / EMERGE_TIME));
-                grow = 1 - Math.pow(1 - q, 3);
-                p.angle -= (1 - grow) * 0.075;
-            }
+            Nova.cool(p, dt);
             p.angle += p.baseSpeed * (1 + surge * 2.2);
-            const rOrb = R * p.rFactor * (1 - surge * 0.05) * grow;
+            const rOrb = orbitR * p.rFactor * (1 - surge * 0.05);
             const x0 = Math.cos(p.angle) * rOrb;
             const z0 = Math.sin(p.angle) * rOrb;
-            const y0 = p.ySpread * R;
+            const y0 = p.ySpread * orbitR;
 
             // Full 3D elliptical orbit synchronized with Gargantua's roll & inclination
             const y1 = y0 - z0 * planetPitch;
@@ -1285,8 +1228,8 @@ function animate(now = 0) {
             p.sx = cx + x2 * sc;
             p.sy = cy + y2 * sc;
             p.depthZ = z1;
-            p.scale = sc * Math.max(0.001, grow);
-            p.heat += ((1 - grow) - p.heat) * 0.1;
+            p.scale = sc;
+            p.heat += (p.molten - p.heat) * 0.1;
             p.stretch += (1 - p.stretch) * 0.1;
         } else if (p.state === 'dragging') {
             const dist = Math.hypot(pointer.x - cx, pointer.y - cy);
@@ -1335,7 +1278,7 @@ function animate(now = 0) {
                 updatePlanetHUD(true);
                 flare = 1.0;
                 Sfx.play('swallow', { x: (p.sx / width) * 2 - 1 });
-                if (remainingPlanets === 0 && nova < 0) startNova();
+                if (remainingPlanets === 0 && !Nova.active) Nova.start();
 
                 shockwaves.push({
                     x: cx,
@@ -1370,6 +1313,7 @@ function animate(now = 0) {
     // Helper to draw subtle 3D projected elliptical orbital guides
     function drawOrbitTracks(isBackHalf) {
         fxCtx.save();
+        if (charge) fxCtx.globalAlpha = charge.tracks;
         if (isBackHalf) {
             // Clip rear orbital tracks cleanly behind the circular Event Horizon silhouette
             fxCtx.beginPath();
@@ -1387,8 +1331,8 @@ function animate(now = 0) {
             if (p.state !== 'orbiting') continue;
 
             const isHighlighted = (p === hoveredPlanet);
-            const rOrb = R * p.rFactor * (1 - surge * 0.05);
-            const y0 = p.ySpread * R;
+            const rOrb = orbitR * p.rFactor * (1 - surge * 0.05);
+            const y0 = p.ySpread * orbitR;
 
             fxCtx.beginPath();
             for (let s = 0; s <= steps; s++) {
@@ -1424,8 +1368,11 @@ function animate(now = 0) {
 
     // Depth-sort planets back-to-front for clean 3D layering
     const sortedPlanets = planets
-        .filter(p => p.state !== 'consumed')
+        .filter(p => p.state !== 'consumed' && !p.formAt)
         .sort((a, b) => b.depthZ - a.depthZ);
+
+    Nova.drawUnder(fxCtx, cx, cy);
+    Nova.drawRubble(fxCtx, cx, cy, R, true);
 
     // 2. Render Back-Side Planets (depthZ > 0) with Geometric Event Horizon Clipping
     for (let i = 0; i < sortedPlanets.length; i++) {
@@ -1443,6 +1390,7 @@ function animate(now = 0) {
         fxCtx.clip('evenodd');
 
         drawPlanet(p, cx, cy, pal, roll, R);
+        Nova.drawMolten(fxCtx, p);
         fxCtx.restore();
 
         // Subtle Photon-Ring light wrap along the eclipsed edge
@@ -1468,7 +1416,9 @@ function animate(now = 0) {
         const p = sortedPlanets[i];
         if (p.state === 'orbiting' && p.depthZ > 0) continue;
         drawPlanet(p, cx, cy, pal, roll, R);
+        Nova.drawMolten(fxCtx, p);
     }
+    Nova.drawRubble(fxCtx, cx, cy, R, false);
 
     // 5. Render Planet-Specific Plasma & Debris Sparks
     fxCtx.save();
@@ -1506,15 +1456,7 @@ function animate(now = 0) {
         fxCtx.stroke();
     }
     fxCtx.restore();
-    if (novaFlash > 0.01) {
-        // Chớp sáng loang từ tâm ra, tắt dần về màu cam
-        const glow = fxCtx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * (0.35 + 0.45 * novaFlash));
-        glow.addColorStop(0, `rgba(255, 250, 238, ${novaFlash})`);
-        glow.addColorStop(0.35, `rgba(255, 196, 110, ${novaFlash * 0.7})`);
-        glow.addColorStop(1, 'rgba(255, 110, 30, 0)');
-        fxCtx.fillStyle = glow;
-        fxCtx.fillRect(0, 0, width, height);
-    }
+    Nova.drawOver(fxCtx, cx, cy);
 }
 
 // Start cleanly after window load

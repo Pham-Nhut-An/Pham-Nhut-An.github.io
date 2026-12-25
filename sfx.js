@@ -77,9 +77,18 @@ const Sfx = (() => {
             tone(t, 1.8, 1.0 * v, 120, 24, { x });
         },
         ready(t, x, v) { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.07, 0.6, 0.15 * v, f, f, { wave: 'triangle', x })); },
-        gather(t, x, v) {       // hố đen quá tải
-            tone(t, 1.0, 0.3 * v, 55, 420, { wave: 'sawtooth', attack: 0.8, x });
-            hiss(t, 1.0, 0.5 * v, 200, 6000, { q: 2, attack: 0.9, x });
+        implode(t, x, v) {      // hút ngược: tiếng dâng dần rồi tắt phụt
+            hiss(t, 2.6, 0.8 * v, 140, 5200, { q: 0.9, attack: 2.45, x });
+            tone(t, 2.6, 0.55 * v, 240, 30, { wave: 'sawtooth', attack: 2.3, x });
+        },
+        crash(t, x, v) {        // hai mảnh đá va nhau
+            hiss(t, 0.16, 0.8 * v, 2400, 320, { x });
+            tone(t, 0.2, 0.7 * v, 170, 55, { wave: 'triangle', x });
+        },
+        form(t, x, v) {         // một hành tinh vừa thành
+            tone(t, 1.3, 0.75 * v, 130, 42, { x });
+            tone(t, 1.6, 0.13, 330 / v, 330 / v, { wave: 'triangle', attack: 0.02, x });
+            hiss(t, 0.9, 0.5 * v, 900, 110, { type: 'lowpass', x });
         },
         bloom(t, x, v) { [392, 494, 587, 784, 988].forEach((f, i) => tone(t + i * 0.13, 2.2, 0.12 * v, f, f, { attack: 0.05, x })); },
         swallow(t, x, v) {      // hành tinh rơi vào hố đen
