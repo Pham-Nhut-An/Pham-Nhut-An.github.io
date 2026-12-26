@@ -46,8 +46,8 @@
     <script defer src="exo.js?v=1"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=2"></script>
-    <script defer src="hand.js?v=1"></script>
-    <script defer src="main.js?v=12"></script>
+    <script defer src="hand.js?v=2"></script>
+    <script defer src="main.js?v=13"></script>
 
     <style>
         :root {
@@ -115,6 +115,13 @@
             -webkit-backdrop-filter: blur(16px);
             border: 1px solid var(--glass-border);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Làm mờ nền rất tốn máy khi cảnh phía sau chuyển động liên tục, nên lúc lái tàu thì dùng nền tối thay thế */
+        body.flying #ship-ui .glass-pill, body.flying #ship-ui .glass-panel {
+            background: rgba(7, 9, 16, 0.86);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
 
         .glass-panel {
@@ -849,7 +856,7 @@
             // Texture the lensed arches with swirling plasma streaks (integer angle multiplier for zero seam)
             float archAngle = atan(p.y, p.x);
             float archRadial = R * 1.06 + max(0.0, r - R) * 2.1;
-            float archNoise = diskTexture(archRadial, archAngle, R, tSpeed * 0.85);
+            float archNoise = archMask * lie > 0.002 ? diskTexture(archRadial, archAngle, R, tSpeed * 0.85) : 0.0;     // chỗ quầng sáng đã tắt thì khỏi tính
             float archIntensity = lie * archMask * (0.55 + 1.15 * archNoise) * doppler * (1.0 + uSurge * 0.35 + uFlare * 0.55);
 
             // Mask arches strictly outside the black hole shadow

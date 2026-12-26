@@ -1,17 +1,18 @@
 /* Lái tàu bằng tay qua webcam. Lòng bàn tay ở đâu trong khung hình thì tàu bay tới đó, nắm tay lại thì tăng tốc.
    Chỉ mở camera và tải bộ nhận diện (thư mục hand/, khoảng 9 MB) khi người dùng bấm nút. Hình xử lý ngay trên máy.
-   Rời tàu hoặc chuyển sang tab khác thì tắt camera.
+   Rời tàu, chuyển sang tab khác hoặc lâu không thấy tay thì tắt camera. Trên điện thoại nhận diện thưa hơn cho máy đỡ nóng.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Hand = (() => {
     const W = 320, H = 240, REACH = [0.30, 0.27], MIDDLE = [0.5, 0.55];     // vùng đưa tay để đi hết màn hình
     const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 13, 17, 0], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
+    const LOOKING = 40000;      // không thấy tay chừng này mili giây thì tắt camera
     const $ = id => document.getElementById(id);
     const frame = document.createElement('canvas');
     frame.width = W; frame.height = H;
 
     let state = 'off';          // off, ask, camera, loading, on
     let problem = null, turn = 0, video = null, stream = null, worker = null;
-    let busy = false, lastShot = -1, seen = 0, joints = null, spot = null, curl = 0, fist = false, armed = false, heldSince = 0;
+    let phone = false, sentAt = 0, readAt = 0, busy = false, lastShot = -1, seen = 0, joints = null, spot = null, curl = 0, fist = false, armed = false, heldSince = 0;
 
     const dist = (a, b) => Math.hypot((a.x - b.x) * W, (a.y - b.y) * H);
     const clamp1 = v => Math.max(-1, Math.min(1, v));
@@ -39,6 +40,7 @@ const Hand = (() => {
     }
 
     function release() {
+        const lean = phone && state === 'on';
         turn++;
         if (stream) stream.getTracks().forEach(track => track.stop());
         if (worker) worker.terminate();
@@ -46,7 +48,9 @@ const Hand = (() => {
         stream = worker = video = joints = spot = null;
         busy = fist = armed = false;
         curl = heldSince = 0;
+        state = 'off';
         Ship.steer(null);
+        if (lean) resizeCanvases();
     }
     function stop() { release(); state = 'off'; problem = null; paint(); Ship.tip(); }
     function ask() { problem = null; state = 'ask'; paint(); }
@@ -59,11 +63,12 @@ const Hand = (() => {
     async function start() {
         $('hand-go').blur();
         const mine = ++turn;
+        phone = window.matchMedia('(pointer: coarse)').matches;
         state = 'camera';
         paint();
         try {
             if (!navigator.mediaDevices) throw new DOMException('', 'NotFoundError');
-            const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+            const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: phone ? 480 : 640 }, height: { ideal: phone ? 360 : 480 }, frameRate: { ideal: phone ? 15 : 30 } } });
             if (mine !== turn) { got.getTracks().forEach(track => track.stop()); return; }
             stream = got;
             stream.getVideoTracks()[0].addEventListener('ended', () => { if (mine === turn) fail('Camera vừa bị ngắt.', 'The camera was disconnected.'); });
@@ -87,7 +92,7 @@ const Hand = (() => {
         worker.onmessage = e => {
             if (mine !== turn) return;
             if (e.data.failed) { console.warn(e.data.failed); lost(); return; }
-            if (e.data.ready) { state = 'on'; paint(); Ship.tip(); return; }
+            if (e.data.ready) { state = 'on'; seen = performance.now(); if (phone) resizeCanvases(); paint(); Ship.tip(); return; }
             busy = false;
             read(e.data.hand);
         };
@@ -105,15 +110,19 @@ const Hand = (() => {
         ctx.setTransform(-1, 0, 0, 1, W, 0);
         ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
         preview();
-        if (state !== 'on' || busy) return;
+        const now = performance.now(), gap = joints ? (phone ? 60 : 0) : (phone ? 180 : 100);     // tìm bàn tay nặng hơn theo dõi, nên làm thưa
+        if (state !== 'on' || busy || now - sentAt < gap) return;
+        if (now - seen > LOOKING) { fail('Lâu không thấy bàn tay nên camera đã tự tắt.', 'No hand seen for a while, so the camera turned itself off.'); return; }
         busy = true;
+        sentAt = now;
         const shot = await createImageBitmap(frame);
         if (mine === turn) worker.postMessage({ frame: shot, at: performance.now() }, [shot]); else shot.close();
     }
 
     // 21 điểm: 0 là cổ tay, 5 9 13 17 là gốc bốn ngón, 8 12 16 20 là đầu ngón, 6 10 14 18 là khớp giữa
     function read(hand) {
-        const now = performance.now();
+        const now = performance.now(), frames = Math.min(6, Math.max(0.5, (now - readAt) / 33)), ease = k => 1 - Math.pow(1 - k, frames);     // nhận diện thưa hay dày thì tàu vẫn phản ứng như nhau
+        readAt = now;
         if (!hand) {
             if (joints && now - seen > 500) { joints = spot = null; fist = false; Ship.steer(null); }
             paint();
@@ -124,10 +133,10 @@ const Hand = (() => {
         const palm = [0, 5, 9, 13, 17].reduce((sum, i) => [sum[0] + hand[i].x / 5, sum[1] + hand[i].y / 5], [0, 0]);
         const to = palm.map((v, i) => clamp1((v - MIDDLE[i]) / REACH[i]));
         if (!spot) spot = to;
-        const quick = Math.min(0.9, 0.25 + Math.hypot(to[0] - spot[0], to[1] - spot[1]) * 2.5);     // tay đứng yên thì lọc rung, tay đưa nhanh thì theo sát
+        const quick = ease(Math.min(0.9, 0.25 + Math.hypot(to[0] - spot[0], to[1] - spot[1]) * 2.5));     // tay đứng yên thì lọc rung, tay đưa nhanh thì theo sát
         spot = spot.map((v, i) => v + (to[i] - v) * quick);
         const folded = [8, 12, 16, 20].filter(i => dist(hand[i], hand[0]) < dist(hand[i - 2], hand[0])).length;
-        curl += ((folded >= 3 ? 1 : 0) - curl) * 0.4;
+        curl += ((folded >= 3 ? 1 : 0) - curl) * ease(0.4);
         fist = fist ? curl > 0.3 : curl > 0.7;
         if (Run.active && Run.over) {
             if (!fist) { armed = true; heldSince = now; } else if (armed && now - heldSince > 450) { armed = false; Run.again(); }
@@ -157,5 +166,5 @@ const Hand = (() => {
 
     document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'on' || state === 'loading')) stop(); });
 
-    return { toggle, start, stop, open, paint, read, get on() { return state === 'on'; }, get state() { return state; }, get fist() { return fist; }, get spot() { return spot; } };
+    return { toggle, start, stop, open, paint, read, get lean() { return phone && state === 'on'; }, get on() { return state === 'on'; }, get state() { return state; }, get fist() { return fist; }, get spot() { return spot; } };
 })();

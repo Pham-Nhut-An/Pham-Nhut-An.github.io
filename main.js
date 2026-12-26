@@ -146,6 +146,7 @@ let dpr = Math.min(window.devicePixelRatio || 1, 2);
 let glDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
 // Shared synchronized geometry (matches GLSL shader 1:1)
+let holeAge = Infinity;     // đã bao nhiêu khung hình chưa vẽ lại hố đen
 let currentCx = width * 0.5;
 let currentCy = height * 0.45;
 let currentR = 80;
@@ -223,7 +224,8 @@ function resizeCanvases() {
     height = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     // Màn hình nhỏ có ít điểm ảnh nên dựng nét hơn được
-    glDpr = Math.min(window.devicePixelRatio || 1, width * height < 500000 ? 2 : 1.5);
+    glDpr = Math.min(window.devicePixelRatio || 1, Hand.lean ? 1.3 : width * height < 500000 ? 2 : 1.5);
+    holeAge = Infinity;     // đổi cỡ thì khung vẽ bị xoá, phải vẽ lại hố đen ngay
 
     fxCanvas.width = Math.floor(width * dpr);
     fxCanvas.height = Math.floor(height * dpr);
@@ -1161,8 +1163,9 @@ function drawFallbackBlackHole(cx, cy, R, pal, roll) {
 // ======================================================================
 // Vật lý viết theo nhịp 60 lần/giây, nên khóa ở nhịp đó để màn hình 144Hz không chạy nhanh hơn.
 const FRAME_MS = 1000 / 60;
+const touchScreen = window.matchMedia('(pointer: coarse)');
 const reduceShake = window.matchMedia('(prefers-reduced-motion: reduce)');
-let lastFrame = 0;
+let lastFrame = 0, owed = 0;
 let pullSound = 0;      // giây còn lại tới lần phát tiếng hút kế tiếp
 
 function animate(now = 0) {
@@ -1172,7 +1175,14 @@ function animate(now = 0) {
     lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
     const dt = Math.min(elapsed, 100) / 1000;
-    if (Run.active) { Run.frame(fxCtx, dt); return; }     // đang chơi trong hố đen thì cảnh ngoài đứng yên
+    if (Run.active) {
+        // Điện thoại vừa nhận diện bàn tay vừa chạy trò chơi thì vẽ 30 hình mỗi giây cho đỡ nóng
+        owed += dt;
+        if (Hand.lean && owed < 0.03) return;
+        Run.frame(fxCtx, Math.min(owed, 0.1));
+        owed = 0;
+        return;
+    }     // đang chơi trong hố đen thì cảnh ngoài đứng yên
     time += 0.016;
     const saying = Nova.hint() + Comet.hint();
     Nova.step(dt);
@@ -1215,7 +1225,12 @@ function animate(now = 0) {
     // ------------------------------------------------------------------
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
     // ------------------------------------------------------------------
-    if (webglReady && gl) {
+    // Hố đen là phần nặng nhất. Trên điện thoại nó vẽ lại cách khung, các hành tinh vẫn đủ 60 hình mỗi giây
+    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge ? 1 : 2;
+    if (webglReady && gl && ++holeAge < rest) {
+        fxCtx.clearRect(0, 0, width, height);
+    } else if (webglReady && gl) {
+        holeAge = 0;
         gl.useProgram(glProgram);
         gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
         gl.uniform2f(uniforms.uCenter, cx * glDpr, glCanvas.height - cy * glDpr);

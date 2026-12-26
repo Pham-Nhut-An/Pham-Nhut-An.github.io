@@ -9,7 +9,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `exo.js`: hành tinh lạ có thật ngoài hệ Mặt Trời, mỗi hệ một cái (danh sách `EXOS`, kèm nguồn NASA).
 - `ship.js`: tàu vũ trụ đậu cạnh hố đen, bấm vào để lái.
 - `run.js`: trò né chướng ngại vật khi lái tàu vào hố đen. Độ khó chỉnh ở `hard`, `spawn` và `step`.
-- `hand.js`, `hand/`: lái tàu bằng tay qua webcam. `hand/worker.js` chạy mô hình nhận diện bàn tay của MediaPipe (bản 0.10.21, lưu sẵn trong thư mục), chỉ tải khi người xem bấm bật camera. Hình không gửi đi đâu.
+- `hand.js`, `hand/`: lái tàu bằng tay qua webcam. `hand/worker.js` chạy mô hình nhận diện bàn tay của MediaPipe (bản 0.10.21, lưu sẵn trong thư mục), chỉ tải khi người xem bấm bật camera. Hình không gửi đi đâu. Trên điện thoại, lúc lái bằng tay thì nhận diện khoảng 15 lần mỗi giây và vẽ hố đen thưa hơn (`Hand.lean` trong `main.js`) cho đỡ nóng máy.
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `music.js`: trình phát nhạc.
