@@ -39,6 +39,7 @@ const Solar = (() => {
 
     const RAD = Math.PI / 180, DAY = 86400000, J2000 = Date.UTC(2000, 0, 1, 12);
     const NEAR = Math.log(0.36), FAR = Math.log(30.4);
+    let bar = 62, checked = 0;      // mép dưới thanh menu, đo lại mỗi giây vì màn hình hẹp thì menu xuống hai hàng
     let blasts = 0, on = false, view = 0, clock = 0, start = 0, age = 0, fit = { inner: 0.86, outer: 5, unit: 28, pitch: 0.5 };
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -75,7 +76,7 @@ const Solar = (() => {
     function measure() {
         const hole = Math.max(54, Math.min(width, height) * 0.145), narrow = width < 640;
         const outer = Math.min(5.3, (width / 2 - (narrow ? 14 : 60)) / hole);
-        fit = { inner: narrow ? 0.8 : 0.86, outer, unit: Math.max(13, Math.min(34, outer * hole * 0.058)), pitch: Math.max(0.36, Math.min(0.94, height * (narrow ? 0.33 : 0.35) / (outer * hole))) };
+        fit = { inner: narrow ? 0.8 : 0.86, outer, unit: Math.max(13, Math.min(34, outer * hole * 0.058)), pitch: Math.max(0.3, Math.min(0.94, Math.min(height * (narrow ? 0.33 : 0.35), height * 0.45 - bar - 18) / (outer * hole))) };     // hành tinh xa nhất không chui dưới thanh menu
     }
 
     // Gọi mỗi lần nổ. Tới lượt thì trả về bộ hành tinh thật, chưa tới thì trả về null
@@ -101,6 +102,7 @@ const Solar = (() => {
     function step(dt) {
         view = reduceShake.matches ? +on : clamp01(view + (on ? dt : -dt) / 2.4);
         if (!on) return;
+        if ((checked -= dt) <= 0) { checked = 1; bar = document.querySelector('header').getBoundingClientRect().bottom; }
         measure();
         if (!Nova.active) {
             age += dt;
@@ -217,7 +219,7 @@ const Solar = (() => {
         }
         if (!Nova.active && remainingPlanets) {
             const a = clamp01(age / 1.2), day = new Date(clock).toLocaleDateString(T('vi-VN', 'en-GB'), { day: '2-digit', month: '2-digit', year: 'numeric' });
-            const small = width < 640, x = small ? width / 2 : 30, top = small ? 130 : 96;
+            const small = width < 640, x = small ? width / 2 : 30, top = bar + (small ? 18 : 32);
             if (!small) c.textAlign = 'left';
             c.globalAlpha = a;
             c.fillStyle = '#ffd9a0';
@@ -244,7 +246,7 @@ const Solar = (() => {
         c.save();
         c.font = '500 10px "JetBrains Mono", monospace';
         const lens = 78, w = Math.max(...lines.map(l => c.measureText(l).width)) + lens + 26, h = 84, r = p.radius * p.scale * (p.hasRings ? 1.6 : 1);
-        const small = width < 640, x = small ? (width - w) / 2 : Math.max(8, Math.min(width - w - 8, p.sx - w / 2)), up = p.sy - r - 26 - h, y = small ? Math.min(height - 258, cy + (width / 2 - 14) * fit.pitch + 4) : p.sy < cy && up > 118 ? up : p.sy + r + 26;     // né Mặt Trời, né thanh menu; điện thoại thì nằm dưới các quỹ đạo
+        const small = width < 640, x = small ? (width - w) / 2 : Math.max(8, Math.min(width - w - 8, p.sx - w / 2)), up = p.sy - r - 26 - h, y = small ? Math.min(height - 258, cy + (width / 2 - 14) * fit.pitch + 4) : p.sy < cy && up > bar + 8 ? up : p.sy + r + 26;     // né Mặt Trời, né thanh menu; điện thoại thì nằm dưới các quỹ đạo
         c.fillStyle = 'rgba(5, 8, 16, 0.86)';
         c.strokeStyle = 'rgba(255, 214, 150, 0.35)';
         c.lineWidth = 1;
