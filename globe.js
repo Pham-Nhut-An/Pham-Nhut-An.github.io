@@ -2,12 +2,16 @@
    - Quả cầu quay theo góc tự quay thật (POLES), nửa sáng nửa tối theo hướng Mặt Trời thật. Trái Đất dùng ảnh của NASA trong thư mục
      globe/, chỉ tải khi bấm vào Trái Đất.
    - Vệ tinh (MOONS): hướng và kích thước thật, tính từ NASA JPL Horizons; khoảng cách thu gọn cho vừa màn hình.
+   - Trái Đất phóng được tới sát mặt đất (zoom): lúc đó góc nhìn bám theo mặt đất và ngả xuống, ảnh nét hơn mới tải, các thành phố
+     ở cities.js dựng lên. Bấm vào một thành phố thì bay tới đó.
    Quả cầu vẽ bằng một shader riêng trên cùng khung với Mặt Trời; quỹ đạo, tên và chữ vẽ ở khung 2D.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Globe = (() => {
     const RAD = Math.PI / 180, DAY = 86400000, J2000 = Date.UTC(2000, 0, 1, 12), EPOCH = Date.UTC(2026, 11, 27) - 69184;    // EPOCH: mốc của cột góc trong MOONS
     const TIME = 1.25;                      // giây phóng to
     const VIETNAM = [16, 107.5];
+    const HURRY = 1600;                     // ở chế độ Hôm nay, các hành tinh khác Trái Đất quay nhanh hơn thật bấy nhiêu lần cho dễ thấy
+    const LEAN = 50 * Math.PI / 180;        // góc ngả của máy quay khi ở sát mặt đất
 
     // Cực bắc (xích kinh, xích vĩ) và góc tự quay lúc J2000, mỗi ngày quay thêm bao nhiêu độ (theo IAU)
     const POLES = {
@@ -35,16 +39,31 @@ const Globe = (() => {
     const VERT = 'attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }';
     const FRAG = `precision highp float;
         uniform vec2 uC; uniform float uR; uniform mat3 uBody; uniform vec3 uLight; uniform vec3 uPole; uniform sampler2D uDay; uniform sampler2D uNight;
-        uniform float uCity; uniform float uRing; uniform vec3 uAir; uniform float uAlpha;
+        uniform float uCity; uniform float uRing; uniform vec3 uAir; uniform float uAlpha; uniform float uNear; uniform float uMid;
+        float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 19.19); return fract(p.x * p.y * 7.31); }
+        float noise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
         vec3 surface(vec3 n, vec2 p) {
             vec3 b = uBody * n;
-            vec2 at = vec2(atan(b.y, b.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / 3.1415927);
-            vec3 base = pow(texture2D(uDay, at).rgb, vec3(1.6));
+            float c = cos(uMid), s = sin(uMid);       // chỗ nối hai mép ảnh luôn nằm ở mặt khuất
+            vec2 at = vec2((atan(b.y * c - b.x * s, b.x * c + b.y * s) + uMid) / 6.2831853 + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / 3.1415927);
+            vec3 raw = texture2D(uDay, at).rgb;
+            if (uNear > 0.0) {          // ở gần: làm sắc nét ảnh, thêm hạt nhỏ trên đất liền
+                vec2 e = vec2(1.0 / 4096.0, 1.0 / 2048.0);
+                vec3 soft = (texture2D(uDay, at + e).rgb + texture2D(uDay, at - e).rgb) * 0.5;
+                raw = clamp(raw + (raw - soft) * 0.9 * uNear * smoothstep(0.25, 0.7, n.z), 0.0, 1.0);
+                float land = smoothstep(0.06, -0.04, raw.b - raw.r), g = noise(at * vec2(4400.0, 2200.0));
+                raw *= 1.0 + (g - 0.5) * 0.24 * land * uNear;
+            }
+            vec3 base = pow(raw, vec3(1.6));
             if (uCity <= 0.0) base *= 0.66;
             float sun = dot(n, uLight), day = smoothstep(-0.10, 0.22, sun);
             vec3 col = base * (max(sun, 0.0) * 1.55 * day + 0.012);
             if (uCity > 0.0) {
-                col += base * vec3(0.05, 0.07, 0.12) * (1.0 - day);
+                col += base * vec3(0.05, 0.07, 0.12) * (1.0 + 2.6 * uNear) * (1.0 - day);
                 float lamp = texture2D(uNight, at).r;
                 col += vec3(1.0, 0.68, 0.32) * lamp * lamp * 1.5 * (1.0 - smoothstep(-0.16, 0.04, sun));
                 float sea = smoothstep(0.02, 0.12, base.b - base.r);
@@ -60,7 +79,13 @@ const Globe = (() => {
             float a = d < 1.53 ? 0.22 : d < 1.95 ? 0.92 : d < 2.03 ? 0.07 : 0.66;
             a *= 0.80 + 0.12 * sin(d * 96.0) + 0.08 * sin(d * 211.0);
             a *= smoothstep(1.22, 1.26, d) * smoothstep(2.29, 2.26, d);
-            vec3 at = vec3(p, z);
+            vec3 at = vec3(p, z), turn = uBody * at;
+            float phi = atan(turn.y, turn.x);
+            // Nan hoa trên vành B và các đám băng: quay cùng nhịp với hành tinh như ngoài đời
+            float spoke = smoothstep(0.45, 1.0, sin(phi * 9.0 + 2.0 * sin(phi * 2.0)) * (0.62 + 0.38 * sin(phi * 4.0 + 1.0)));
+            a *= 1.0 - 0.6 * spoke * smoothstep(1.52, 1.60, d) * smoothstep(1.95, 1.84, d);
+            a *= 0.94 + 0.22 * sin(phi * 2.0 + d * 3.0) + 0.14 * sin(phi * 5.0 - d * 7.0);
+            a = clamp(a, 0.0, 1.0);
             float along = dot(at, uLight), shade = along < 0.0 ? smoothstep(0.97, 1.03, length(at - uLight * along)) : 1.0;
             return vec4(vec3(0.80, 0.70, 0.54) * (0.05 + 0.95 * shade) * a, a);
         }
@@ -86,6 +111,11 @@ const Globe = (() => {
         }`;
 
     let target = null, open_ = false, k = 0, az = 0, el = 0.2, hold = null, frame = null, prog = null, at = {};
+    let zoom = 1, want = 1;                 // đang phóng và muốn phóng bao nhiêu lần so với lúc thấy cả quả cầu
+    let ground = null;                      // [vĩ độ, kinh độ] đang nhìn, khi góc nhìn bám theo mặt đất
+    let flight = null, pick = null, boost = 0, twirl = 0;
+    let spots = [];                         // chỗ các thành phố đang vẽ trên màn hình
+    const rise = {}, sprites = {};          // từng thành phố: đã dựng to lên bao nhiêu (0 tới 1), hình nhỏ vẽ sẵn
     const maps = {};
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, q) => a + (b - a) * q;
@@ -149,15 +179,21 @@ const Globe = (() => {
 
     // Tranh bề mặt: cỡ là luỹ thừa của 2, chọn vừa với độ lớn trên màn hình cho khỏi răng cưa
     function texture(source, wide) {
-        const cv = document.createElement('canvas');
-        cv.width = wide; cv.height = wide / 2;
-        const c = cv.getContext('2d');
-        c.imageSmoothingQuality = 'high';
-        c.drawImage(source, 0, 0, cv.width, cv.height);
+        let cv = source;
+        if (source.width !== wide || source.height !== wide / 2) {
+            cv = document.createElement('canvas');
+            cv.width = wide; cv.height = wide / 2;
+            const c = cv.getContext('2d');
+            c.imageSmoothingQuality = 'high';
+            c.drawImage(source, 0, 0, cv.width, cv.height);
+        }
         const tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -168,14 +204,47 @@ const Globe = (() => {
         if (maps[name]) return;
         maps[name] = 'loading';
         const img = new Image();
-        img.onload = () => { maps[name] = texture(img, wide()); holeAge = Infinity; };
-        img.onerror = () => { maps[name] = null; };
         img.src = `globe/${name}.jpg`;
+        img.decode().then(() => { maps[name] = texture(img, wide()); holeAge = Infinity; }, () => { maps[name] = null; });     // giải nén xong mới dùng cho khỏi khựng
     }
     const ready = name => maps[name] && maps[name] !== 'loading' ? maps[name] : null;
     function load(type) {
-        if (type === 'earth') { photo('earth-day', detail); photo('earth-night', () => 1024); photo('moon', () => 512); }
-        maps[type] ??= texture(createPlanetTexture(type, 4), 1024);
+        if (type === 'earth') { town(); photo('earth-day', detail); photo('earth-night', () => 1024); photo('moon', () => 512); }
+        maps[type] ??= texture(type === 'saturn' ? storms(createPlanetTexture(type, 4)) : createPlanetTexture(type, 4), 1024);
+    }
+    // Ảnh nét gấp đôi, chỉ tải khi phóng sâu
+    function sharp() {
+        const most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        photo('earth-day-4k', () => Math.min(4096, most));
+        photo('earth-night-2k', () => 2048);
+    }
+    let asked = false;
+    const cities = () => (typeof Cities === 'undefined' ? null : Cities);
+    function town() {
+        if (asked) return;
+        asked = true;
+        const s = document.createElement('script');
+        s.src = 'cities.js?v=1';
+        s.onerror = () => { asked = false; };
+        document.head.append(s);
+    }
+    // Sao Thổ: mây gợn, vài cơn bão trắng để thấy nó quay
+    function storms(cv) {
+        const c = cv.getContext('2d'), w = cv.width, h = cv.height;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        const blob = (x, y, a, b, color) => {
+            for (const s of [-w, 0, w]) {
+                c.save(); c.translate(x * w + s, y * h); c.scale(a * w, b * h);
+                const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+                g.addColorStop(0, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+                c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fill(); c.restore();
+            }
+        };
+        for (let i = 0; i < 70; i++) { const y = 0.12 + (i * 0.618) % 0.76; blob((i * 0.377) % 1, y, 0.03 + (i % 5) * 0.014, 0.008 + (i % 3) * 0.004, i % 2 ? 'rgba(255, 246, 220, 0.34)' : 'rgba(120, 88, 48, 0.3)'); }
+        blob(0.3, 0.3, 0.05, 0.036, 'rgba(255, 252, 240, 0.95)');       // bão trắng lớn, đuôi kéo dài
+        for (let i = 1; i < 9; i++) blob(0.3 + i * 0.035, 0.3 + Math.sin(i * 1.7) * 0.012, 0.034, 0.02, `rgba(255, 250, 234, ${0.6 - i * 0.055})`);
+        blob(0.72, 0.68, 0.036, 0.026, 'rgba(255, 250, 236, 0.85)'); blob(0.1, 0.62, 0.03, 0.022, 'rgba(110, 74, 40, 0.6)'); blob(0.55, 0.4, 0.026, 0.02, 'rgba(116, 80, 44, 0.55)');
+        return cv;
     }
 
     function setup() {
@@ -193,7 +262,7 @@ const Globe = (() => {
         gl.bindAttribLocation(pr, gl.getAttribLocation(glProgram, 'aPos'), 'aPos');
         gl.linkProgram(pr);
         if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
-        for (const u of ['uC', 'uR', 'uBody', 'uLight', 'uPole', 'uDay', 'uNight', 'uCity', 'uRing', 'uAir', 'uAlpha']) at[u] = gl.getUniformLocation(pr, u);
+        for (const u of ['uC', 'uR', 'uBody', 'uLight', 'uPole', 'uDay', 'uNight', 'uCity', 'uRing', 'uAir', 'uAlpha', 'uNear', 'uMid']) at[u] = gl.getUniformLocation(pr, u);
         prog = pr;
         return true;
     }
@@ -202,6 +271,7 @@ const Globe = (() => {
         const r = Math.min(width * (width < 640 ? 0.23 : 0.2), (height * 0.45 - Solar.bar) * 0.62);
         return type === 'saturn' ? r * 0.64 : r;
     }
+    const limit = type => (type === 'earth' ? Math.max(5, 960 / size(type)) : 2.4);
     // Lúc bay lại gần, nền sao và Mặt Trời trôi về phía ngược lại
     const drift = (cx, cy) => { const q = smooth(0, 1, k) * 0.9; return target ? [cx + (cx - target.sx) * q, cy + (cy - target.sy) * q] : [cx, cy]; };
     // Hướng tới Mặt Trời nhìn từ hành tinh
@@ -213,10 +283,13 @@ const Globe = (() => {
         open_ = true;
         hoveredPlanet = null;
         load(p.type);
+        zoom = want = 1;
+        ground = flight = pick = null;
+        boost = 0;
         const s = sunward(p), noon = Math.atan2(s[1], s[0]);
         if (p.type === 'earth') {       // quay sẵn về phía Việt Nam, nhưng luôn chừa một phần ban ngày
             const v = place(axes('earth', Solar.clock), ...VIETNAM);
-            az = noon + clamp(wrap(Math.atan2(v[1], v[0]) - noon), -88 * RAD, 88 * RAD);
+            az = noon + clamp(wrap(Math.atan2(v[1], v[0]) - noon), -128 * RAD, 128 * RAD);
             el = 0.12;
         } else { az = noon + 0.7; el = 0.26; }
         Sfx.play('bloom', { level: 0.6 });
@@ -224,31 +297,92 @@ const Globe = (() => {
     }
     function close(now) {
         open_ = false;
-        hold = null;
+        hold = flight = null;
+        want = 1;
         if (now === true) { k = 0; target = null; }
         refresh();
     }
     function refresh() {
-        for (const b of document.querySelectorAll('[data-act="Globe.close"]')) b.hidden = !open_;
+        for (const b of document.querySelectorAll('[data-act^="Globe."]')) b.hidden = !open_;
         document.getElementById('sfx-btn').hidden = open_;
         updatePlanetHUD(false);
     }
     const place = (ax, lat, lon) => {
-        const a = lat * RAD, o = lon * RAD, b = [Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)];
+        const b = spot(lat, lon);
         return [0, 1, 2].map(i => ax[0][i] * b[0] + ax[1][i] * b[1] + ax[2][i] * b[2]);
     };
+    const spot = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]; };
+    const latlon = b => [Math.asin(clamp(b[2], -1, 1)) / RAD, Math.atan2(b[1], b[0]) / RAD];
+    const under = (ax, v) => latlon(ax.map(a => dot(a, v)));        // hướng v đang ở trên chỗ nào của mặt đất
+    const slide = (a, b, q) => { const w = Math.acos(clamp(dot(a, b), -1, 1)); return w < 1e-5 ? b : a.map((v, i) => (v * Math.sin((1 - q) * w) + b[i] * Math.sin(q * w)) / Math.sin(w)); };
+
+    // Bay tới một thành phố: nhấc lên cao rồi hạ xuống, xa thì nhấc cao hơn
+    function visit(city) {
+        if (!frame || target.type !== 'earth') return;
+        const from = spot(...(ground || under(frame.ax, frame.focus))), to = spot(city.lat, city.lon), far = Math.acos(clamp(dot(from, to), -1, 1));
+        flight = { city, from, to, far, z0: Math.log(zoom), z1: Math.log(limit('earth') * 0.94), t: 0, time: reduceShake.matches ? 0.01 : 1.5 + far * 0.7 };
+        Sfx.play('bloom', { level: 0.35 });
+    }
+    // Phóng thêm hoặc lùi; có toạ độ chuột thì phóng về phía đó
+    function scale(ratio, mx, my) {
+        if (!open_ || !frame) return;
+        const old = want;
+        flight = null;
+        want = clamp(want * ratio, 1, limit(target.type));
+        if (mx === undefined || want <= old || target.type !== 'earth') return;
+        const X = (mx - frame.x) / frame.r, Y = (frame.y - my) / frame.r, q = 1 - X * X - Y * Y;
+        if (q <= 0) return;
+        const { right, up, toward, focus } = frame, v = right.map((n, i) => n * X + up[i] * Y + toward[i] * Math.sqrt(q)), f = slide(focus, v, 1 - old / want);
+        if (ground) { ground = under(frame.ax, f); ground[0] = clamp(ground[0], -75, 75); }
+        else { az = Math.atan2(f[1], f[0]); el = clamp(Math.asin(f[2]), -1.35, 1.35); }
+    }
+    const back = () => (want > 1.05 || flight ? scale(1 / limit(target.type)) : close());
 
     function step(dt) {
         k = reduceShake.matches ? +open_ : clamp(k + (open_ ? dt : -dt) / TIME, 0, 1);
         if (!k && !open_) target = null;
         if (!target) { frame = null; return; }
-        if (hold && hold.v) { az -= hold.v[0]; el = clamp(el + hold.v[1], -1.35, 1.35); hold.v = null; }
-        const e = k * k * k * (k * (k * 6 - 15) + 10), p = target, ms = Solar.clock, cx = currentCx, cy = currentCy, R = size(p.type);
-        const small = Math.max(0.6, p.radius * p.scale), r = small * Math.pow(R / small, e);         // lớn đều theo cấp số nhân, giống bay lại gần
-        const x = mix(p.sx, cx, smooth(0, 0.8, e)), y = mix(p.sy, cy, smooth(0, 0.8, e));
-        const toward = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)], right = [-Math.sin(az), Math.cos(az), 0], up = cross(toward, right);
+        const e = k * k * k * (k * (k * 6 - 15) + 10), p = target, ms = Solar.clock, cx = currentCx, cy = currentCy, R = size(p.type), earth = p.type === 'earth', max = limit(p.type);
+        if (!earth && Solar.still && !reduceShake.matches) boost += dt * 1000 * HURRY;
+        twirl += reduceShake.matches ? 0 : dt * 0.22;
+        const ax = axes(p.type, ms + boost), list = MOONS[p.type] || [];
+
+        want = clamp(want, 1, max);
+        if (flight) {
+            const f = flight, t = f.t = Math.min(1, f.t + dt / f.time), s = t * t * t * (t * (t * 6 - 15) + 10);
+            ground = latlon(slide(f.from, f.to, s));
+            zoom = want = Math.exp(clamp(mix(f.z0, f.z1, s) - Math.sin(Math.PI * s) * f.far * 0.6, 0, Math.log(max)));
+            if (t === 1) flight = null;
+        } else zoom *= Math.pow(want / zoom, reduceShake.matches ? 1 : 1 - Math.exp(-dt * 7));
+        const near = clamp(Math.log(zoom) / Math.log(max), 0, 1), low = earth ? near : 0;         // low: 0 = thấy cả Trái Đất, 1 = sát mặt đất
+        if (low > 0.03) sharp();
+
+        // Ở xa thì đứng yên nhìn Trái Đất quay, lại gần thì bám theo mặt đất
+        const v = hold && hold.v;
+        if (ground) {
+            if (v) { ground = [clamp(ground[0] + v[1] / RAD / Math.cos(LEAN * low), -75, 75), ground[1] - v[0] / RAD / Math.cos(ground[0] * RAD)]; flight = null; }
+        } else if (v) { az -= v[0]; el = clamp(el + v[1], -1.35, 1.35); }
+        if (v) hold.v = null;
+        const locked = flight || low > 0.1;
+        if (locked && !ground) ground = under(ax, [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]);
+        const focus = ground ? place(ax, ...ground) : [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+        if (!locked && ground) { az = Math.atan2(focus[1], focus[0]); el = clamp(Math.asin(focus[2]), -1.35, 1.35); ground = null; }
+        const north = smooth(0.08, 0.5, low), ref = [0, 0, 1].map((n, i) => mix(n, ax[2][i], north)), right = unit(cross(ref, focus)), over = cross(focus, right);
+        const lean = LEAN * smooth(0.12, 0.95, low), up = over.map((n, i) => n * Math.cos(lean) + focus[i] * Math.sin(lean)), toward = focus.map((n, i) => n * Math.cos(lean) - over[i] * Math.sin(lean));
         const see = v => [dot(v, right), dot(v, up), dot(v, toward)];
-        const ax = axes(p.type, ms), list = MOONS[p.type] || [];
+
+        const small = Math.max(0.6, p.radius * p.scale), r = small * Math.pow(R / small, e) * zoom;         // lớn đều theo cấp số nhân, giống bay lại gần
+        const x = mix(p.sx, cx, smooth(0, 0.8, e)), y = mix(p.sy, cy, smooth(0, 0.8, e)) + r * Math.sin(lean) + height * 0.11 * low;
+
+        // Thành phố gần giữa màn hình nhất thì dựng to lên
+        pick = null;
+        if (cities() && low > 0.55) {
+            let best = Math.min(0.34, 230 / r);
+            for (const c of cities().LIST) { const d = Math.acos(clamp(dot(place(ax, c.lat, c.lon), focus), -1, 1)); if (d < best) { best = d; pick = c; } }
+            if (flight && (flight.t < 0.5 || pick !== flight.city)) pick = null;
+        }
+        if (pick) rise[pick.id] ||= 0;
+        for (const id in rise) rise[id] = clamp(rise[id] + (pick && pick.id === id ? dt : -dt * 1.6) / (reduceShake.matches ? 0.01 : 0.9), 0, 1);
         // Quỹ đạo vệ tinh: xa gần theo thang logarit, vừa khít khung nhìn
         let reach = 3.7;
         for (const m of list) {
@@ -260,7 +394,7 @@ const Globe = (() => {
             const d = list.length === 1 ? Math.min(far, 2.7) : mix(first, far, (Math.log(m[2]) - a0) / (a1 - a0)), dir = moonDir(p.type, m, ms), v = see(dir), [u, w] = m === list[0] && p.type === 'earth' ? tilted(dir) : plane(m);
             return { m, dir, x: x + v[0] * d * r, y: y - v[1] * d * r, z: v[2], r: Math.max(1.7 * e, r * m[1] / p.km), d: d * r, u: see(u), w: see(w) };
         });
-        frame = { p, e, x, y, r, see, ax, light: see(sunward(p)), moons, ms };
+        frame = { p, e, x, y, r, see, ax, light: see(sunward(p)), moons, ms, low, far: earth ? 1 - smooth(0.02, 0.24, low) : 1, right, up, toward, focus };
     }
     // Vòng quỹ đạo Mặt Trăng: mặt phẳng đi qua vị trí hiện tại, nghiêng ít so với hoàng đạo
     function tilted(dir) {
@@ -271,7 +405,9 @@ const Globe = (() => {
     function ball(x, y, r, ax, tex, o) {
         const s = glDpr, half = r * (o.ring ? 2.36 : 1.26) + 2, px = x * s, py = glCanvas.height - y * s, F = frame;
         const X = F.see(ax[0]), Y = F.see(ax[1]), Z = F.see(ax[2]);
-        gl.viewport(Math.floor(px - half * s), Math.floor(py - half * s), Math.ceil(half * 2 * s), Math.ceil(half * 2 * s));
+        const x0 = Math.max(0, Math.floor(px - half * s)), y0 = Math.max(0, Math.floor(py - half * s)), w = Math.min(glCanvas.width, Math.ceil(px + half * s)) - x0, h = Math.min(glCanvas.height, Math.ceil(py + half * s)) - y0;
+        if (w <= 0 || h <= 0) return;
+        gl.viewport(x0, y0, w, h);
         gl.uniform2f(at.uC, px, py);
         gl.uniform1f(at.uR, r * s);
         gl.uniformMatrix3fv(at.uBody, false, [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]]);
@@ -281,6 +417,8 @@ const Globe = (() => {
         gl.uniform1f(at.uCity, o.city ? 1 : 0);
         gl.uniform3f(at.uAir, ...o.air);
         gl.uniform1f(at.uAlpha, o.alpha);
+        gl.uniform1f(at.uNear, o.near || 0);
+        gl.uniform1f(at.uMid, Math.atan2(Y[2], X[2]));
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.city || tex);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -295,15 +433,15 @@ const Globe = (() => {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.uniform1i(at.uDay, 0);
         gl.uniform1i(at.uNight, 1);
-        const luna_ = p.type === 'earth' && ready('moon') && moons[0];
+        const luna_ = p.type === 'earth' && ready('moon') && frame.far > 0 && moons[0];
         const drawMoon = () => {        // một mặt của Mặt Trăng luôn hướng về Trái Đất
             const face = luna_.dir.map(v => -v), pole = unit([0, 0, 1].map((v, i) => v - face[2] * face[i]));
-            ball(luna_.x, luna_.y, luna_.r, [face, cross(pole, face), pole], ready('moon'), { air: [0, 0, 0], alpha });
+            ball(luna_.x, luna_.y, luna_.r, [face, cross(pole, face), pole], ready('moon'), { air: [0, 0, 0], alpha: alpha * frame.far });
         };
         if (luna_ && luna_.z < 0) drawMoon();
-        const day = p.type === 'earth' && ready('earth-day');
+        const fine = p.type === 'earth' && frame.low > 0.02 && ready('earth-day-4k'), day = fine || p.type === 'earth' && ready('earth-day');
         const air = { earth: [0.30, 0.58, 1], venus: [0.9, 0.7, 0.36], mars: [0.5, 0.26, 0.14], uranus: [0.4, 0.75, 0.8], neptune: [0.2, 0.4, 0.95] }[p.type] || (p.type === 'mercury' ? [0, 0, 0] : [0.35, 0.28, 0.18]);
-        ball(x, y, r, ax, day || maps[p.type], { ring: p.hasRings, city: day && ready('earth-night'), air, alpha });
+        ball(x, y, r, ax, day || maps[p.type], { ring: p.hasRings, city: day && (fine && ready('earth-night-2k') || ready('earth-night')), air, alpha, near: fine ? smooth(0.05, 0.6, frame.low) : 0 });
         if (luna_ && luna_.z >= 0) drawMoon();
         gl.disable(gl.BLEND);
         gl.viewport(0, 0, glCanvas.width, glCanvas.height);
@@ -312,9 +450,12 @@ const Globe = (() => {
     const num = (v, digits = 0) => v.toLocaleString(T('vi-VN', 'en-US'), { maximumFractionDigits: digits });
 
     // Lớp 2D: làm mờ cảnh toàn hệ, rồi vẽ trục, quỹ đạo vệ tinh, tên và chữ
+    let faded = 0;
     function draw(c) {
+        const quiet = frame ? smooth(0.1, 0.4, frame.low) : 0;      // ở sát mặt đất thì tên trang mờ đi, nhường chỗ cho tên thành phố
+        if (quiet !== faded) document.getElementById('hero-name').style.opacity = 1 - (faded = quiet);
         if (!frame) return;
-        const { p, e, x, y, r, see, ax, moons, light, ms } = frame, a = smooth(0.55, 1, e);
+        const { p, e, x, y, r, see, ax, moons, light, ms, far } = frame, a = smooth(0.55, 1, e);
         c.save();
         c.globalCompositeOperation = 'destination-out';
         c.fillStyle = `rgba(0, 0, 0, ${smooth(0, 0.5, e)})`;
@@ -351,6 +492,8 @@ const Globe = (() => {
         };
         // Trục quay: phần nằm sau quả cầu bị che
         const pole = see(ax[2]), stick = (from, to) => { c.beginPath(); c.moveTo(x + pole[0] * r * from, y - pole[1] * r * from); c.lineTo(x + pole[0] * r * to, y - pole[1] * r * to); c.stroke(); };
+        c.globalAlpha = a * far;
+        if (far > 0) {
         c.save(); outside(); orbit(true); moons.filter(m => m.z < 0).forEach(body);
         c.strokeStyle = 'rgba(255, 214, 150, 0.6)'; c.lineWidth = 1.2; c.setLineDash([5, 4]);
         stick(-1.24, 1.24);
@@ -360,12 +503,13 @@ const Globe = (() => {
         c.setLineDash([]);
         orbit(false);
         moons.filter(m => m.z >= 0).forEach(body);
+        }
 
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '600 10px "JetBrains Mono", monospace';
         const taken = [];
-        for (const m of moons) {
+        if (far > 0) for (const m of moons) {
             if (m.z < 0 && Math.hypot(m.x - x, m.y - y) < r) continue;
             const text = m.m[0] === 'MẶT TRĂNG' ? T('MẶT TRĂNG', 'THE MOON') : m.m[0], w = c.measureText(text).width / 2 + 3;
             const hit = q => taken.some(b => Math.abs(b[0] - m.x) < b[2] + w && Math.abs(b[1] - q) < 12);
@@ -385,11 +529,86 @@ const Globe = (() => {
                 c.strokeStyle = 'rgba(255, 255, 255, 0.8)'; c.lineWidth = 1; c.stroke();
                 c.fillStyle = '#ffffff';
                 c.shadowColor = 'rgba(0, 0, 0, 0.9)'; c.shadowBlur = 4;
-                c.fillText(T('VIỆT NAM', 'VIETNAM'), vx, vy - 11);
+                c.textAlign = 'left';
+                c.fillText(T('VIỆT NAM', 'VIETNAM'), vx + 8, vy + 1);
+                c.textAlign = 'center';
+                c.shadowBlur = 0;
+            }
+            c.globalAlpha = a;
+            towns(c, a);
+        }
+        words(c, p, ms, moons, light);
+        c.restore();
+    }
+
+    // Hình nhỏ của một thành phố, vẽ sẵn; chỉ vẽ lại khi góc nhìn hoặc ánh sáng đổi đáng kể
+    let budget = 0;
+    function icon(city, u, E, N, Z, sun) {
+        const key = [Math.round(u), ...[E, N, sun].flat().map(v => Math.round(v * 14))].join(), s = sprites[city.id] ||= { cv: document.createElement('canvas') };
+        if (s.key !== key && (budget > 0 || !s.key)) {
+            budget--;
+            s.key = key; s.u = u;
+            s.cv.width = Math.ceil(u * 2.6 * 2); s.cv.height = Math.ceil(u * 3 * 2);
+            const q = s.cv.getContext('2d');
+            q.scale(2, 2);
+            Cities.draw(q, city, u * 1.3, u * 2.4, u, E, N, Z, sun, false);
+        }
+        return s;
+    }
+
+    // Các thành phố trên mặt đất. Mô hình luôn đứng thẳng cho dễ nhìn, không theo tỉ lệ thật
+    function towns(c, a) {
+        spots = [];
+        if (!cities()) return;
+        const { x, y, r, see, ax, low, p } = frame, narrow = width < 640, sun = sunward(p), ease = q => 1 - Math.pow(1 - q, 3);
+        const small = (narrow ? 7.5 : 9.5) * mix(1, 2.3, low), big = Math.min(150, width * 0.27, height * 0.19);
+        budget = 5;
+        const seen = [];
+        for (const city of Cities.LIST) {
+            const n = place(ax, city.lat, city.lon), v = see(n);
+            if (v[2] < 0.04) continue;
+            const g = rise[city.id] || 0, u = mix(small, big, ease(g)), px = x + v[0] * r, py = y - v[1] * r;
+            if (px < -u * 2 || px > width + u * 2 || py < -u || py > height + u * 2) continue;
+            seen.push({ city, n, v, g, u, x: px, y: py });
+        }
+        seen.sort((m, n) => n.g - m.g);         // chỗ hẹp thì thành phố đang dựng to được ưu tiên, sau đó theo thứ tự trong LIST
+        for (const s of seen) if (!spots.some(o => o.g > 0.02 && Math.abs(o.x - s.x) < 150 && s.y > o.y && s.y < o.y + o.u * 0.72 + 80 || Math.hypot(o.x - s.x, (o.y - s.y) * 1.2) < (o.g ? mix(1.7 * small, o.u * 1.15, ease(o.g)) : 1.7 * small))) spots.push(s);
+        const names = [];
+        for (const s of [...spots].sort((m, n) => (m.g > 0) - (n.g > 0) || m.y - n.y)) {
+            const { city, n, v, g, u } = s, high = dot(n, sun);
+            const Z = unit([v[0] * 0.6, 0.77, 0.64]), east = see(cross(ax[2], n)), E0 = unit(east.map((q, i) => q - dot(east, Z) * Z[i])), N0 = cross(Z, E0), w = g ? twirl * ease(g) : 0;
+            const E = E0.map((q, i) => q * Math.cos(w) + N0[i] * Math.sin(w)), N = cross(Z, E), side = see(sun), h = [dot(side, E), dot(side, N)], l = Math.hypot(...h) || 1, flat = Math.sqrt(Math.max(0, 1 - high * high));
+            const lamp = [h[0] / l * flat, h[1] / l * flat, high];
+            c.globalAlpha = a * smooth(0.04, 0.2, v[2]);
+            if (g > 0.02) Cities.draw(c, city, s.x, s.y, u, E, N, Z, lamp, true);
+            else { const i = icon(city, u, E, N, Z, lamp), q = u / i.u; c.drawImage(i.cv, s.x - u * 1.3, s.y - u * 2.4, i.cv.width / 2 * q, i.cv.height / 2 * q); }
+            if (g > 0.4) card(c, s, a * smooth(0.4, 1, g), high);
+        }
+        for (const s of low > 0.3 ? spots : []) {
+            if (s.g < 0.02) {
+                const text = T(...s.city.name), wide = c.measureText(text).width / 2 + 3, ty = s.y + small * 0.7 + 7;
+                if (names.some(q => Math.abs(q[0] - s.x) < q[2] + wide && Math.abs(q[1] - ty) < 11) || spots.some(o => o.g > 0.02 && Math.abs(o.x - s.x) < o.u * 1.2 + wide && ty > o.y - o.u * 2 && ty < o.y + o.u + 60)) continue;
+                names.push([s.x, ty, wide]);
+                c.globalAlpha = a * smooth(0.04, 0.2, s.v[2]) * smooth(0.3, 0.5, low);
+                c.fillStyle = '#ffffff'; c.shadowColor = 'rgba(0, 0, 0, 0.95)'; c.shadowBlur = 4;
+                c.fillText(text, s.x, ty);
                 c.shadowBlur = 0;
             }
         }
-        words(c, p, ms, moons, light);
+        c.globalAlpha = a;
+    }
+    const clocks = {};
+    function card(c, s, a, high) {
+        const { city } = s, clock = clocks[city.zone] ||= new Intl.DateTimeFormat('en-GB', { timeZone: city.zone, hour: '2-digit', minute: '2-digit' }), y = s.y + s.u * 0.72 + 20;
+        c.save();
+        c.globalAlpha = a;
+        c.textAlign = 'center';
+        c.shadowColor = 'rgba(0, 0, 0, 0.95)'; c.shadowBlur = 6;
+        c.fillStyle = '#ffd9a0'; c.font = '600 15px "JetBrains Mono", monospace';
+        c.fillText(T(...city.name), s.x, y);
+        c.fillStyle = '#ffffff'; c.font = '500 11px "JetBrains Mono", monospace';
+        c.fillText(`${T(...city.land)} · ${T(...city.sight)}`, s.x, y + 18);
+        c.fillText(T(`${clock.format(frame.ms)} giờ địa phương, ${high > -0.0145 ? 'ban ngày' : 'ban đêm'}`, `${clock.format(frame.ms)} local time, ${high > -0.0145 ? 'daytime' : 'night'}`), s.x, y + 34);
         c.restore();
     }
 
@@ -400,9 +619,11 @@ const Globe = (() => {
         const lines = [T(`${time} giờ Việt Nam, ngày ${day}`, `${time} Vietnam time, ${day}`)];
         if (p.type === 'earth') {
             const m = luna(ms), lit = (1 - dot(m.dir, sunward(p))) / 2;
-            lines.push(T('Phần sáng là nơi đang ban ngày thật', 'The bright side is where it is day right now'), T(`Mặt Trăng cách ${num(m.km / 1000)} nghìn km, sáng ${num(lit * 100)}%`, `The Moon is ${num(m.km / 1000)} thousand km away, ${num(lit * 100)}% lit`));
+            if (frame.low > 0.3) lines.push(T('Mô hình phóng to, không đúng tỉ lệ', 'Models are enlarged, not to scale'));
+            else lines.push(T('Phần sáng là nơi đang ban ngày thật', 'The bright side is where it is day right now'), T(`Mặt Trăng cách ${num(m.km / 1000)} nghìn km, sáng ${num(lit * 100)}%`, `The Moon is ${num(m.km / 1000)} thousand km away, ${num(lit * 100)}% lit`));
         } else lines.push(T(`Tự quay một vòng mất ${spin}`, `One turn takes ${spin}`) + (p.spin < 0 ? T(', quay ngược', ', backwards') : ''), T(`Đường kính ${num(p.km * 2)} km`, `${num(p.km * 2)} km across`));
-        lines.push(!moons.length ? T('Không có vệ tinh nào', 'It has no moons') : p.type === 'earth' ? T('Khoảng cách Mặt Trăng đã thu gọn', 'Moon distance is compressed') : T(`${moons.length} vệ tinh lớn, hướng thật, khoảng cách thu gọn`, `${moons.length} large moon${moons.length > 1 ? 's' : ''}, real directions, compressed distances`));
+        if (Solar.still && p.type !== 'earth' && !reduceShake.matches) lines.push(T(`Đang quay nhanh ${num(HURRY)} lần cho dễ thấy`, `Spinning ${num(HURRY)} times faster so you can see it`));
+        if (frame.low <= 0.3) lines.push(!moons.length ? T('Không có vệ tinh nào', 'It has no moons') : p.type === 'earth' ? T('Khoảng cách Mặt Trăng đã thu gọn', 'Moon distance is compressed') : T(`${moons.length} vệ tinh lớn, hướng thật, khoảng cách thu gọn`, `${moons.length} large moon${moons.length > 1 ? 's' : ''}, real directions, compressed distances`));
         const narrow = width < 640, x = narrow ? width / 2 : 30, top = Solar.bar + (narrow ? 18 : 32);
         c.textAlign = narrow ? 'center' : 'left';
         c.fillStyle = '#ffd9a0';
@@ -415,7 +636,7 @@ const Globe = (() => {
     // Kéo để xoay góc nhìn, chạm ra ngoài quả cầu thì quay lại
     function press(x, y) { hold = { x, y, from: [x, y], at: performance.now() }; }
     function drag(x, y) {
-        if (!hold) { fxCanvas.style.cursor = frame && Math.hypot(x - frame.x, y - frame.y) < frame.r ? 'grab' : 'default'; return; }
+        if (!hold) { fxCanvas.style.cursor = frame && town_(x, y) ? 'pointer' : frame && Math.hypot(x - frame.x, y - frame.y) < frame.r ? 'grab' : 'default'; return; }
         const s = frame ? 1 / Math.max(60, frame.r) : 0.01, v = hold.v || [0, 0];
         hold.v = [v[0] + (x - hold.x) * s, v[1] + (y - hold.y) * s];
         hold.x = x; hold.y = y;
@@ -424,13 +645,42 @@ const Globe = (() => {
     function lift() {
         const h = hold;
         hold = null;
-        if (h && frame && k === 1 && Math.hypot(h.x - h.from[0], h.y - h.from[1]) < 8 && Math.hypot(h.x - frame.x, h.y - frame.y) > frame.r * 1.1) close();
+        if (!h || !frame || k !== 1 || h.pinch || Math.hypot(h.x - h.from[0], h.y - h.from[1]) >= 8) return;
+        const s = town_(h.x, h.y);
+        if (s) visit(s.city);
+        else if (Math.hypot(h.x - frame.x, h.y - frame.y) > frame.r * 1.1) back();
     }
-    window.addEventListener('keydown', e => { if (e.key === 'Escape' && open_) close(); });
+    // Thành phố nằm dưới con trỏ
+    function town_(x, y) {
+        let best = null, gap = Infinity;
+        if (target && target.type === 'earth') for (const s of spots) {
+            const d = Math.hypot(x - s.x, y - (s.y - s.u * 0.7));
+            if (d < Math.max(17, s.u * 1.2) && d < gap) { best = s; gap = d; }
+        }
+        return best;
+    }
+    // Hai ngón tay: khoảng cách đổi bao nhiêu thì phóng bấy nhiêu
+    function pinch(a, b) {
+        const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
+        if (!hold || !hold.pinch) { hold = { x, y, from: [x, y], pinch: d }; return; }
+        scale(d / hold.pinch, x, y);
+        zoom = want;        // theo sát ngón tay
+        hold.pinch = d;
+    }
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && open_) back(); });
 
     return {
-        open, close, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
-        get on() { return open_; }, get k() { return k; }, get full() { return k === 1; }, get frame() { return frame; },
-        get hint() { return T('Kéo để xoay • Bấm ra ngoài để quay lại', 'Drag to look around • Click outside to go back'); }
+        open, close, back, scale, pinch, visit, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
+        get on() { return open_; }, get k() { return k; }, get full() { return k === 1; }, get frame() { return frame; }, get spots() { return spots; }, get zoom() { return zoom; },
+        get sky() {         // từ hàng này trở xuống quả cầu che kín cả bề ngang
+            if (!frame || k < 1) return Infinity;
+            const side = Math.max(frame.x, width - frame.x) + 2, { r, y } = frame;
+            return r > side && y + Math.sqrt(r * r - side * side) > height ? Math.max(0, y - Math.sqrt(r * r - side * side) + 2) : Infinity;
+        }, get moving() { return !!(flight || hold || Math.abs(want / zoom - 1) > 0.002); },
+        get hint() {
+            const touch = touchScreen.matches;
+            if (target && target.type !== 'earth') return T('Kéo để xoay • Bấm ra ngoài để quay lại', 'Drag to look around • Click outside to go back');
+            return touch ? T('Hai ngón tay để phóng • Bấm vào thành phố', 'Pinch to zoom • Tap a city') : T('Lăn chuột để phóng • Kéo để xoay • Bấm vào thành phố để bay tới', 'Scroll to zoom • Drag to look around • Click a city to fly there');
+        }
     };
 })();

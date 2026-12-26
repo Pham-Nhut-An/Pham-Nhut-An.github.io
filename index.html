@@ -44,12 +44,12 @@
     <script defer src="nova.js?v=6"></script>
     <script defer src="comet.js?v=3"></script>
     <script defer src="exo.js?v=1"></script>
-    <script defer src="solar.js?v=5"></script>
-    <script defer src="globe.js?v=1"></script>
+    <script defer src="solar.js?v=6"></script>
+    <script defer src="globe.js?v=2"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=3"></script>
     <script defer src="hand.js?v=2"></script>
-    <script defer src="main.js?v=16"></script>
+    <script defer src="main.js?v=17"></script>
 
     <style>
         :root {
@@ -434,7 +434,7 @@
 
         <!-- BOTTOM HERO IDENTITY & INTERACTION HINT -->
         <footer class="w-full flex flex-col items-center gap-2.5 sm:gap-3 ui-fade ui-hide-zen">
-            <div class="text-center px-4 select-none">
+            <div id="hero-name" class="text-center px-4 select-none">
                 <div class="inline-flex items-center gap-2 mb-1">
                     <span class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.28em] accent-text opacity-90">Jardani Pham</span>
                 </div>
@@ -448,9 +448,10 @@
 
             <div class="flex flex-wrap items-center justify-center gap-2">
                 <button id="sfx-btn" data-act="Sfx.toggle" aria-pressed="false" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Bật tiếng</button>
-                <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
-                <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
-                <button data-act="Globe.close" hidden data-en="Zoom out" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Thu nhỏ</button>
+                <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
+                <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
+                <button data-act="Globe.near" hidden data-en="Closer" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Lại gần</button>
+                <button data-act="Globe.back" hidden data-en="Zoom out" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Thu nhỏ</button>
             </div>
 
             <!-- Subtle Bottom Interaction Hint -->

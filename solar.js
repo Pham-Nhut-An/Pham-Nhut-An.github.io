@@ -339,6 +339,6 @@ const Solar = (() => {
 
     return {
         next, show, step, toggle, setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, SUN, LIGHT,
-        get on() { return on; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
+        get on() { return on; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get still() { return mode === 'today' && !ahead; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
     };
 })();

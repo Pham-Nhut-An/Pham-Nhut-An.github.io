@@ -971,9 +971,16 @@ fxCanvas.addEventListener('mousedown', (e) => {
     handlePointerDown(e.clientX, e.clientY);
 });
 window.addEventListener('mouseup', handlePointerUp);
+fxCanvas.addEventListener('wheel', (e) => {
+    if (!Globe.on) return;
+    e.preventDefault();
+    const step = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+    Globe.scale(Math.exp(-Math.max(-160, Math.min(160, step)) * 0.0026), e.clientX, e.clientY);
+}, { passive: false });
 window.addEventListener('blur', handlePointerUp);
 
 fxCanvas.addEventListener('touchstart', (e) => {
+    if (Globe.on && e.touches.length > 1) { Globe.pinch(e.touches[0], e.touches[1]); return; }
     if (e.touches.length > 0) {
         const t = e.touches[0];
         handlePointerDown(t.clientX, t.clientY);
@@ -981,6 +988,7 @@ fxCanvas.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 fxCanvas.addEventListener('touchmove', (e) => {
+    if (Globe.on && e.touches.length > 1) { Globe.pinch(e.touches[0], e.touches[1]); return; }
     if (e.touches.length > 0) {
         const t = e.touches[0];
         handlePointerMove(t.clientX, t.clientY);
@@ -1248,7 +1256,7 @@ function animate(now = 0) {
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
     // ------------------------------------------------------------------
     // Hố đen là phần nặng nhất. Trên điện thoại nó vẽ lại cách khung, các hành tinh vẫn đủ 60 hình mỗi giây
-    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge || (Globe.k && !Globe.full) ? 1 : 2;
+    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge || (Globe.k && !Globe.full) || Globe.moving ? 1 : 2;
     if (webglReady && gl && ++holeAge < rest) {
         fxCtx.clearRect(0, 0, width, height);
     } else if (webglReady && gl) {
@@ -1268,7 +1276,10 @@ function animate(now = 0) {
         gl.uniform3f(uniforms.uSun, Solar.on ? 1 - 0.4 * Globe.k : 0, charge ? charge.sun : 1, planetPitch);
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
+        const open = Globe.sky;     // ở sát mặt đất thì chỉ vẽ nền ở phần trời còn thấy
+        if (open < height) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, glCanvas.height - Math.ceil(open * glDpr), glCanvas.width, Math.ceil(open * glDpr)); }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disable(gl.SCISSOR_TEST);
         Globe.paint();
 
         fxCtx.clearRect(0, 0, width, height);
@@ -1595,7 +1606,8 @@ const ACTIONS = {
     'Sfx.toggle': () => Sfx.toggle(),
     'Solar.toggle': () => Solar.toggle(),
     'Solar.mode': name => Solar.setMode(name),
-    'Globe.close': () => Globe.close(),
+    'Globe.near': () => Globe.scale(2),
+    'Globe.back': () => Globe.back(),
     'Ship.leave': () => Ship.leave(),
     'Hand.toggle': () => Hand.toggle(),
     'Hand.start': () => Hand.start(),
