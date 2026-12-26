@@ -224,7 +224,7 @@ const Globe = (() => {
         if (asked) return;
         asked = true;
         const s = document.createElement('script');
-        s.src = 'cities.js?v=1';
+        s.src = 'cities.js?v=2';
         s.onerror = () => { asked = false; };
         document.head.append(s);
     }
@@ -556,13 +556,28 @@ const Globe = (() => {
         return s;
     }
 
+    // Thành phố đang dựng to: vẽ sẵn ở cỡ lớn nhất rồi dán lên, xoay tối đa 30 lần/giây (điện thoại 20) cho nhẹ máy
+    const hero = {};
+    function raised(city, u, E, N, Z, sun) {
+        const s = hero[city.id] ||= { cv: document.createElement('canvas') }, now = performance.now(), k = Math.min(2, window.devicePixelRatio || 1), key = [E, N, sun].flat().map(v => Math.round(v * 400)).join();
+        if (s.u !== u || s.k !== k) { s.u = u; s.k = k; s.key = ''; s.cv.width = Math.ceil(u * 2.7 * k); s.cv.height = Math.ceil(u * 3.4 * k); }
+        if (!s.key || s.key !== key && now - s.at > (width < 640 ? 46 : 30)) {
+            s.key = key; s.at = now;
+            const q = s.cv.getContext('2d');
+            q.setTransform(k, 0, 0, k, 0, 0);
+            q.clearRect(0, 0, u * 2.7, u * 3.4);
+            Cities.draw(q, city, u * 1.35, u * 2.4, u, E, N, Z, sun, true);
+        }
+        return s.cv;
+    }
+
     // Các thành phố trên mặt đất. Mô hình luôn đứng thẳng cho dễ nhìn, không theo tỉ lệ thật
     function towns(c, a) {
         spots = [];
         if (!cities()) return;
         const { x, y, r, see, ax, low, p } = frame, narrow = width < 640, sun = sunward(p), ease = q => 1 - Math.pow(1 - q, 3);
         const small = (narrow ? 7.5 : 9.5) * mix(1, 2.3, low), big = Math.min(150, width * 0.27, height * 0.19);
-        budget = 5;
+        budget = narrow ? 2 : 4;
         const seen = [];
         for (const city of Cities.LIST) {
             const n = place(ax, city.lat, city.lon), v = see(n);
@@ -580,8 +595,8 @@ const Globe = (() => {
             const E = E0.map((q, i) => q * Math.cos(w) + N0[i] * Math.sin(w)), N = cross(Z, E), side = see(sun), h = [dot(side, E), dot(side, N)], l = Math.hypot(...h) || 1, flat = Math.sqrt(Math.max(0, 1 - high * high));
             const lamp = [h[0] / l * flat, h[1] / l * flat, high];
             c.globalAlpha = a * smooth(0.04, 0.2, v[2]);
-            if (g > 0.02) Cities.draw(c, city, s.x, s.y, u, E, N, Z, lamp, true);
-            else { const i = icon(city, u, E, N, Z, lamp), q = u / i.u; c.drawImage(i.cv, s.x - u * 1.3, s.y - u * 2.4, i.cv.width / 2 * q, i.cv.height / 2 * q); }
+            if (g > 0.02) c.drawImage(raised(city, big, E, N, Z, lamp), s.x - u * 1.35, s.y - u * 2.4, u * 2.7, u * 3.4);
+            else { delete hero[city.id]; const i = icon(city, u, E, N, Z, lamp), q = u / i.u; c.drawImage(i.cv, s.x - u * 1.3, s.y - u * 2.4, i.cv.width / 2 * q, i.cv.height / 2 * q); }
             if (g > 0.4) card(c, s, a * smooth(0.4, 1, g), high);
         }
         for (const s of low > 0.3 ? spots : []) {
