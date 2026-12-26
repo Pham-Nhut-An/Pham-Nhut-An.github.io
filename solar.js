@@ -2,12 +2,14 @@
    - Vị trí: tính từ số liệu quỹ đạo của NASA JPL (ORBITS) cho đúng ngày đang hiện trên màn hình, nhìn từ phía bắc xuống.
    - Kích thước: tám hành tinh đúng tỉ lệ với nhau. Khoảng cách xếp theo thang logarit và Mặt Trời vẽ nhỏ lại, nếu không thì
      chẳng màn hình nào chứa nổi. Hành tinh quá nhỏ thì trỏ hoặc chạm vào để xem phóng to.
-   Mở thẳng cảnh này: thêm #he-mat-troi vào sau địa chỉ trang.
+   Mở thẳng cảnh này: thêm #he-mat-troi vào sau địa chỉ trang, hoặc bấm ô đếm hành tinh trên thanh menu (nút ẩn), bấm lần nữa thì về hố đen.
+   Hai chế độ: Hôm nay (hành tinh đứng đúng chỗ của lúc này) và Ngày trôi (mỗi giây là một ngày, hành tinh tự quay đúng nhịp thật).
    nova.js gọi next lúc nổ; main.js gọi step, place, orbit, pull, home, drawSun, labels. Mặt Trời nằm trong shader (hàm sun ở index.html).
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Solar = (() => {
     const EVERY = 3;
-    const HOLD = 9;             // giây đứng yên ở đúng hôm nay, sau đó mỗi giây trôi một ngày
+    const PACE = 1;             // chế độ Ngày trôi: số ngày mỗi giây
+    const SWAP = 0.9;           // giây chuyển cảnh khi bấm nút ẩn
     const SUN = 0.5;            // bán kính Mặt Trời so với hố đen
     const LIGHT = { core: [255, 246, 226], mid: [255, 206, 138] };
 
@@ -24,23 +26,25 @@ const Solar = (() => {
         neptune: [[30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574], [0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664]]
     };
 
-    // km: bán kính trung bình, days: chu kỳ quanh Mặt Trời (ssd.jpl.nasa.gov/planets/phys_par.html). tilt: độ nghiêng trục.
+    // km: bán kính trung bình, days: chu kỳ quanh Mặt Trời, spin: số ngày tự quay một vòng, âm là quay ngược (ssd.jpl.nasa.gov/planets/phys_par.html). tilt: độ nghiêng trục.
     // spinSpeed âm là quay từ tây sang đông; Sao Kim và Sao Thiên Vương quay ngược.
     const BODIES = [
-        { type: 'mercury', name: ['SAO THỦY', 'MERCURY'], km: 2439.4, days: 87.97, tilt: 0, spinSpeed: -0.08, atmoColor: [150, 146, 140], debrisA: [196, 184, 170], debrisB: [140, 122, 108] },
-        { type: 'venus', name: ['SAO KIM', 'VENUS'], km: 6051.8, days: 224.7, tilt: 3, spinSpeed: 0.05 },
-        { type: 'earth', name: ['TRÁI ĐẤT', 'EARTH'], km: 6371, days: 365.25, tilt: 23.4, spinSpeed: -0.42 },
-        { type: 'mars', name: ['SAO HỎA', 'MARS'], km: 3389.5, days: 686.98, tilt: 25.2, spinSpeed: -0.40 },
-        { type: 'jupiter', name: ['SAO MỘC', 'JUPITER'], km: 69911, days: 4332.8, tilt: 3.1, spinSpeed: -0.70 },
-        { type: 'saturn', name: ['SAO THỔ', 'SATURN'], km: 58232, days: 10755.7, tilt: 26.7, spinSpeed: -0.62 },
-        { type: 'uranus', name: ['SAO THIÊN VƯƠNG', 'URANUS'], km: 25362, days: 30687, tilt: 82, spinSpeed: 0.46, atmoColor: [156, 226, 232], debrisA: [164, 236, 238], debrisB: [92, 176, 200] },
-        { type: 'neptune', name: ['SAO HẢI VƯƠNG', 'NEPTUNE'], km: 24622, days: 60190, tilt: 28.3, spinSpeed: -0.48 }
+        { type: 'mercury', name: ['SAO THỦY', 'MERCURY'], km: 2439.4, days: 87.97, spin: 58.6462, tilt: 0, spinSpeed: -0.08, atmoColor: [150, 146, 140], debrisA: [196, 184, 170], debrisB: [140, 122, 108] },
+        { type: 'venus', name: ['SAO KIM', 'VENUS'], km: 6051.8, days: 224.7, spin: -243.018, tilt: 3, spinSpeed: 0.05 },
+        { type: 'earth', name: ['TRÁI ĐẤT', 'EARTH'], km: 6371, days: 365.25, spin: 0.99727, tilt: 23.4, spinSpeed: -0.42 },
+        { type: 'mars', name: ['SAO HỎA', 'MARS'], km: 3389.5, days: 686.98, spin: 1.02596, tilt: 25.2, spinSpeed: -0.40 },
+        { type: 'jupiter', name: ['SAO MỘC', 'JUPITER'], km: 69911, days: 4332.8, spin: 0.41354, tilt: 3.1, spinSpeed: -0.70 },
+        { type: 'saturn', name: ['SAO THỔ', 'SATURN'], km: 58232, days: 10755.7, spin: 0.44401, tilt: 26.7, spinSpeed: -0.62 },
+        { type: 'uranus', name: ['SAO THIÊN VƯƠNG', 'URANUS'], km: 25362, days: 30687, spin: -0.71833, tilt: 82, spinSpeed: 0.46, atmoColor: [156, 226, 232], debrisA: [164, 236, 238], debrisB: [92, 176, 200] },
+        { type: 'neptune', name: ['SAO HẢI VƯƠNG', 'NEPTUNE'], km: 24622, days: 60190, spin: 0.67125, tilt: 28.3, spinSpeed: -0.48 }
     ];
 
     const RAD = Math.PI / 180, DAY = 86400000, J2000 = Date.UTC(2000, 0, 1, 12);
     const NEAR = Math.log(0.36), FAR = Math.log(30.4);
     let bar = 62, checked = 0;      // mép dưới thanh menu, đo lại mỗi giây vì màn hình hẹp thì menu xuống hai hàng
-    let blasts = 0, on = false, view = 0, clock = 0, start = 0, age = 0, fit = { inner: 0.86, outer: 5, unit: 28, pitch: 0.5 };
+    let mode = 'today', ahead = 0, rush = 0, back = 0;     // ahead: đang lệch hôm nay bao nhiêu mili giây; rush: 0 tới 1, lấy đà
+    let swap = -1, shown = false;
+    let blasts = 0, on = false, view = 0, clock = 0, age = 0, fit = { inner: 0.86, outer: 5, unit: 28, pitch: 0.5 };
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -87,27 +91,87 @@ const Solar = (() => {
     }
     function open() {
         on = true;
-        start = clock = Date.now();
-        age = 0;
+        clock = Date.now();
+        age = ahead = rush = 0;
+        mode = 'today';
         measure();
     }
     // Mở thẳng, không cần nổ
     function show() {
         open();
         view = 1;
+        blasts = 0;             // kéo hết vào Mặt Trời thì lần nổ kế tiếp trở về hố đen
         return specs();
     }
-    const specs = () => BODIES.map(b => ({ ...PLANET_SPECS.find(p => p.type === b.type), ...b, real: true, radius: b.km / 69911 * fit.unit, rFactor: 1, sink: 0, twist: 0, away: 0, path: elements(b.type, start) }));
+
+    // Nút ẩn: bật Hệ Mặt Trời hoặc quay về hố đen, che bằng một nhịp sáng cho mượt
+    function toggle() {
+        if (Nova.active || Run.active || swap >= 0) return;
+        swap = 0;
+        Sfx.play('bloom');
+        if (reduceShake.matches) change();
+    }
+    function change() {
+        draggedPlanet = hoveredPlanet = null;
+        mouse.down = false;
+        if (on) { on = false; view = 0; initPlanets(); } else initPlanets(show());
+        flare = 1.4;
+        for (let i = 0; i < 3; i++) shockwaves.push({ x: currentCx, y: currentCy, r: 10, maxR: Math.max(width, height) * (0.3 + i * 0.18), alpha: 0.7, color: [255, 206, 140] });
+    }
+    function drawSwap(c, cx, cy) {
+        if (swap < 0 || reduceShake.matches) return;
+        const k = Math.sin(clamp01(swap / SWAP) * Math.PI), g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(width, height) * 0.62);
+        const hide = smooth(0, 0.85, k);
+        g.addColorStop(0, `rgba(255, 240, 212, ${hide})`);
+        g.addColorStop(0.25, `rgba(255, 176, 88, ${hide})`);
+        g.addColorStop(0.7, `rgba(74, 28, 8, ${hide})`);
+        g.addColorStop(1, `rgba(6, 5, 10, ${hide})`);
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, height);
+    }
+
+    // Hai nút Hôm nay, Ngày trôi (index.html) chỉ hiện khi đang ở Hệ Mặt Trời
+    function setMode(name) {
+        mode = name;
+        back = Math.abs(ahead);
+        buttons();
+    }
+    function buttons() {
+        for (const el of document.querySelectorAll('[data-act^="Solar.mode"]')) {
+            const active = el.dataset.act.endsWith(mode);
+            el.hidden = !shown;
+            el.setAttribute('aria-pressed', active);
+            el.style.color = active ? '#ffd9a0' : '';
+            el.style.borderColor = active ? 'rgba(255, 190, 110, 0.75)' : '';
+        }
+    }
+    function tick(dt) {
+        const run = mode === 'run' && !Nova.active && remainingPlanets > 0;
+        rush = clamp01(rush + (run ? dt : -dt) / 2.5);
+        if (run && !mouse.down) ahead += dt * DAY * PACE * smooth(0, 1, rush);
+        else if (mode === 'today' && ahead) {       // tua ngược về hôm nay
+            const move = Math.min(ahead * 2.5, Math.max(150 * DAY, back / 4)) * dt;
+            ahead = ahead < DAY / 48 ? 0 : ahead - move;
+        }
+        clock = Date.now() + ahead;
+        if (clock > Date.UTC(2050, 0, 1)) setMode('today');         // số liệu ORBITS chỉ đúng tới năm 2050
+    }
+    const specs = () => BODIES.map(b => ({ ...PLANET_SPECS.find(p => p.type === b.type), ...b, real: true, radius: b.km / 69911 * fit.unit, rFactor: 1, sink: 0, twist: 0, away: 0, path: elements(b.type, clock), drift: b.spinSpeed }));
 
     function step(dt) {
         view = reduceShake.matches ? +on : clamp01(view + (on ? dt : -dt) / 2.4);
+        if (swap >= 0) {
+            const before = swap;
+            swap += dt;
+            if (before < SWAP / 2 && swap >= SWAP / 2 && !reduceShake.matches) change();
+            if (swap >= SWAP) swap = -1;
+        }
+        if (shown !== (on && !Nova.active)) { shown = !shown; buttons(); }
         if (!on) return;
         if ((checked -= dt) <= 0) { checked = 1; bar = document.querySelector('header').getBoundingClientRect().bottom; }
         measure();
-        if (!Nova.active) {
-            age += dt;
-            if (remainingPlanets && !mouse.down) clock += dt * DAY * smooth(HOLD, HOLD + 3, age);
-        }
+        if (!Nova.active) age += dt;
+        tick(dt);
         const pulling = mouse.down && !Nova.active;
         for (const p of planets) {
             if (!p.real) continue;
@@ -115,6 +179,7 @@ const Solar = (() => {
             p.path = elements(p.type, clock);
             if (!pulling) { p.sink *= Math.pow(0.12, dt); p.twist *= Math.pow(0.12, dt); }      // thả tay thì trôi về đúng chỗ
             p.au = au;
+            p.spinSpeed = mix(p.drift, -256 * PACE * dt / p.spin, smooth(0, 1, rush));     // hôm nay thì quay chậm cho đẹp
             p.angle = lon + p.twist;
             p.rFactor = Math.max(0.1, spread(au) - p.sink);
             // Lúc mới thành còn phồng lên vì nóng, nguội thì co về đúng cỡ
@@ -224,7 +289,8 @@ const Solar = (() => {
             c.globalAlpha = a;
             c.fillStyle = '#ffd9a0';
             c.font = '600 12px "JetBrains Mono", monospace';
-            c.fillText(T(`HỆ MẶT TRỜI NGÀY ${day}`, `THE SOLAR SYSTEM ON ${day}`), x, top);
+            const now = !ahead && mode === 'today';
+            c.fillText(now ? T(`HỆ MẶT TRỜI HÔM NAY ${day}`, `THE SOLAR SYSTEM TODAY ${day}`) : T(`HỆ MẶT TRỜI NGÀY ${day}`, `THE SOLAR SYSTEM ON ${day}`), x, top);
             c.globalAlpha = a * 0.62;
             c.fillStyle = '#dfe7f1';
             c.font = '500 10px "JetBrains Mono", monospace';
@@ -269,7 +335,7 @@ const Solar = (() => {
         : T('Trỏ vào hành tinh để xem kỹ • Giữ chuột: hút hết vào Mặt Trời để nổ tiếp', 'Point at a planet for a closer look • Hold: pull them all into the Sun');
 
     return {
-        next, show, step, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, SUN, LIGHT,
+        next, show, step, toggle, setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, SUN, LIGHT,
         get on() { return on; }, get view() { return view; }, get pitch() { return fit.pitch; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
     };
 })();

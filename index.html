@@ -44,11 +44,11 @@
     <script defer src="nova.js?v=6"></script>
     <script defer src="comet.js?v=3"></script>
     <script defer src="exo.js?v=1"></script>
-    <script defer src="solar.js?v=3"></script>
+    <script defer src="solar.js?v=4"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=3"></script>
     <script defer src="hand.js?v=2"></script>
-    <script defer src="main.js?v=14"></script>
+    <script defer src="main.js?v=15"></script>
 
     <style>
         :root {
@@ -342,7 +342,7 @@
             <!-- Right: Telemetry & Control Pills -->
             <div class="pointer-events-auto flex flex-wrap items-center gap-1 sm:gap-2 order-2 xl:order-3">
                 <!-- Planet Counter -->
-                <div id="asteroid-counter-pill" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/90 flex items-center gap-2 transition">
+                <div id="asteroid-counter-pill" data-act="Solar.toggle" class="ui-fade ui-hide-zen glass-pill px-2 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] font-mono text-white/90 flex items-center gap-2 transition">
                     <span class="w-1.5 h-1.5 rounded-full accent-bg"></span>
                     <span><span class="hidden sm:inline" style="margin-right:.6ch" data-en="PLANETS:">HÀNH TINH:</span><span id="asteroid-counter-text">7/7</span></span>
                 </div>
@@ -447,6 +447,8 @@
 
             <div class="flex flex-wrap items-center justify-center gap-2">
                 <button id="sfx-btn" data-act="Sfx.toggle" aria-pressed="false" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Bật tiếng</button>
+                <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
+                <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
             </div>
 
             <!-- Subtle Bottom Interaction Hint -->

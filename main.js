@@ -1566,6 +1566,7 @@ function animate(now = 0) {
     }
     fxCtx.restore();
     Nova.drawOver(fxCtx, cx, cy);
+    Solar.drawSwap(fxCtx, cx, cy);
 }
 
 // Start cleanly after window load
@@ -1578,6 +1579,8 @@ const ACTIONS = {
     openPanel, filterGear, copyEmail, toggleDiskAngle, toggleTheme, toggleZenMode,
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
+    'Solar.toggle': () => Solar.toggle(),
+    'Solar.mode': name => Solar.setMode(name),
     'Ship.leave': () => Ship.leave(),
     'Hand.toggle': () => Hand.toggle(),
     'Hand.start': () => Hand.start(),
