@@ -46,12 +46,13 @@ const Comet = (() => {
     function step(dt) {
         spin += dt;
         if (!c) {
-            if (!Nova.active && !Solar.on && free().length && remainingPlanets > 0 && (wait -= dt) <= 0) launch();
+            if (!Nova.active && !Solar.on && !Solar.moving && free().length && remainingPlanets > 0 && (wait -= dt) <= 0) launch();
             return;
         }
+        if (Solar.on) { leave(); return; }         // Hệ Mặt Trời thật thì không có trò chụp sao chổi
         c.age += dt;
-        const pull = Nova.active, ox = c.x, oy = c.y;
-        if (pull && Nova.time >= Nova.BANG) { leave(); return; }
+        const pull = Nova.active || Solar.moving, ox = c.x, oy = c.y;
+        if (Nova.active && Nova.time >= Nova.BANG) { leave(); return; }
         if (pull && c.state !== 'thrown') c.state = 'thrown';          // hố đen hút ngược thì sao chổi cũng bị kéo vào
         if (c.state === 'flying') {
             c.u += dt / CROSS;
@@ -76,7 +77,7 @@ const Comet = (() => {
         const dist = Math.hypot(c.x - currentCx, c.y - currentCy);
         c.hot = clamp01(1 - (dist - currentR) / (currentR * 2.2 + 1));
         if (Math.random() < 0.3 + c.hot * 0.5) spawnSparks(c.x, c.y, 1, c.hot > 0.3, 0.3 + c.hot, c.kind.glow, [255, 255, 255]);
-        if (c.state !== 'flying' && dist < Math.max(currentR, 30) * 1.06) swallow();
+        if (c.state !== 'flying' && dist < Math.max(currentR, 30) * 1.06) Solar.moving ? leave() : swallow();
     }
 
     const near = (x, y) => !!c && c.state !== 'held' && !Nova.active && Math.hypot(x - c.x, y - c.y) < (window.matchMedia('(pointer: coarse)').matches ? 46 : 34);
@@ -143,6 +144,7 @@ const Comet = (() => {
 
     // Đốm sáng quay sát hố đen: mỗi đốm là một sao chổi đã nuốt, đang chờ thành hành tinh hiếm
     function drawSeeds(ctx, cx, cy, R) {
+        if (Solar.on) return;
         seeds.forEach((kind, i) => {
             const a = spin * 1.5 + i * Math.PI * 2 / seeds.length, d = R * 1.2;
             ctx.save();
@@ -262,6 +264,7 @@ const Comet = (() => {
     function take() { const out = seeds; seeds = []; wait = between(...REST); return out; }
 
     function hint() {
+        if (Solar.on) return '';
         if (c && c.state === 'flying') return T('Có sao chổi! Chụp lấy rồi ném vào hố đen', 'A comet! Catch it and throw it into the black hole');
         if (c && c.state === 'held') return T('Kéo hoặc ném sao chổi vào hố đen', 'Drag or throw the comet into the black hole');
         if (seeds.length) return T('Hút hết hành tinh vào • Hệ mới sẽ có hành tinh hiếm', 'Pull every planet in • The next system gets a rare planet');

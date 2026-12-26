@@ -9,9 +9,12 @@
 const Solar = (() => {
     const EVERY = 3;
     const PACE = 1, NEARBY = 1 / 24;       // chế độ Ngày trôi: số ngày mỗi giây; đang phóng to một hành tinh thì mỗi giây là một giờ
-    const SWAP = 0.9;           // giây chuyển cảnh khi bấm nút ẩn
+    const SINK = 1.35, RISE = 2.5;          // nút ẩn: giây gom cảnh cũ về một chấm sáng, rồi giây cảnh mới lớn lên từ chấm đó
     const SUN = 0.5;            // bán kính Mặt Trời so với hố đen
-    const LIGHT = { core: [255, 246, 226], mid: [255, 206, 138] };
+    // Màu ánh sáng Mặt Trời và màu chữ, đổi theo tông của trang: vàng cam hoặc xanh dương
+    const tint = (warm, cool) => warm.map((v, i) => Math.round(v + (cool[i] - v) * currentTheme));
+    const light = () => ({ core: tint([255, 246, 226], [230, 243, 255]), mid: tint([255, 206, 138], [120, 192, 255]) });
+    const ink = () => `rgb(${tint([255, 217, 160], [186, 230, 253]).join(', ')})`;
 
     // ssd.jpl.nasa.gov/planets/approx_pos.html, bảng 1 (đúng cho năm 1800 tới 2050):
     // bán trục lớn (AU), độ dẹt, độ nghiêng, kinh độ trung bình, kinh độ cận nhật, kinh độ nút lên (độ); hàng sau là mức đổi mỗi thế kỷ
@@ -43,7 +46,7 @@ const Solar = (() => {
     const NEAR = Math.log(0.36), FAR = Math.log(30.4);
     let bar = 62, checked = 0;      // mép dưới thanh menu, đo lại mỗi giây vì màn hình hẹp thì menu xuống hai hàng
     let mode = 'today', ahead = 0, rush = 0, back = 0;     // ahead: đang lệch hôm nay bao nhiêu mili giây; rush: 0 tới 1, lấy đà
-    let swap = -1, shown = false;
+    let swap = -1, waiting = false, shown = false;
     let blasts = 0, on = false, view = 0, clock = 0, age = 0, fit = { inner: 0.86, outer: 5, unit: 28, pitch: 0.5 };
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -100,35 +103,77 @@ const Solar = (() => {
     function show() {
         open();
         view = 1;
+        if (!reduceShake.matches) swap = Math.max(swap, SINK);
         blasts = 0;             // kéo hết vào Mặt Trời thì lần nổ kế tiếp trở về hố đen
         return specs();
     }
 
-    // Nút ẩn: bật Hệ Mặt Trời hoặc quay về hố đen, che bằng một nhịp sáng cho mượt
+    // Nút ẩn: hành tinh xoáy vào giữa, Mặt Trời hoặc hố đen co lại thành một chấm sáng, rồi cảnh kia lớn dần lên từ chính chấm đó
     function toggle() {
-        if (Nova.active || Run.active || swap >= 0) return;
-        swap = 0;
-        Sfx.play('bloom');
-        if (reduceShake.matches) change();
-    }
-    function change() {
+        if (Nova.active || Run.active || swap >= 0 || waiting) return;
         draggedPlanet = hoveredPlanet = null;
         mouse.down = false;
+        if (reduceShake.matches) { change(); return; }
+        for (const { type } of BODIES) planetTextures[type] ||= createPlanetTexture(type);      // vẽ sẵn để lúc đổi cảnh không khựng
+        waiting = true;         // đang phóng to một hành tinh thì lùi ra trước đã
+        if (Globe.on) Globe.close();
+    }
+    function change() {
         Globe.close(true);
         if (on) { on = false; view = 0; initPlanets(); } else initPlanets(show());
+        if (reduceShake.matches) return;
         flare = 1.4;
-        for (let i = 0; i < 3; i++) shockwaves.push({ x: currentCx, y: currentCy, r: 10, maxR: Math.max(width, height) * (0.3 + i * 0.18), alpha: 0.7, color: [255, 206, 140] });
+        Sfx.play('bloom');
+        const { core, mid } = light(), far = Math.max(width, height);
+        for (let i = 0; i < 3; i++) shockwaves.push({ x: currentCx, y: currentCy, r: 6, maxR: far * (0.22 + i * 0.16), alpha: 0.85, color: i ? mid : core });
+        spawnSparks(currentCx, currentCy, 60, false, 2.1, core, mid);
     }
+    // Hình dạng Mặt Trời hoặc hố đen trong lúc chuyển cảnh, cùng kiểu với state ở nova.js
+    function shape() {
+        if (swap < 0) return null;
+        if (swap < SINK) {
+            const q = swap / SINK, crush = smooth(0.42, 1, q);
+            return { surge: 1.5 * smooth(0, 0.7, q), flare: 1.1 * q * q, scale: (1 + 0.14 * smooth(0, 0.42, q)) * (1 - 0.975 * crush), birth: [1, 0, 1, 0], sun: 1 - 0.6 * smooth(0.2, 0.9, q), shake: 3 * q * q, tracks: 1 - smooth(0, 0.55, q) };
+        }
+        const t = swap - SINK, q = t / RISE, gas = smooth(0, 0.08, q) * (1 - smooth(0.55, 1, q)), whirl = [0.1 + 3.6 * (1 - Math.exp(-t * 1.5)), t * 1.7 + 5 * (1 - Math.exp(-t * 1.2))];
+        return on ? { surge: 0, flare: 0.9 * (1 - smooth(0, 0.5, q)), scale: 0.025 + 1.075 * smooth(0, 0.62, q) - 0.1 * smooth(0.6, 1, q), birth: [1, gas * 0.8, ...whirl], sun: smooth(0.05, 0.7, q), shake: 0, tracks: smooth(0.45, 1, q) }
+            : { surge: 0.6 * (1 - q), flare: 0.7 * (1 - smooth(0, 0.6, q)), scale: 0.025 + 0.5 * smooth(0, 0.55, q) + 0.475 * smooth(0.35, 0.92, q), birth: [smooth(0.3, 0.88, q), gas, ...whirl], sun: 1, shake: 0, tracks: smooth(0.5, 1, q) };
+    }
+    // Hành tinh xoáy vào chấm sáng rồi xoáy ra từ đó, cái trước cái sau
+    function gather(p, i, cx, cy, pitch) {
+        if (swap < 0) return;
+        const late = i / Math.max(1, planets.length - 1) * 0.3, into = swap < SINK;
+        const k = clamp01(((into ? swap / SINK : (swap - SINK) / RISE * 1.12) - late) / 0.7), g = into ? Math.pow(k, 2.6) : Math.pow(1 - k, 3);
+        const a = (into ? 2.8 : -3.4) * g, dx = p.sx - cx, dy = (p.sy - cy) / pitch;
+        p.sx = cx + (dx * Math.cos(a) - dy * Math.sin(a)) * (1 - g);
+        p.sy = cy + (dx * Math.sin(a) + dy * Math.cos(a)) * (1 - g) * pitch;
+        p.scale *= 1 - 0.94 * g;
+        p.seen = !into ? (g > 0.01 ? 0 : p.seen) : p.real ? Math.min(p.seen || 0, 1 - smooth(0, 0.25, swap / SINK)) : (p.seen || 0) + 0.2;      // tên mờ đi trước, tới nơi mới hiện
+        if (g > 0.04 && g < 0.9 && Math.random() < 0.5) spawnSparks(p.sx, p.sy, 1, into, 0.5, p.debrisA, p.debrisB);
+    }
+    // Chấm sáng lúc hai cảnh nối nhau, có vệt sáng ngang như ống kính máy quay
     function drawSwap(c, cx, cy) {
-        if (swap < 0 || reduceShake.matches) return;
-        const k = Math.sin(clamp01(swap / SWAP) * Math.PI), g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(width, height) * 0.62);
-        const hide = smooth(0, 0.85, k);
-        g.addColorStop(0, `rgba(255, 240, 212, ${hide})`);
-        g.addColorStop(0.25, `rgba(255, 176, 88, ${hide})`);
-        g.addColorStop(0.7, `rgba(74, 28, 8, ${hide})`);
-        g.addColorStop(1, `rgba(6, 5, 10, ${hide})`);
+        if (swap < 0) return;
+        const t = swap - SINK, a = t < 0 ? smooth(-0.55, 0, t) : (1 - smooth(0, 0.9, t)) ** 1.6;
+        if (a <= 0) return;
+        const { core, mid } = light(), unit = Math.min(width, height), r = unit * (t < 0 ? 0.05 + 0.1 * a : 0.15 + 0.3 * smooth(0, 0.7, t)), g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        g.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+        g.addColorStop(0.16, `rgba(${core.join(', ')}, ${a * 0.8})`);
+        g.addColorStop(0.42, `rgba(${mid.join(', ')}, ${a * 0.2})`);
+        g.addColorStop(0.7, `rgba(${mid.join(', ')}, ${a * 0.05})`);
+        g.addColorStop(1, `rgba(${mid.join(', ')}, 0)`);
         c.fillStyle = g;
-        c.fillRect(0, 0, width, height);
+        c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+        const len = width * (0.08 + 0.42 * (t < 0 ? a * a : 1)), h = Math.max(1.2, unit * 0.006 * a), s = c.createRadialGradient(0, 0, 0, 0, 0, len);
+        s.addColorStop(0, `rgba(${core.join(', ')}, ${a * 0.95})`);
+        s.addColorStop(0.35, `rgba(${mid.join(', ')}, ${a * 0.4})`);
+        s.addColorStop(1, `rgba(${mid.join(', ')}, 0)`);
+        c.translate(cx, cy); c.scale(1, h / len);
+        c.fillStyle = s;
+        c.beginPath(); c.arc(0, 0, len, 0, Math.PI * 2); c.fill();
+        c.restore();
     }
 
     // Hai nút Hôm nay, Ngày trôi (index.html) chỉ hiện khi đang ở Hệ Mặt Trời
@@ -142,8 +187,8 @@ const Solar = (() => {
             const active = el.dataset.act.endsWith(mode);
             el.hidden = !shown;
             el.setAttribute('aria-pressed', active);
-            el.style.color = active ? '#ffd9a0' : '';
-            el.style.borderColor = active ? 'rgba(255, 190, 110, 0.75)' : '';
+            el.style.color = active ? 'var(--accent-secondary)' : '';
+            el.style.borderColor = active ? 'var(--accent-primary)' : '';
         }
     }
     const pace = () => (Globe.on ? NEARBY : PACE);
@@ -162,17 +207,18 @@ const Solar = (() => {
 
     function step(dt) {
         view = reduceShake.matches ? +on : clamp01(view + (on ? dt : -dt) / 2.4);
+        if (waiting && !Globe.k) { waiting = false; swap = 0; Sfx.play('pull', { level: 1.2 }); }
         if (swap >= 0) {
             const before = swap;
             swap += dt;
-            if (before < SWAP / 2 && swap >= SWAP / 2 && !reduceShake.matches) change();
-            if (swap >= SWAP) swap = -1;
+            if (before < SINK && swap >= SINK) change();
+            if (swap >= SINK + RISE) swap = -1;
         }
         if (shown !== (on && !Nova.active)) { shown = !shown; buttons(); }
         if (!on) return;
         if ((checked -= dt) <= 0) { checked = 1; bar = document.querySelector('header').getBoundingClientRect().bottom; }
         measure();
-        if (!Nova.active) age += dt;
+        if (!Nova.active && !(swap >= 0 && swap < SINK + RISE * 0.7)) age += dt;
         tick(dt);
         const pulling = mouse.down && !Nova.active;
         for (const p of planets) {
@@ -245,7 +291,8 @@ const Solar = (() => {
         c.fillStyle = '#020307';
         c.fillRect(0, 0, width, height);
         const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 3);
-        g.addColorStop(0, '#fffbe8'); g.addColorStop(0.3, '#ffc24a'); g.addColorStop(0.335, 'rgba(255, 150, 40, 0.5)'); g.addColorStop(1, 'rgba(255, 110, 20, 0)');
+        const halo = tint([255, 140, 34], [48, 140, 255]).join(', ');
+        g.addColorStop(0, `rgb(${tint([255, 251, 232], [240, 249, 255]).join(', ')})`); g.addColorStop(0.3, `rgb(${tint([255, 194, 74], [104, 190, 255]).join(', ')})`); g.addColorStop(0.335, `rgba(${halo}, 0.5)`); g.addColorStop(1, `rgba(${halo}, 0)`);
         c.fillStyle = g;
         c.beginPath(); c.arc(cx, cy, R * 3, 0, Math.PI * 2); c.fill();
     }
@@ -274,7 +321,7 @@ const Solar = (() => {
             if (cost(area(spots[best])) > 0) best = spots.reduce((b, s, i) => { const v = cost(area(s)); return v < b[0] ? [v, i] : b; }, [Infinity, 0])[1];
             p.spot = best;
             taken.push(area(spots[best]));
-            p.seen = Math.min(1, (p.seen || 0) + 0.02);
+            if (swap < 0 || swap > SINK) p.seen = Math.min(1, (p.seen || 0) + 0.02);
             if (r < 4 && p.state === 'orbiting' && p !== hoveredPlanet) {      // vòng đánh dấu cho hành tinh quá nhỏ
                 c.globalAlpha = p.seen * 0.6;
                 c.strokeStyle = `rgb(${p.atmoColor.join(', ')})`;
@@ -286,11 +333,11 @@ const Solar = (() => {
             c.fillText(text, p.sx + spots[best][0], p.sy + spots[best][1]);
         }
         if (!Nova.active && remainingPlanets) {
-            const a = clamp01(age / 1.2), day = new Date(clock).toLocaleDateString(T('vi-VN', 'en-GB'), { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const a = clamp01(age / 1.2) * (swap >= 0 && swap < SINK ? 1 - smooth(0, 0.3, swap / SINK) : 1), day = new Date(clock).toLocaleDateString(T('vi-VN', 'en-GB'), { day: '2-digit', month: '2-digit', year: 'numeric' });
             const small = width < 640, x = small ? width / 2 : 30, top = bar + (small ? 18 : 32);
             if (!small) c.textAlign = 'left';
             c.globalAlpha = a;
-            c.fillStyle = '#ffd9a0';
+            c.fillStyle = ink();
             c.font = '600 12px "JetBrains Mono", monospace';
             const now = !ahead && mode === 'today';
             c.fillText(now ? T(`HỆ MẶT TRỜI HÔM NAY ${day}`, `THE SOLAR SYSTEM TODAY ${day}`) : T(`HỆ MẶT TRỜI NGÀY ${day}`, `THE SOLAR SYSTEM ON ${day}`), x, top);
@@ -317,12 +364,12 @@ const Solar = (() => {
         const lens = 78, w = Math.max(...lines.map(l => c.measureText(l).width)) + lens + 26, h = 84, r = p.radius * p.scale * (p.hasRings ? 1.6 : 1);
         const small = width < 640, x = small ? (width - w) / 2 : Math.max(8, Math.min(width - w - 8, p.sx - w / 2)), up = p.sy - r - 26 - h, y = small ? Math.min(height - 258, cy + (width / 2 - 14) * fit.pitch + 4) : p.sy < cy && up > bar + 8 ? up : p.sy + r + 26;     // né Mặt Trời, né thanh menu; điện thoại thì nằm dưới các quỹ đạo
         c.fillStyle = 'rgba(5, 8, 16, 0.86)';
-        c.strokeStyle = 'rgba(255, 214, 150, 0.35)';
+        c.strokeStyle = ink().replace(')', ', 0.35)').replace('rgb', 'rgba');
         c.lineWidth = 1;
         box(c, x, y, w, h, 14); c.fill(); c.stroke();
         c.textAlign = 'left';
         c.textBaseline = 'middle';
-        c.fillStyle = '#ffd9a0';
+        c.fillStyle = ink();
         c.font = '600 12px "JetBrains Mono", monospace';
         c.fillText(T(...p.name), x + lens + 12, y + 17);
         c.fillStyle = 'rgba(226, 232, 240, 0.9)';
@@ -338,7 +385,7 @@ const Solar = (() => {
         : T('Bấm vào hành tinh để phóng to • Giữ chuột: hút hết vào Mặt Trời để nổ tiếp', 'Click a planet to zoom in • Hold: pull them all into the Sun');
 
     return {
-        next, show, step, toggle, setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, SUN, LIGHT,
-        get on() { return on; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get still() { return mode === 'today' && !ahead; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
+        next, show, step, toggle, setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, light, ink, shape, gather, SUN,
+        get on() { return on; }, get moving() { return waiting || swap >= 0; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get still() { return mode === 'today' && !ahead; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
     };
 })();

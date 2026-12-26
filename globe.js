@@ -604,7 +604,7 @@ const Globe = (() => {
         c.globalAlpha = a;
         c.textAlign = 'center';
         c.shadowColor = 'rgba(0, 0, 0, 0.95)'; c.shadowBlur = 6;
-        c.fillStyle = '#ffd9a0'; c.font = '600 15px "JetBrains Mono", monospace';
+        c.fillStyle = Solar.ink(); c.font = '600 15px "JetBrains Mono", monospace';
         c.fillText(T(...city.name), s.x, y);
         c.fillStyle = '#ffffff'; c.font = '500 11px "JetBrains Mono", monospace';
         c.fillText(`${T(...city.land)} · ${T(...city.sight)}`, s.x, y + 18);
@@ -626,7 +626,7 @@ const Globe = (() => {
         if (frame.low <= 0.3) lines.push(!moons.length ? T('Không có vệ tinh nào', 'It has no moons') : p.type === 'earth' ? T('Khoảng cách Mặt Trăng đã thu gọn', 'Moon distance is compressed') : T(`${moons.length} vệ tinh lớn, hướng thật, khoảng cách thu gọn`, `${moons.length} large moon${moons.length > 1 ? 's' : ''}, real directions, compressed distances`));
         const narrow = width < 640, x = narrow ? width / 2 : 30, top = Solar.bar + (narrow ? 18 : 32);
         c.textAlign = narrow ? 'center' : 'left';
-        c.fillStyle = '#ffd9a0';
+        c.fillStyle = Solar.ink();
         c.font = '600 14px "JetBrains Mono", monospace';
         c.fillText(T(...p.name), x, top);
         c.font = '500 10px "JetBrains Mono", monospace';

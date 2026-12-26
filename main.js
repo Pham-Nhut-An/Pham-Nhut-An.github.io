@@ -888,6 +888,7 @@ function handlePointerMove(clientX, clientY) {
 
 function handlePointerDown(clientX, clientY) {
     if (Ship.on) { Ship.press(clientX, clientY); return; }
+    if (Solar.moving) return;      // đang chuyển cảnh
     if (Globe.on) { Globe.press(clientX, clientY); return; }
     if (Ship.board(clientX, clientY)) return;
     pointer.x = pointer.prevX = clientX;
@@ -1217,7 +1218,7 @@ function animate(now = 0) {
     Comet.step(dt);
     Ship.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
-    const charge = Nova.state();
+    const charge = Nova.state() || Solar.shape();
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
     mouse.x += (mouse.targetX - mouse.x) * 0.055;
@@ -1250,7 +1251,7 @@ function animate(now = 0) {
     currentPitch = pitch;
     currentPlanetPitch = planetPitch;
 
-    const pal = Solar.on ? Solar.LIGHT : getThemeColors();
+    const pal = Solar.on ? Solar.light() : getThemeColors();
 
     // ------------------------------------------------------------------
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
@@ -1340,6 +1341,7 @@ function animate(now = 0) {
             p.depthZ = z1;
             p.scale = sc;
             if (p.real) Solar.home(p, dt);
+            Solar.gather(p, i, cx, cy, planetPitch);
             p.heat += (p.molten - p.heat) * 0.1;
             p.stretch += (1 - p.stretch) * 0.1;
             if (surgeTarget) pullPlanet(p, dt);
