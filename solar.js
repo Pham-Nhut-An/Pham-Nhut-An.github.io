@@ -244,7 +244,7 @@ const Solar = (() => {
         c.save();
         c.font = '500 10px "JetBrains Mono", monospace';
         const lens = 78, w = Math.max(...lines.map(l => c.measureText(l).width)) + lens + 26, h = 84, r = p.radius * p.scale * (p.hasRings ? 1.6 : 1);
-        const x = Math.max(8, Math.min(width - w - 8, p.sx - w / 2)), up = p.sy - r - 26 - h, y = p.sy < cy && up > 118 ? up : p.sy + r + 26;     // né Mặt Trời, né thanh menu
+        const small = width < 640, x = small ? (width - w) / 2 : Math.max(8, Math.min(width - w - 8, p.sx - w / 2)), up = p.sy - r - 26 - h, y = small ? Math.min(height - 258, cy + (width / 2 - 14) * fit.pitch + 4) : p.sy < cy && up > 118 ? up : p.sy + r + 26;     // né Mặt Trời, né thanh menu; điện thoại thì nằm dưới các quỹ đạo
         c.fillStyle = 'rgba(5, 8, 16, 0.86)';
         c.strokeStyle = 'rgba(255, 214, 150, 0.35)';
         c.lineWidth = 1;
