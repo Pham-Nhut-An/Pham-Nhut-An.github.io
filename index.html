@@ -41,13 +41,13 @@
     <script defer src="library.js?v=3"></script>
     <script defer src="music.js?v=7"></script>
     <script defer src="sfx.js?v=8"></script>
-    <script defer src="nova.js?v=3"></script>
+    <script defer src="nova.js?v=4"></script>
     <script defer src="comet.js?v=2"></script>
     <script defer src="exo.js?v=1"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=2"></script>
     <script defer src="hand.js?v=1"></script>
-    <script defer src="main.js?v=10"></script>
+    <script defer src="main.js?v=11"></script>
 
     <style>
         :root {
@@ -679,6 +679,7 @@
         uniform float uSurge;  // 0.0 -> 1.0 đang nhấn giữ
         uniform float uFlare;  // 0.0 -> 1.0 Planet consumption energy flare
         uniform float uTheme;  // 0.0 = Gargantua Amber, 1.0 = Singularity Cyan
+        uniform vec4 uBirth;   // Lúc hố đen sinh lại (nova.js): độ nghiêng của đĩa, độ sáng, bán kính và góc quay của xoáy khí. Bình thường là 1, 0, 1, 0
 
         mat2 rot2d(float a) {
             float c = cos(a);
@@ -789,6 +790,19 @@
             return radialFalloff * structure;
         }
 
+        // Xoáy khí hai nhánh nhìn từ trên xuống, cuộn vào quanh hố đen vừa sinh ra
+        vec3 whirl(vec2 q, float W, float R) {
+            float d = length(q), k = d / W;
+            if (k > 1.6) return vec3(0.0);
+            float wind = atan(q.y, q.x) + log(k + 0.05) * 2.4 - uBirth.w;
+            float arms = pow(0.5 + 0.5 * cos(wind * 2.0), 1.8);
+            float cloud = fbm(vec2(cos(wind), sin(wind)) * 2.1 + vec2(k * 5.5, -uBirth.w * 0.12));
+            float fine = fbm(vec2(cos(wind * 2.0), sin(wind * 2.0)) * 2.6 + vec2(k * 17.0, k * 9.0));
+            float gas = (0.16 + arms * 1.25) * (0.25 + cloud * 1.1) * (0.45 + fine * 1.1) * exp(-k * k * 2.3) * smoothstep(1.5, 0.6, k);
+            float heat = gas * (1.55 - k * 0.8) + exp(-k * 7.5) * 0.9;
+            return plasmaPalette(heat, uTheme) * heat * smoothstep(R * 0.97, R * 1.22, d);
+        }
+
         void main() {
             float minDim = min(uResolution.x, uResolution.y);
             // Sub-pixel 1:1 synchronized center & Event Horizon radius with 2D FX Canvas
@@ -802,7 +816,8 @@
 
             float r = length(p);
             float tSpeed = uTime * (0.95 + uSurge * 1.45);
-            float pitch = clamp(0.185 + uMouse.y * 0.055, 0.13, 0.28);
+            float lie = uBirth.x;   // 0 = đĩa quay mặt về phía mình, 1 = nằm nghiêng như bình thường
+            float pitch = mix(0.94, clamp(0.185 + uMouse.y * 0.055, 0.13, 0.28), lie);
 
             // 1. Background lensed starfield (completely occluded inside event horizon)
             vec3 col = starfield(uv, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r);
@@ -825,7 +840,7 @@
             float archAngle = atan(p.y, p.x);
             float archRadial = R * 1.06 + max(0.0, r - R) * 2.1;
             float archNoise = diskTexture(archRadial, archAngle, R, tSpeed * 0.85);
-            float archIntensity = archMask * (0.55 + 1.15 * archNoise) * doppler * (1.0 + uSurge * 0.35 + uFlare * 0.55);
+            float archIntensity = lie * archMask * (0.55 + 1.15 * archNoise) * doppler * (1.0 + uSurge * 0.35 + uFlare * 0.55);
 
             // Mask arches strictly outside the black hole shadow
             float horizonOutside = smoothstep(R * 0.992, R * 1.018, r);
@@ -854,25 +869,27 @@
 
             // Vertical thickness profile of the luminous equatorial plasma sheet
             float eqThickness = R * (0.075 + 0.065 * smoothstep(R * 1.2, R * 3.8, abs(p.x)));
-            float eqSheet = exp(-pow(p.y / eqThickness, 2.0));
+            float eqSheet = lie * lie * lie * exp(-pow(p.y / eqThickness, 2.0));
 
             // Core glowing plasma density along the tilted disk plane
             float dTex = diskTexture(diskR, diskAng, R, tSpeed);
-            float diskCore = (dTex * 1.75 + eqSheet * smoothstep(R * 4.4, R * 1.05, diskR) * 0.42);
+            float diskCore = (dTex * 1.75 * lie + eqSheet * smoothstep(R * 4.4, R * 1.05, diskR) * 0.42);
 
             // Soft inner cutoff so the front disk wraps cleanly across the face of the black hole
             float innerBridge = smoothstep(R * 0.92, R * 1.18, diskR);
             float eqEnergy = diskCore * innerBridge * diskVisible * doppler * (1.05 + uSurge * 0.45 + uFlare * 0.65);
 
             // Bright hot white-gold filament right along the equatorial mid-plane
-            float hotSpine = exp(-pow(p.y / (R * 0.032), 2.0)) * smoothstep(R * 3.9, R * 1.0, abs(p.x)) * (0.45 + 0.55 * dTex) * frontMask * doppler;
+            float hotSpine = lie * lie * lie * exp(-pow(p.y / (R * 0.032), 2.0)) * smoothstep(R * 3.9, R * 1.0, abs(p.x)) * (0.45 + 0.55 * dTex) * frontMask * doppler;
 
             // Occlude background subtly where front disk plasma is dense (volumetric depth)
             col *= (1.0 - clamp(eqEnergy * 0.45 * frontMask, 0.0, 0.72));
             col += plasmaPalette(eqEnergy * 0.88 + hotSpine * 0.45, uTheme) * (eqEnergy * 1.28 + hotSpine * 0.85);
 
+            if (uBirth.y > 0.0) col += whirl(diskP, uBirth.z / minDim, R) * diskVisible * mix(1.0, doppler, lie) * uBirth.y;
+
             // 6. CINEMATIC ANAMORPHIC BLOOM & CONSUMPTION ENERGY FLARE
-            float horizStreak = exp(-abs(p.y) / (R * 0.14)) * exp(-abs(p.x) / (R * 3.2)) * (0.16 + uSurge * 0.12 + uFlare * 0.35);
+            float horizStreak = lie * lie * lie * exp(-abs(p.y) / (R * 0.14)) * exp(-abs(p.x) / (R * 3.2)) * (0.16 + uSurge * 0.12 + uFlare * 0.35);
             float radialBloom = exp(-r / (R * 1.95)) * (0.14 + uSurge * 0.09 + uFlare * 0.32) * smoothstep(R * 0.85, R * 1.4, r);
             col += plasmaPalette(0.68, uTheme) * (horizStreak + radialBloom);
 

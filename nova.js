@@ -6,6 +6,7 @@ const Nova = (() => {
     const PULL = 2.6, BANG = 2.95;                  // hút xong thì tối đen một nhịp rồi nổ
     const GATHER = 4.5, STAGGER = 0.4;              // mảnh vụn bắt đầu tìm nhau; hành tinh sau trễ hơn hành tinh trước
     const ROUNDS = [1.15, 0.95, 0.8, 0.65];         // thời gian mỗi vòng ghép đôi: 16 mảnh, 8, 4, 2, rồi thành hành tinh
+    const BORN = BANG + 0.4, LAY = 5.3, LIT = 7.3;  // hố đen mới: xoáy khí mở ra từ một chấm, đĩa ngả xuống, vành sáng bừng lên
     const COOL = 3.2, LEAVES = 1 << ROUNDS.length;
     const FORM = GATHER + ROUNDS.reduce((a, b) => a + b, 0);
 
@@ -101,6 +102,12 @@ const Nova = (() => {
         const before = t;
         t += dt;
         if (before < BANG && t >= BANG) bang();
+        if (before < BORN && t >= BORN) Sfx.play('pull');
+        if (before < LIT && t >= LIT) {
+            flare = 1.5;
+            shockwaves.push({ x: currentCx, y: currentCy, r: currentR, maxR: currentR * 5, alpha: 0.9, color: [255, 206, 140] });
+            Sfx.play('bloom', { level: 0.7 });
+        }
         for (const group of groups) for (let r = 1; r < group.levels.length; r++) for (const node of group.levels[r]) {
             if (node.done || t < node.born) continue;
             node.done = true;
@@ -122,16 +129,17 @@ const Nova = (() => {
     // Hành tinh vừa thành còn nóng chảy, nguội dần
     const cool = (p, dt) => { if (p.molten) p.molten = Math.max(0, p.molten - dt / COOL); };
 
-    // Hình dạng hố đen: phình, sụp thành chấm, rồi lớn lại từ từ sau vụ nổ
+    // Hình dạng hố đen: phình, sụp thành chấm, rồi sinh lại từ một xoáy khí nhỏ, vừa quay vừa lớn dần
     function state() {
         if (t < 0) return null;
-        const load = smooth(0, PULL * 0.8, t), crush = smooth(PULL - 0.75, PULL, t), back = smooth(BANG + 0.7, BANG + 5, t);
-        const boiling = t < BANG;
+        const load = smooth(0, PULL * 0.8, t), crush = smooth(PULL - 0.75, PULL, t), back = smooth(BANG + 0.7, LIT, t);
+        const boiling = t < BANG, age = Math.max(0, t - BORN), lie = smooth(LAY, LIT, t);
         return {
             surge: boiling ? load * 2.2 : 0.6 * (1 - back), flare: boiling ? load * load * 1.6 : 0.5 * (1 - back),
-            scale: boiling ? (1 + 0.14 * load) * (1 - 0.97 * crush) : 0.03 + 0.97 * back,
+            scale: boiling ? (1 + 0.14 * load) * (1 - 0.97 * crush) : 0.02 + 0.5 * smooth(BORN, LAY + 0.4, t) + 0.48 * smooth(LAY, LIT, t),
+            birth: boiling ? [1, 0, 1, 0] : [lie, smooth(BORN, BORN + 0.5, t) * (1 - smooth(LAY + 0.9, LIT + 0.3, t)), 0.12 + 3.7 * (1 - Math.exp(-age * 0.95)), age * 1.3 + 5.5 * (1 - Math.exp(-age))],
             shake: boiling ? load * load * 9 * (1 - smooth(PULL - 0.1, PULL + 0.05, t)) : 16 * (1 - smooth(BANG, BANG + 0.9, t)),
-            tracks: t < BANG ? 1 - smooth(0, 1, t) : smooth(GATHER, FORM, t)
+            tracks: t < BANG ? 1 - smooth(0, 1, t) : smooth(LAY + 0.8, FORM, t)
         };
     }
 
@@ -238,7 +246,9 @@ const Nova = (() => {
                     if (t < node.born || t >= node.dies || r === ROUNDS.length) continue;
                     const [x, y] = place(group, node, r), age = t - node.born;
                     if (!r && age < 1.5) drawTrail(c, cx, cy, x, y, node, age);
-                    drawChunk(c, x, y, node, Math.max(0.12, 1 - age / (r ? 1.1 : 2.4)), Math.atan2(cy - y, cx - x));
+                    // mảnh bay ngang trước xoáy khí thì mờ đi, không che mất hố đen đang sinh ra
+                    c.globalAlpha = mix(1, mix([0.12, 0.2, 0.45, 0.8][r], 1, smooth(0.14, 0.36, Math.hypot(x - cx, y - cy) / Math.min(width, height))), smooth(BORN, BORN + 0.6, t));
+                    drawChunk(c, x, y, node, Math.max(mix(0.55, 0.3, smooth(LAY, LIT, t)), 1 - age / (r ? 1.1 : 2.4)), Math.atan2(cy - y, cx - x));
                 }
             });
         }

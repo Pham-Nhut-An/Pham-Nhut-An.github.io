@@ -206,7 +206,8 @@ function initWebGL() {
             uMouse: gl.getUniformLocation(glProgram, 'uMouse'),
             uSurge: gl.getUniformLocation(glProgram, 'uSurge'),
             uFlare: gl.getUniformLocation(glProgram, 'uFlare'),
-            uTheme: gl.getUniformLocation(glProgram, 'uTheme')
+            uTheme: gl.getUniformLocation(glProgram, 'uTheme'),
+            uBirth: gl.getUniformLocation(glProgram, 'uBirth')
         };
 
         return true;
@@ -1224,6 +1225,8 @@ function animate(now = 0) {
         gl.uniform1f(uniforms.uSurge, charge ? charge.surge : surge);
         gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
         gl.uniform1f(uniforms.uTheme, currentTheme);
+        const birth = charge ? charge.birth : [1, 0, 1, 0];
+        gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
         fxCtx.clearRect(0, 0, width, height);
