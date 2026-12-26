@@ -91,6 +91,9 @@ function paintSync() {
 // ---------------------------------------------------------------- giờ mở sale
 let goalSec = 0, goal = 0;   // giây trong ngày, và mốc thời gian tuyệt đối
 try { const v = localStorage.getItem('saleTime'); if (v !== null && +v >= 0 && +v < 86400) goalSec = Math.floor(+v); } catch (e) { /* chế độ riêng tư */ }
+// Link có sẵn giờ, ví dụ /dong-ho/#19:30 (bot săn kèo dùng)
+const fromLink = location.hash.match(/^#([01]?\d|2[0-3])[:h]([0-5]\d)?$/);
+if (fromLink) goalSec = fromLink[1] * 3600 + (fromLink[2] || 0) * 60;
 const two = n => String(n).padStart(2, '0');
 const clockText = s => two(Math.floor(s / 3600)) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
 const goalLabel = s => clockText(s).replace(/:00$/, '');
