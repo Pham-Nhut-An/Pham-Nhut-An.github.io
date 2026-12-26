@@ -33,10 +33,11 @@ const Ship = (() => {
 
     function tip() {
         const finger = aim.finger || window.matchMedia('(pointer: coarse)').matches;
-        if (Hand.on) $('ship-tip').textContent = Run.active ? T('Đưa tay để né', 'Move your hand to dodge') : T('Đưa tay để lái • Nắm tay để tăng tốc • Bay vào hố đen xem có gì', 'Move your hand to steer • Fist to boost • Fly into the black hole');
+        const goal = Solar.on ? T('Bay gần hành tinh để xem kỹ', 'Fly near a planet for a closer look') : T('Bay vào hố đen xem có gì', 'Fly into the black hole');
+        if (Hand.on) $('ship-tip').textContent = Run.active ? T('Đưa tay để né', 'Move your hand to dodge') : T('Đưa tay để lái • Nắm tay để tăng tốc • ', 'Move your hand to steer • Fist to boost • ') + goal;
         else $('ship-tip').textContent = Run.active
             ? (finger ? T('Kéo ngón tay để né', 'Drag your finger to dodge') : T('Di chuột hoặc WASD để né', 'Move the mouse or use WASD to dodge'))
-            : (finger ? T('Kéo ngón tay để lái • Bay vào hố đen xem có gì', 'Drag to steer • Fly into the black hole') : T('Di chuột hoặc WASD để lái • Nhấn giữ để tăng tốc • Bay vào hố đen xem có gì', 'Mouse or WASD to steer • Hold to boost • Fly into the black hole'));
+            : (finger ? T('Kéo ngón tay để lái • ', 'Drag to steer • ') + goal : T('Di chuột hoặc WASD để lái • Nhấn giữ để tăng tốc • ', 'Mouse or WASD to steer • Hold to boost • ') + goal);
     }
 
     function board(x, y) {
@@ -148,7 +149,11 @@ const Ship = (() => {
             sparks.push({ x: s.x - Math.cos(s.a) * m * 0.9, y: s.y - Math.sin(s.a) * m * 0.9, vx: Math.cos(back) * sp, vy: Math.sin(back) * sp, life: 0.9, decay: 0.035, size: 1.2 + Math.random() * 1.8, color: Math.random() < 0.6 ? [110, 214, 255] : [255, 190, 110] });
         }
         if (mode !== 'flying') return;
-        hoveredPlanet = Nova.active ? null : planets.filter(p => p.state === 'orbiting' && !(p.depthZ > 0 && Math.hypot(p.sx - currentCx, p.sy - currentCy) < currentR)).find(p => Math.hypot(p.sx - s.x, p.sy - s.y) < p.radius * p.scale + 34) || null;
+        hoveredPlanet = Nova.active ? null : planets.filter(p => p.state === 'orbiting' && !(p.depthZ > 0 && Math.hypot(p.sx - currentCx, p.sy - currentCy) < currentR)).find(p => Math.hypot(p.sx - s.x, p.sy - s.y) < p.radius * p.scale + (p.real ? 20 : 34)) || null;
+        if (Solar.on && !Nova.active && d < currentR * 1.35) {      // Mặt Trời nóng quá, gió Mặt Trời đẩy tàu ra
+            s.vx -= dx / d * 60; s.vy -= dy / d * 60;
+            return;
+        }
         if (!Nova.active && rest <= 0 && d < currentR * 0.96) {
             mode = 'sinking';
             sink = 0;

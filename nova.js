@@ -20,7 +20,7 @@ const Nova = (() => {
     const pan = x => (x / width) * 2 - 1;
 
     function start() {
-        if (reduceShake.matches) { initPlanets(shuffled()); return; }
+        if (reduceShake.matches) { initPlanets(Solar.next() || shuffled()); return; }
         t = 0;
         const far = Math.hypot(width, height) * 0.62;
         streams = Array.from({ length: 190 }, (_, i) => {
@@ -42,7 +42,7 @@ const Nova = (() => {
         flash = 1;
         flare = 1.6;
         Music.boom();
-        const specs = shuffled();
+        const specs = Solar.next() || shuffled();     // lần nổ thứ ba là Hệ Mặt Trời thật
         initPlanets(specs);
         remainingPlanets = 0;
         groups = planets.map((p, g) => makeGroup(p, g));
@@ -114,7 +114,7 @@ const Nova = (() => {
     // Cây ghép đôi: tầng 0 là 16 mảnh nhỏ, hai mảnh kề nhau đâm vào nhau thành một mảnh ở tầng trên
     function makeGroup(p, g) {
         p.formAt = FORM + g * STAGGER;
-        const reach = Math.min(width, height), spread = 34 + p.radius * 2.6;
+        const reach = Math.min(width, height), body = Math.max(p.radius, 7), spread = 34 + body * 2.6;
         const levels = [Array.from({ length: LEAVES }, () => {
             const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * spread, q = Math.random() * Math.PI * 2;
             return { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.7, born: BANG, q, far: reach * (0.16 + 0.5 * Math.random()), drift: (Math.random() - 0.5) * 0.5 };
@@ -132,7 +132,7 @@ const Nova = (() => {
             const up = levels[r + 1] && levels[r + 1][i >> 1];
             node.dies = up ? up.born : Infinity;
             node.to = up || node;
-            node.size = p.radius * Math.cbrt((1 << r) / LEAVES) * (r ? 0.9 + Math.random() * 0.2 : 0.45 + Math.random() ** 2 * 1.1);
+            node.size = body * Math.cbrt((1 << r) / LEAVES) * (r ? 0.9 + Math.random() * 0.2 : 0.45 + Math.random() ** 2 * 1.1);
             node.spin = (Math.random() - 0.5) * 5 / (r + 1);
             node.rgb = Math.random() < 0.5 ? p.debrisA : p.debrisB;
             const rough = 0.42 / (r + 1);           // mảnh càng lớn càng tròn
@@ -171,13 +171,13 @@ const Nova = (() => {
             node.done = true;
             const last = r === ROUNDS.length, [x, y] = last ? [group.p.sx, group.p.sy] : place(group, node, r), { p } = group;
             spawnSparks(x, y, last ? 34 : 4 + r * 3, false, last ? 1.25 : 0.35 + r * 0.15, p.debrisA, [255, 176, 84]);
-            shockwaves.push({ x, y, r: 2, maxR: last ? p.radius * 5 : 10 + r * 9, alpha: last ? 0.95 : 0.5, color: last ? p.debrisA : [255, 190, 110] });
+            shockwaves.push({ x, y, r: 2, maxR: last ? Math.max(p.radius, 7) * 5 : 10 + r * 9, alpha: last ? 0.95 : 0.5, color: last ? p.debrisA : [255, 190, 110] });
             if (last) {
                 p.formAt = null;
                 p.molten = 1;
                 remainingPlanets++;
                 updatePlanetHUD(true);
-                Sfx.play('form', { x: pan(x), level: p.radius / 24 });
+                Sfx.play('form', { x: pan(x), level: Math.min(1.2, Math.max(0.35, p.radius / 24)) });
                 if (p.rare) Sfx.play('rare', { x: pan(x) });
             } else Sfx.play('crash', { x: pan(x), level: 0.25 + r * 0.2 });
         }
@@ -196,6 +196,7 @@ const Nova = (() => {
             surge: boiling ? load * 2.2 : 0.6 * (1 - back), flare: boiling ? load * load * 1.6 : 0.5 * (1 - back),
             scale: boiling ? (1 + 0.14 * load) * (1 - 0.97 * crush) : 0.02 + 0.5 * smooth(BORN, LAY + 0.4, t) + 0.48 * smooth(LAY, LIT, t),
             birth: boiling ? [1, 0, 1, 0] : [lie, smooth(BORN, BORN + 0.5, t) * (1 - smooth(LAY + 0.9, LIT + 0.3, t)), 0.12 + 3.7 * (1 - Math.exp(-age * 0.95)), age * 1.3 + 5.5 * (1 - Math.exp(-age))],
+            sun: boiling ? 1 : smooth(BORN + 0.4, LIT, t),     // Mặt Trời mới (solar.js): đỏ mờ rồi bừng sáng
             shake: boiling ? load * load * 9 * (1 - smooth(PULL - 0.1, PULL + 0.05, t)) : 16 * (1 - smooth(BANG, BANG + 0.9, t)),
             tracks: t < BANG ? 1 - smooth(0, 1, t) : smooth(LAY + 0.8, FORM, t)
         };
@@ -344,8 +345,10 @@ const Nova = (() => {
 
     function hint() {
         if (t < 0) return '';
+        if (t < BANG && Solar.on) return T('Mặt Trời co sập lại thành một chấm…', 'The Sun collapses to a single point…');
         if (t < BANG) return T('Hố đen hút ngược mọi thứ vào tâm…', 'The black hole pulls everything back in…');
         if (t < GATHER) return T('Vụ nổ hất mảnh vụn ra khắp nơi…', 'Debris flies out in every direction…');
+        if (Solar.on) return T('Khí bụi co lại thành Mặt Trời và 8 hành tinh thật…', 'Gas and dust become the real Sun and 8 planets…');
         return T('Mảnh vụn va vào nhau thành hành tinh mới…', 'Debris collides and builds new planets…');
     }
 

@@ -209,7 +209,8 @@ function initWebGL() {
             uFlare: gl.getUniformLocation(glProgram, 'uFlare'),
             uTheme: gl.getUniformLocation(glProgram, 'uTheme'),
             uBirth: gl.getUniformLocation(glProgram, 'uBirth'),
-            uWave: gl.getUniformLocation(glProgram, 'uWave')
+            uWave: gl.getUniformLocation(glProgram, 'uWave'),
+            uSun: gl.getUniformLocation(glProgram, 'uSun')
         };
 
         return true;
@@ -262,7 +263,7 @@ function createPlanetTexture(type) {
         ctx.restore();
     }
 
-    if (Comet.paint(type, ctx, texW, texH) || Exo.paint(type, ctx, texW, texH)) return c;     // hành tinh hiếm, hành tinh lạ có thật
+    if (Comet.paint(type, ctx, texW, texH) || Exo.paint(type, ctx, texW, texH) || Solar.paint(type, ctx, texW, texH)) return c;     // hành tinh hiếm, hành tinh lạ có thật, Sao Thủy và Sao Thiên Vương
 
     if (type === 'earth') {
         // Deep rich ocean base
@@ -728,6 +729,10 @@ function updatePlanetHUD(animatePulse = true) {
         hintEl.textContent = Nova.hint();
     } else if (Comet.hint()) {
         hintEl.textContent = Comet.hint();
+    } else if (Solar.on) {
+        hintEl.textContent = Solar.hint(touch);
+    } else if (Solar.soon) {
+        hintEl.textContent = T('Cho nổ thêm lần nữa sẽ ra Hệ Mặt Trời thật', 'One more explosion makes the real Solar System');
     } else if (touch) {
         hintEl.textContent = T(`Giữ màn hình để hút ${planets.length} hành tinh • Hoặc kéo từng cái`, `Hold to pull in all ${planets.length} planets • Or drag them`);
     } else {
@@ -770,8 +775,8 @@ function initPlanets(specs = firstSystem()) {
         planets.push({
             ...spec,
             angle,
-            baseSpeed: 0.0132 / Math.pow(spec.rFactor, 1.38),
-            ySpread: (Math.random() - 0.5) * 0.14,
+            baseSpeed: spec.real ? 0 : 0.0132 / Math.pow(spec.rFactor, 1.38),      // Hệ Mặt Trời thật thì solar.js đặt vị trí
+            ySpread: spec.real ? 0 : (Math.random() - 0.5) * 0.14,
             spinOffset: Math.random() * 256,
             ringAngle: Math.random() * Math.PI * 2,
             formAt: null,   // khác null: còn là mảnh vụn, xem nova.js
@@ -815,6 +820,7 @@ function spawnSparks(x, y, count, towardCenter, speedBoost, colorA, colorB) {
 const PULL_SPEED = 1.25, PULL_EDGE = 1.5;   // số bán kính hố đen mỗi giây (ở quỹ đạo 1), và quỹ đạo thấp nhất trước khi rơi hẳn
 function pullPlanet(p, dt) {
     if (surge < 0.2) return;
+    if (p.real) { Solar.pull(p, dt); return; }
     const force = (surge - 0.2) / 0.8;
     p.rFactor = Math.max(PULL_EDGE, p.rFactor - PULL_SPEED * force * dt / p.rFactor);
     p.baseSpeed = 0.0132 / Math.pow(p.rFactor, 1.38);
@@ -899,6 +905,7 @@ function handlePointerDown(clientX, clientY) {
         mouse.down = false;
     } else {
         mouse.down = true;
+        if (Solar.on) hoveredPlanet = null;     // chạm ra ngoài thì đóng thẻ thông tin
     }
 }
 
@@ -924,6 +931,8 @@ function handlePointerUp() {
 
         if (dist < currentR * 1.62 || (dist < currentR * 2.55 && inwardSpeed > 7.5)) {
             startConsumption(p);
+        } else if (p.real) {
+            Solar.drop(p);
         } else {
             // Re-inject cleanly into a new 3D orbit matching the release point
             const roll = currentTilt + mouse.x * 0.04;
@@ -1030,12 +1039,12 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     if (tex) {
         // Tilt planet axial angle slightly with system roll
         fxCtx.save();
-        fxCtx.rotate(roll * 0.65);
+        fxCtx.rotate(roll * 0.65 - (p.tilt || 0) * Math.PI / 180);
         const drawW = rad * 4;
         const drawH = rad * 2;
         const shiftX = -((p.spinOffset / 256) * drawW);
         fxCtx.drawImage(tex, shiftX - rad, -rad, drawW, drawH);
-        fxCtx.drawImage(tex, shiftX + drawW - rad, -rad, drawW, drawH);
+        fxCtx.drawImage(tex, shiftX + drawW - rad - 0.5, -rad, drawW, drawH);     // chồng nhau nửa điểm ảnh cho khỏi hở đường nối
         fxCtx.restore();
     }
 
@@ -1118,7 +1127,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
         fxCtx.font = '600 10px "JetBrains Mono", monospace';
         fxCtx.textAlign = 'center';
         fxCtx.fillStyle = '#ffffff';
-        if (!p.fact) fxCtx.fillText(T(...p.name) + (Ship.on ? '' : ' • ' + T('Kéo vào hố đen', 'Drag into the black hole')), 0, -retR - 8);
+        if (!p.fact && !p.real) fxCtx.fillText(T(...p.name) + (Ship.on ? '' : ' • ' + T('Kéo vào hố đen', 'Drag into the black hole')), 0, -retR - 8);
     }
 
     fxCtx.restore();
@@ -1186,6 +1195,7 @@ function animate(now = 0) {
     time += 0.016;
     const saying = Nova.hint() + Comet.hint();
     Nova.step(dt);
+    Solar.step(dt);
     Comet.step(dt);
     Ship.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
@@ -1209,10 +1219,12 @@ function animate(now = 0) {
     const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
     const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const orbitR = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);   // cỡ bình thường, quỹ đạo tính theo cỡ này
-    const R = orbitR * (charge ? charge.scale : 1);
+    const real = Solar.view;     // 0 = cảnh hố đen, 1 = Hệ Mặt Trời thật: nhìn từ cao hơn, không phối cảnh để kích thước đúng tỉ lệ
+    const R = orbitR * (charge ? charge.scale : 1) * (1 + (Solar.SUN - 1) * real);
     const pitch = Math.max(0.13, Math.min(0.28, 0.185 + mouse.y * 0.055));
-    const planetPitch = Math.max(0.22, Math.min(0.38, pitch * 1.44));
-    const roll = currentTilt + mouse.x * 0.04;
+    const flat = Math.max(0.22, Math.min(0.38, pitch * 1.44));
+    const planetPitch = flat + (Solar.pitch + mouse.y * 0.05 - flat) * real;
+    const roll = (currentTilt + mouse.x * 0.04) * (1 - real);
 
     currentCx = cx;
     currentCy = cy;
@@ -1220,7 +1232,7 @@ function animate(now = 0) {
     currentPitch = pitch;
     currentPlanetPitch = planetPitch;
 
-    const pal = getThemeColors();
+    const pal = Solar.on ? Solar.LIGHT : getThemeColors();
 
     // ------------------------------------------------------------------
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
@@ -1242,6 +1254,7 @@ function animate(now = 0) {
         gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
         gl.uniform1f(uniforms.uTheme, currentTheme);
         gl.uniform3f(uniforms.uWave, ...Nova.wave());
+        gl.uniform3f(uniforms.uSun, Solar.on ? 1 : 0, charge ? charge.sun : 1, planetPitch);
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1249,7 +1262,8 @@ function animate(now = 0) {
         fxCtx.clearRect(0, 0, width, height);
     } else {
         fxCtx.clearRect(0, 0, width, height);
-        drawFallbackBlackHole(cx, cy, R, pal, roll);
+        if (Solar.on) Solar.drawSun(fxCtx, cx, cy, R);
+        else drawFallbackBlackHole(cx, cy, R, pal, roll);
     }
 
     // ------------------------------------------------------------------
@@ -1277,7 +1291,7 @@ function animate(now = 0) {
         if (p.state === 'consumed') continue;
 
         // Continuous axial rotation
-        p.spinOffset = (p.spinOffset + p.spinSpeed * (1 + surge * 1.6 + p.heat * 2.5)) % 256;
+        p.spinOffset = (p.spinOffset + p.spinSpeed * (1 + surge * 1.6 + p.heat * 2.5) + 256) % 256;
 
         if (p.hasRings) {
             p.ringAngle = (p.ringAngle + 0.016 * (1 + surge * 2.2 + p.heat * 2.8)) % (Math.PI * 2);
@@ -1296,12 +1310,13 @@ function animate(now = 0) {
             const z1 = z0;
             const x2 = x0 * cosR - y1 * sinR;
             const y2 = x0 * sinR + y1 * cosR;
-            const sc = fov / (fov + z1);
+            const sc = fov / (fov + z1 * (1 - real));
 
             p.sx = cx + x2 * sc;
             p.sy = cy + y2 * sc;
             p.depthZ = z1;
             p.scale = sc;
+            if (p.real) Solar.home(p, dt);
             p.heat += (p.molten - p.heat) * 0.1;
             p.stretch += (1 - p.stretch) * 0.1;
             if (surgeTarget) pullPlanet(p, dt);
@@ -1408,18 +1423,19 @@ function animate(now = 0) {
             if (p.state !== 'orbiting') continue;
 
             const isHighlighted = (p === hoveredPlanet);
-            const rOrb = orbitR * p.rFactor * (1 - surge * 0.05);
+            const reach = orbitR * (1 - surge * 0.05);
             const y0 = p.ySpread * orbitR;
 
             fxCtx.beginPath();
             for (let s = 0; s <= steps; s++) {
                 const a = startAng + ((endAng - startAng) * s) / steps;
+                const rOrb = reach * (p.real ? Solar.orbit(p, a) : p.rFactor);
                 const x0 = Math.cos(a) * rOrb;
                 const z0 = Math.sin(a) * rOrb;
                 const y1 = y0 - z0 * planetPitch;
                 const x2 = x0 * cosR - y1 * sinR;
                 const y2 = x0 * sinR + y1 * cosR;
-                const sc = fov / (fov + z0);
+                const sc = fov / (fov + z0 * (1 - real));
                 const px = cx + x2 * sc;
                 const py = cy + y2 * sc;
                 if (s === 0) fxCtx.moveTo(px, py);
@@ -1429,6 +1445,9 @@ function animate(now = 0) {
             if (isHighlighted) {
                 fxCtx.strokeStyle = `rgba(${pal.mid[0]}, ${pal.mid[1]}, ${pal.mid[2]}, ${isBackHalf ? 0.18 : 0.34})`;
                 fxCtx.lineWidth = 1.25;
+            } else if (p.real) {
+                fxCtx.strokeStyle = 'rgba(190, 210, 240, 0.17)';
+                fxCtx.lineWidth = 0.85;
             } else {
                 fxCtx.strokeStyle = isBackHalf
                     ? 'rgba(255, 255, 255, 0.032)'
@@ -1473,7 +1492,7 @@ function animate(now = 0) {
         fxCtx.restore();
 
         // Subtle Photon-Ring light wrap along the eclipsed edge
-        if (distToCenter - maxExtent < R * 1.06) {
+        if (!p.real && distToCenter - maxExtent < R * 1.06) {
             const edgeAng = Math.atan2(p.sy - cy, p.sx - cx);
             const span = Math.min(0.55, (maxExtent * 0.95) / Math.max(1, R));
             fxCtx.save();
@@ -1503,6 +1522,7 @@ function animate(now = 0) {
     Comet.drawSeeds(fxCtx, cx, cy, R);
     Comet.draw(fxCtx);
     Exo.labels(fxCtx, dt);
+    Solar.labels(fxCtx, cx, cy, R, pal);
     const [rippleX, rippleY] = Nova.ripple(Ship.state.x, Ship.state.y);
     fxCtx.save();
     fxCtx.translate(rippleX, rippleY);
@@ -1585,7 +1605,7 @@ glCanvas.addEventListener('webglcontextrestored', () => location.reload());
 {
     webglReady = initWebGL();
     resizeCanvases();
-    initPlanets();
+    initPlanets(location.hash === '#he-mat-troi' ? Solar.show() : undefined);
     // Link cũ của các cảnh khác thì bỏ phần sau dấu #
     if (/^#(battleworld|ho-den)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     applyLanguage();

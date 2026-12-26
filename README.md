@@ -6,6 +6,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
 - `nova.js`: đoạn kết khi hố đen nuốt đủ các hành tinh: hút ngược, nổ, hố đen sinh lại từ một xoáy khí (hàm `whirl` trong shader ở `index.html`), sóng hấp dẫn làm nền sao và chữ gợn theo (`WAVE`), mảnh vụn va nhau thành hệ mới. Các mốc thời gian nằm ở đầu file.
 - `comet.js`: sao chổi bay ngang, chụp rồi ném vào hố đen để hệ sau có thêm hành tinh hiếm (ba loại, danh sách `RARES`).
+- `solar.js`: cứ lần nổ thứ ba thì ra Hệ Mặt Trời thật. Vị trí 8 hành tinh tính theo ngày từ số liệu quỹ đạo NASA JPL, kích thước đúng tỉ lệ với nhau; khoảng cách theo thang logarit và Mặt Trời vẽ nhỏ lại cho vừa màn hình. Mở thẳng bằng `/#he-mat-troi`. Đổi số lần nổ ở `EVERY`.
 - `exo.js`: hành tinh lạ có thật ngoài hệ Mặt Trời, mỗi hệ một cái (danh sách `EXOS`, kèm nguồn NASA).
 - `ship.js`: tàu vũ trụ đậu cạnh hố đen, bấm vào để lái.
 - `run.js`: trò né chướng ngại vật khi lái tàu vào hố đen. Độ khó chỉnh ở `hard`, `spawn` và `step`.

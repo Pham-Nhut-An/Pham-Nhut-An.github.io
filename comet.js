@@ -46,7 +46,7 @@ const Comet = (() => {
     function step(dt) {
         spin += dt;
         if (!c) {
-            if (!Nova.active && free().length && remainingPlanets > 0 && (wait -= dt) <= 0) launch();
+            if (!Nova.active && !Solar.on && free().length && remainingPlanets > 0 && (wait -= dt) <= 0) launch();
             return;
         }
         c.age += dt;
