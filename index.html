@@ -41,13 +41,13 @@
     <script defer src="library.js?v=3"></script>
     <script defer src="music.js?v=7"></script>
     <script defer src="sfx.js?v=8"></script>
-    <script defer src="nova.js?v=4"></script>
+    <script defer src="nova.js?v=5"></script>
     <script defer src="comet.js?v=2"></script>
     <script defer src="exo.js?v=1"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=2"></script>
     <script defer src="hand.js?v=1"></script>
-    <script defer src="main.js?v=11"></script>
+    <script defer src="main.js?v=12"></script>
 
     <style>
         :root {
@@ -679,6 +679,7 @@
         uniform float uSurge;  // 0.0 -> 1.0 đang nhấn giữ
         uniform float uFlare;  // 0.0 -> 1.0 Planet consumption energy flare
         uniform float uTheme;  // 0.0 = Gargantua Amber, 1.0 = Singularity Cyan
+        uniform vec3 uWave;    // Sóng hấp dẫn sau vụ nổ (nova.js): bán kính, biên độ, bước sóng; tính theo cạnh ngắn màn hình
         uniform vec4 uBirth;   // Lúc hố đen sinh lại (nova.js): độ nghiêng của đĩa, độ sáng, bán kính và góc quay của xoáy khí. Bình thường là 1, 0, 1, 0
 
         mat2 rot2d(float a) {
@@ -809,6 +810,15 @@
             vec2 uv = (gl_FragCoord.xy - uCenter) / minDim;
             float R = uRadius / minDim;
 
+            // Sóng đi tới đâu thì không gian ở đó co giãn tới đó (công thức giống ripple trong nova.js)
+            float glint = 0.0;
+            if (uWave.y > 0.0) {
+                float d = length(uv), q = (d - uWave.x) / uWave.z;
+                float crest = (q > 0.0 ? exp(-q * q * 5.0) : exp(q * 0.8)) * uWave.y / (1.0 + d * 1.2) * smoothstep(0.06, 0.32, d);     // chừa tâm ra để hố đen không bị méo
+                uv += uv / max(d, 0.001) * sin(q * 6.2832) * crest;
+                glint = max(0.0, cos(q * 6.2832)) * crest;
+            }
+
             // Roll coordinates by uTilt + subtle mouse X parallax
             // Note: WebGL Y is up, Canvas2D Y is down -> negate roll angle for exact sync
             float roll = -(uTilt + uMouse.x * 0.04);
@@ -892,6 +902,8 @@
             float horizStreak = lie * lie * lie * exp(-abs(p.y) / (R * 0.14)) * exp(-abs(p.x) / (R * 3.2)) * (0.16 + uSurge * 0.12 + uFlare * 0.35);
             float radialBloom = exp(-r / (R * 1.95)) * (0.14 + uSurge * 0.09 + uFlare * 0.32) * smoothstep(R * 0.85, R * 1.4, r);
             col += plasmaPalette(0.68, uTheme) * (horizStreak + radialBloom);
+
+            col += plasmaPalette(0.55, uTheme) * glint * 2.6;
 
             // Subtle ACES-style filmic tone mapping for crisp highlights without clipping
             col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);

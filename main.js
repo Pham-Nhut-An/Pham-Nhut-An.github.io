@@ -207,7 +207,8 @@ function initWebGL() {
             uSurge: gl.getUniformLocation(glProgram, 'uSurge'),
             uFlare: gl.getUniformLocation(glProgram, 'uFlare'),
             uTheme: gl.getUniformLocation(glProgram, 'uTheme'),
-            uBirth: gl.getUniformLocation(glProgram, 'uBirth')
+            uBirth: gl.getUniformLocation(glProgram, 'uBirth'),
+            uWave: gl.getUniformLocation(glProgram, 'uWave')
         };
 
         return true;
@@ -1225,6 +1226,7 @@ function animate(now = 0) {
         gl.uniform1f(uniforms.uSurge, charge ? charge.surge : surge);
         gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
         gl.uniform1f(uniforms.uTheme, currentTheme);
+        gl.uniform3f(uniforms.uWave, ...Nova.wave());
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1486,7 +1488,11 @@ function animate(now = 0) {
     Comet.drawSeeds(fxCtx, cx, cy, R);
     Comet.draw(fxCtx);
     Exo.labels(fxCtx, dt);
+    const [rippleX, rippleY] = Nova.ripple(Ship.state.x, Ship.state.y);
+    fxCtx.save();
+    fxCtx.translate(rippleX, rippleY);
     Ship.draw(fxCtx);
+    fxCtx.restore();
 
     // 5. Render Planet-Specific Plasma & Debris Sparks
     fxCtx.save();

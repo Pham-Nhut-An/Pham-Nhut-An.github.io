@@ -7,10 +7,11 @@ const Nova = (() => {
     const GATHER = 4.5, STAGGER = 0.4;              // mảnh vụn bắt đầu tìm nhau; hành tinh sau trễ hơn hành tinh trước
     const ROUNDS = [1.15, 0.95, 0.8, 0.65];         // thời gian mỗi vòng ghép đôi: 16 mảnh, 8, 4, 2, rồi thành hành tinh
     const BORN = BANG + 0.4, LAY = 5.3, LIT = 7.3;  // hố đen mới: xoáy khí mở ra từ một chấm, đĩa ngả xuống, vành sáng bừng lên
+    const WAVE = { start: BANG + 0.12, last: 3.4, size: 0.055, length: 0.42 };  // sóng hấp dẫn: size là độ méo, length là bước sóng
     const COOL = 3.2, LEAVES = 1 << ROUNDS.length;
     const FORM = GATHER + ROUNDS.reduce((a, b) => a + b, 0);
 
-    let t = -1, flash = 0, end = 0, streams = [], groups = [];
+    let t = -1, flash = 0, end = 0, streams = [], groups = [], afloat = null;
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -52,6 +53,62 @@ const Nova = (() => {
         });
         streams = [];
         updatePlanetHUD(false);
+        float();
+    }
+
+    // Sóng hấp dẫn: [bán kính, biên độ, bước sóng], tính theo cạnh ngắn màn hình
+    function wave() {
+        const age = t - WAVE.start;
+        if (t < 0 || age <= 0 || age >= WAVE.last) return [0, 0, 1];
+        const pace = Math.max(1, 0.62 * Math.max(width, height) / Math.min(width, height));
+        return [age * pace * 0.8, WAVE.size * Math.exp(-age * 0.55) * (1 - smooth(WAVE.last - 1.1, WAVE.last, age)), WAVE.length];
+    }
+
+    // Một điểm trên màn hình bị sóng đẩy đi bao nhiêu
+    function ripple(x, y) {
+        const [front, size, length] = wave();
+        if (!size) return [0, 0];
+        const unit = Math.min(width, height), dx = x - currentCx, dy = y - currentCy, d = Math.max(1, Math.hypot(dx, dy)), q = (d / unit - front) / length;
+        const push = -Math.sin(q * Math.PI * 2) * (q > 0 ? Math.exp(-q * q * 5) : Math.exp(q * 0.8)) * size / (1 + d / unit * 1.2) * smooth(0.06, 0.32, d / unit) * unit;
+        return [dx / d * push, dy / d * push];
+    }
+
+    // Tách tên thành từng chữ cái, dòng giới thiệu thành từng từ, để mỗi phần gợn riêng; sóng qua thì trả lại như cũ
+    function float() {
+        settle();
+        const split = (el, by) => {
+            const text = el.textContent.trim().replace(/\s+/g, ' ');
+            el.setAttribute('aria-label', text);
+            el.replaceChildren(...text.split(by).map(part => {
+                if (!part.trim()) return part;
+                const span = document.createElement('span');
+                span.style.display = 'inline-block';
+                span.textContent = part;
+                return span;
+            }));
+            return { el, text, parts: [...el.children] };
+        };
+        const words = [split(document.querySelector('footer h1'), ''), split(document.querySelector('footer p'), /( )/)];
+        const parts = [...words.flatMap(w => w.parts), ...document.querySelectorAll('header .glass-pill, footer .glass-pill, footer .accent-text')].filter(el => !el.closest('[hidden]') && el.offsetWidth);
+        afloat = { words, parts: parts.map(el => { const b = el.getBoundingClientRect(); return { el, x: b.x + b.width / 2, y: b.y + b.height / 2 }; }) };
+    }
+    function settle() {
+        if (!afloat) return;
+        for (const { el } of afloat.parts) el.style.translate = el.style.rotate = '';
+        for (const { el, text, parts } of afloat.words) {
+            if (parts[0].parentNode === el) el.textContent = text;     // đổi ngôn ngữ giữa chừng thì chữ đã được thay rồi
+            el.removeAttribute('aria-label');
+        }
+        afloat = null;
+    }
+    function sway() {
+        if (!afloat) return;
+        if (t < 0 || t > WAVE.start + WAVE.last) { settle(); return; }
+        for (const { el, x, y } of afloat.parts) {
+            const [dx, dy] = ripple(x, y);
+            el.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
+            if (el.offsetWidth < 90) el.style.rotate = `${(dx * 0.5).toFixed(2)}deg`;
+        }
     }
 
     // Cây ghép đôi: tầng 0 là 16 mảnh nhỏ, hai mảnh kề nhau đâm vào nhau thành một mảnh ở tầng trên
@@ -102,6 +159,7 @@ const Nova = (() => {
         const before = t;
         t += dt;
         if (before < BANG && t >= BANG) bang();
+        sway();
         if (before < BORN && t >= BORN) Sfx.play('pull');
         if (before < LIT && t >= LIT) {
             flare = 1.5;
@@ -291,5 +349,5 @@ const Nova = (() => {
         return T('Mảnh vụn va vào nhau thành hành tinh mới…', 'Debris collides and builds new planets…');
     }
 
-    return { start, step, state, cool, hint, drawUnder, drawRubble, drawMolten, drawOver, BANG, GATHER, get active() { return t >= 0; }, get time() { return t; } };
+    return { start, step, state, wave, ripple, cool, hint, drawUnder, drawRubble, drawMolten, drawOver, BANG, GATHER, get active() { return t >= 0; }, get time() { return t; } };
 })();
