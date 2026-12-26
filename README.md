@@ -7,6 +7,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `nova.js`: đoạn kết khi hố đen nuốt đủ các hành tinh: hút ngược, nổ, hố đen sinh lại từ một xoáy khí (hàm `whirl` trong shader ở `index.html`), sóng hấp dẫn làm nền sao và chữ gợn theo (`WAVE`), mảnh vụn va nhau thành hệ mới. Các mốc thời gian nằm ở đầu file.
 - `comet.js`: sao chổi bay ngang, chụp rồi ném vào hố đen để hệ sau có thêm hành tinh hiếm (ba loại, danh sách `RARES`).
 - `solar.js`: cứ lần nổ thứ ba thì ra Hệ Mặt Trời thật. Vị trí 8 hành tinh tính theo ngày từ số liệu quỹ đạo NASA JPL, kích thước đúng tỉ lệ với nhau; khoảng cách theo thang logarit và Mặt Trời vẽ nhỏ lại cho vừa màn hình. Mở thẳng bằng `/#he-mat-troi` hoặc bấm ô đếm hành tinh trên menu (nút ẩn). Có hai chế độ: Hôm nay và Ngày trôi. Đổi số lần nổ ở `EVERY`.
+- `globe.js` + `globe/`: bấm vào một hành tinh trong Hệ Mặt Trời để phóng to. Hành tinh quay theo giờ thật, ngày và đêm thật, kèm 20 vệ tinh lớn (hướng và kích thước thật theo NASA JPL Horizons, khoảng cách thu gọn). Ảnh trong `globe/` chỉ tải khi bấm vào Trái Đất.
 - `exo.js`: hành tinh lạ có thật ngoài hệ Mặt Trời, mỗi hệ một cái (danh sách `EXOS`, kèm nguồn NASA).
 - `ship.js`: tàu vũ trụ đậu cạnh hố đen, bấm vào để lái.
 - `run.js`: trò né chướng ngại vật khi lái tàu vào hố đen. Độ khó chỉnh ở `hard`, `spawn` và `step`.
@@ -59,4 +60,4 @@ Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin ch�
 
 *English: free to reuse and adapt under CC BY 4.0. Please credit Phạm Nhựt An with a visible link to jardani-pham.work, and say if you changed anything.*
 
-Không thuộc giấy phép này: phông chữ trong `fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), MediaPipe trong `hand/` (của Google, Apache 2.0, xem `hand/LICENSE-mediapipe.txt`; trừ `worker.js`), ảnh Trái Đất `earth.jpg` (ảnh gốc của NASA, lấy qua gói three-globe), và tên phim, thương hiệu của các hãng được nhắc tới.
+Không thuộc giấy phép này: phông chữ trong `fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), MediaPipe trong `hand/` (của Google, Apache 2.0, xem `hand/LICENSE-mediapipe.txt`; trừ `worker.js`), ảnh Trái Đất và Mặt Trăng trong `globe/` (ảnh gốc của NASA, lấy qua three-globe, globe.gl và three.js), và tên phim, thương hiệu của các hãng được nhắc tới.

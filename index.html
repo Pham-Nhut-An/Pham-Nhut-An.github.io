@@ -44,11 +44,12 @@
     <script defer src="nova.js?v=6"></script>
     <script defer src="comet.js?v=3"></script>
     <script defer src="exo.js?v=1"></script>
-    <script defer src="solar.js?v=4"></script>
+    <script defer src="solar.js?v=5"></script>
+    <script defer src="globe.js?v=1"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=3"></script>
     <script defer src="hand.js?v=2"></script>
-    <script defer src="main.js?v=15"></script>
+    <script defer src="main.js?v=16"></script>
 
     <style>
         :root {
@@ -449,6 +450,7 @@
                 <button id="sfx-btn" data-act="Sfx.toggle" aria-pressed="false" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Bật tiếng</button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
+                <button data-act="Globe.close" hidden data-en="Zoom out" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Thu nhỏ</button>
             </div>
 
             <!-- Subtle Bottom Interaction Hint -->
@@ -862,7 +864,9 @@
             if (uSun.x > 0.5) {
                 vec3 sky = starfield(uv, length(uv), 0.0001, uTime);
                 if (uBirth.y > 0.0) sky += whirl(vec2(uv.x, uv.y / uSun.z), uBirth.z / minDim, R) * uBirth.y;
-                sky += sun(uv, R, uSun.y) + plasmaPalette(0.55, 0.0) * glint * 2.6;
+                float far = clamp((uSun.x - 0.6) / 0.4, 0.0, 1.0);      // phóng to hành tinh (globe.js) thì Mặt Trời mờ đi
+                if (far > 0.0) sky += sun(uv, R, uSun.y) * far;
+                sky += plasmaPalette(0.55, 0.0) * glint * 2.6;
                 sky = (sky * (2.51 * sky + 0.03)) / (sky * (2.43 * sky + 0.59) + 0.14);
                 gl_FragColor = vec4(pow(clamp(sky, 0.0, 1.0), vec3(0.95)), 1.0);
                 return;

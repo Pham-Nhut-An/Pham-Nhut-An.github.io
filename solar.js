@@ -1,14 +1,14 @@
 /* Hệ Mặt Trời thật: cứ lần nổ thứ ba (EVERY) thì mảnh vụn thành Mặt Trời và 8 hành tinh ngoài đời, thay cho hệ ngẫu nhiên.
    - Vị trí: tính từ số liệu quỹ đạo của NASA JPL (ORBITS) cho đúng ngày đang hiện trên màn hình, nhìn từ phía bắc xuống.
    - Kích thước: tám hành tinh đúng tỉ lệ với nhau. Khoảng cách xếp theo thang logarit và Mặt Trời vẽ nhỏ lại, nếu không thì
-     chẳng màn hình nào chứa nổi. Hành tinh quá nhỏ thì trỏ hoặc chạm vào để xem phóng to.
+     chẳng màn hình nào chứa nổi. Hành tinh quá nhỏ thì trỏ vào để xem thẻ thông tin, bấm vào để phóng to (globe.js).
    Mở thẳng cảnh này: thêm #he-mat-troi vào sau địa chỉ trang, hoặc bấm ô đếm hành tinh trên thanh menu (nút ẩn), bấm lần nữa thì về hố đen.
    Hai chế độ: Hôm nay (hành tinh đứng đúng chỗ của lúc này) và Ngày trôi (mỗi giây là một ngày, hành tinh tự quay đúng nhịp thật).
    nova.js gọi next lúc nổ; main.js gọi step, place, orbit, pull, home, drawSun, labels. Mặt Trời nằm trong shader (hàm sun ở index.html).
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Solar = (() => {
     const EVERY = 3;
-    const PACE = 1;             // chế độ Ngày trôi: số ngày mỗi giây
+    const PACE = 1, NEARBY = 1 / 24;       // chế độ Ngày trôi: số ngày mỗi giây; đang phóng to một hành tinh thì mỗi giây là một giờ
     const SWAP = 0.9;           // giây chuyển cảnh khi bấm nút ẩn
     const SUN = 0.5;            // bán kính Mặt Trời so với hố đen
     const LIGHT = { core: [255, 246, 226], mid: [255, 206, 138] };
@@ -114,6 +114,7 @@ const Solar = (() => {
     function change() {
         draggedPlanet = hoveredPlanet = null;
         mouse.down = false;
+        Globe.close(true);
         if (on) { on = false; view = 0; initPlanets(); } else initPlanets(show());
         flare = 1.4;
         for (let i = 0; i < 3; i++) shockwaves.push({ x: currentCx, y: currentCy, r: 10, maxR: Math.max(width, height) * (0.3 + i * 0.18), alpha: 0.7, color: [255, 206, 140] });
@@ -145,13 +146,14 @@ const Solar = (() => {
             el.style.borderColor = active ? 'rgba(255, 190, 110, 0.75)' : '';
         }
     }
+    const pace = () => (Globe.on ? NEARBY : PACE);
     function tick(dt) {
         const run = mode === 'run' && !Nova.active && remainingPlanets > 0;
         rush = clamp01(rush + (run ? dt : -dt) / 2.5);
-        if (run && !mouse.down) ahead += dt * DAY * PACE * smooth(0, 1, rush);
+        if (run && !mouse.down) ahead += dt * DAY * pace() * smooth(0, 1, rush);
         else if (mode === 'today' && ahead) {       // tua ngược về hôm nay
             const move = Math.min(ahead * 2.5, Math.max(150 * DAY, back / 4)) * dt;
-            ahead = ahead < DAY / 48 ? 0 : ahead - move;
+            ahead = ahead < 4000 ? 0 : ahead - move;
         }
         clock = Date.now() + ahead;
         if (clock > Date.UTC(2050, 0, 1)) setMode('today');         // số liệu ORBITS chỉ đúng tới năm 2050
@@ -179,7 +181,7 @@ const Solar = (() => {
             p.path = elements(p.type, clock);
             if (!pulling) { p.sink *= Math.pow(0.12, dt); p.twist *= Math.pow(0.12, dt); }      // thả tay thì trôi về đúng chỗ
             p.au = au;
-            p.spinSpeed = mix(p.drift, -256 * PACE * dt / p.spin, smooth(0, 1, rush));     // hôm nay thì quay chậm cho đẹp
+            p.spinSpeed = mix(p.drift, -256 * pace() * dt / p.spin, smooth(0, 1, rush));     // hôm nay thì quay chậm cho đẹp
             p.angle = lon + p.twist;
             p.rFactor = Math.max(0.1, spread(au) - p.sink);
             // Lúc mới thành còn phồng lên vì nóng, nguội thì co về đúng cỡ
@@ -252,8 +254,8 @@ const Solar = (() => {
     const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
 
     // Tên cạnh từng hành tinh, chọn chỗ không đè lên nhau; trên cùng là ngày của vị trí đang vẽ
-    function labels(c, cx, cy, R, pal) {
-        if (!on || !planets.length || !planets[0].real) return;
+    function labels(c, cx, cy, R, pal, planetPitch) {
+        if (!on || !planets.length || !planets[0].real || Globe.full) return;
         const shown = planets.filter(p => !p.formAt && (p.state === 'orbiting' || p.state === 'dragging'));
         c.save();
         c.textAlign = 'center';
@@ -264,6 +266,7 @@ const Solar = (() => {
         const cost = b => taken.reduce((s, t) => s + Math.max(0, Math.min(b[2], t[2]) - Math.max(b[0], t[0])) * Math.max(0, Math.min(b[3], t[3]) - Math.max(b[1], t[1])), 0)
             + (b[0] < 4 || b[2] > width - 4 ? 400 : 0);
         for (const p of shown) {
+            Globe.dots(c, p, planetPitch, clock, Math.min(1, (p.seen || 0) * (1 - p.molten)));
             const text = T(...p.name), w = c.measureText(text).width / 2 + 3, r = p.radius * p.scale, gap = r * (p.hasRings ? 1.5 : 1) + 11, side = r * (p.hasRings ? 2.4 : 1) + w + 5;
             const spots = [[0, gap], [0, -gap], [side, 0], [-side, 0], [side * 0.8, gap], [-side * 0.8, gap], [side * 0.8, -gap], [-side * 0.8, -gap]];
             const area = ([dx, dy]) => [p.sx + dx - w, p.sy + dy - 6, p.sx + dx + w, p.sy + dy + 6];
@@ -299,7 +302,7 @@ const Solar = (() => {
         }
         c.restore();
         const p = hoveredPlanet;
-        if (p && p.real && shown.includes(p) && p !== draggedPlanet && !p.away) card(c, p, cx, cy, pal, taken);
+        if (p && p.real && !Globe.k && shown.includes(p) && p !== draggedPlanet && !p.away) card(c, p, cx, cy, pal, taken);
     }
 
     // Thẻ phóng to: hành tinh vẽ lớn kèm số liệu
@@ -331,11 +334,11 @@ const Solar = (() => {
     }
     const R0 = () => currentR || 50;
 
-    const hint = touch => touch ? T('Chạm hành tinh để xem • Giữ để hút vào Mặt Trời', 'Tap a planet to look • Hold to pull them in')
-        : T('Trỏ vào hành tinh để xem kỹ • Giữ chuột: hút hết vào Mặt Trời để nổ tiếp', 'Point at a planet for a closer look • Hold: pull them all into the Sun');
+    const hint = touch => touch ? T('Chạm hành tinh để phóng to • Giữ để hút hết', 'Tap a planet to zoom in • Hold to pull all')
+        : T('Bấm vào hành tinh để phóng to • Giữ chuột: hút hết vào Mặt Trời để nổ tiếp', 'Click a planet to zoom in • Hold: pull them all into the Sun');
 
     return {
         next, show, step, toggle, setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, SUN, LIGHT,
-        get on() { return on; }, get view() { return view; }, get pitch() { return fit.pitch; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
+        get on() { return on; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
     };
 })();

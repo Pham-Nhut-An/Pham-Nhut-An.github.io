@@ -242,13 +242,14 @@ function resizeCanvases() {
 // ======================================================================
 const planetTextures = {};
 
-function createPlanetTexture(type) {
+function createPlanetTexture(type, fine = 1) {      // fine: vẽ nét hơn mấy lần, dùng khi phóng to
     const texW = 256;
     const texH = 128;
     const c = document.createElement('canvas');
-    c.width = texW;
-    c.height = texH;
+    c.width = texW * fine;
+    c.height = texH * fine;
     const ctx = c.getContext('2d');
+    ctx.scale(fine, fine);
 
     // Helper for wrap-around strokes/blobs so texture loops seamlessly
     function wrapCircle(x, y, rx, ry, color, alpha = 1) {
@@ -730,7 +731,7 @@ function updatePlanetHUD(animatePulse = true) {
     } else if (Comet.hint()) {
         hintEl.textContent = Comet.hint();
     } else if (Solar.on) {
-        hintEl.textContent = Solar.hint(touch);
+        hintEl.textContent = Globe.on ? Globe.hint : Solar.hint(touch);
     } else if (Solar.soon) {
         hintEl.textContent = T('Cho nổ thêm lần nữa sẽ ra Hệ Mặt Trời thật', 'One more explosion makes the real Solar System');
     } else if (touch) {
@@ -865,6 +866,7 @@ function findHitPlanet(px, py) {
 // ======================================================================
 function handlePointerMove(clientX, clientY) {
     if (Ship.on) { fxCanvas.style.cursor = Run.active ? 'none' : 'crosshair'; Ship.point(clientX, clientY); return; }
+    if (Globe.on) { Globe.drag(clientX, clientY); return; }
     pointer.vx = clientX - pointer.x;
     pointer.vy = clientY - pointer.y;
     pointer.prevX = pointer.x;
@@ -886,6 +888,7 @@ function handlePointerMove(clientX, clientY) {
 
 function handlePointerDown(clientX, clientY) {
     if (Ship.on) { Ship.press(clientX, clientY); return; }
+    if (Globe.on) { Globe.press(clientX, clientY); return; }
     if (Ship.board(clientX, clientY)) return;
     pointer.x = pointer.prevX = clientX;
     pointer.y = pointer.prevY = clientY;
@@ -901,6 +904,7 @@ function handlePointerDown(clientX, clientY) {
         draggedPlanet = hit;
         hoveredPlanet = hit;
         hit.state = 'dragging';
+        pointer.down = [clientX, clientY, performance.now()];
         fxCanvas.style.cursor = 'grabbing';
         mouse.down = false;
     } else {
@@ -911,6 +915,7 @@ function handlePointerDown(clientX, clientY) {
 
 function handlePointerUp() {
     if (Ship.on) { Ship.lift(); return; }
+    if (Globe.on) { Globe.lift(); return; }
     if (Comet.held) {
         Comet.release();
         fxCanvas.style.cursor = 'default';
@@ -929,7 +934,11 @@ function handlePointerUp() {
         const toCenterY = -dy / Math.max(1, dist);
         const inwardSpeed = pointer.vx * toCenterX + pointer.vy * toCenterY;
 
-        if (dist < currentR * 1.62 || (dist < currentR * 2.55 && inwardSpeed > 7.5)) {
+        const [downX, downY, downAt] = pointer.down;
+        if (p.real && Math.hypot(pointer.x - downX, pointer.y - downY) < 8 && performance.now() - downAt < 500) {
+            Solar.drop(p);
+            Globe.open(p);      // bấm chứ không kéo thì phóng to hành tinh đó
+        } else if (dist < currentR * 1.62 || (dist < currentR * 2.55 && inwardSpeed > 7.5)) {
             startConsumption(p);
         } else if (p.real) {
             Solar.drop(p);
@@ -1196,6 +1205,7 @@ function animate(now = 0) {
     const saying = Nova.hint() + Comet.hint();
     Nova.step(dt);
     Solar.step(dt);
+    Globe.step(dt);
     Comet.step(dt);
     Ship.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
@@ -1238,14 +1248,15 @@ function animate(now = 0) {
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
     // ------------------------------------------------------------------
     // Hố đen là phần nặng nhất. Trên điện thoại nó vẽ lại cách khung, các hành tinh vẫn đủ 60 hình mỗi giây
-    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge ? 1 : 2;
+    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge || (Globe.k && !Globe.full) ? 1 : 2;
     if (webglReady && gl && ++holeAge < rest) {
         fxCtx.clearRect(0, 0, width, height);
     } else if (webglReady && gl) {
         holeAge = 0;
         gl.useProgram(glProgram);
         gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
-        gl.uniform2f(uniforms.uCenter, cx * glDpr, glCanvas.height - cy * glDpr);
+        const [glX, glY] = Globe.drift(cx, cy);
+        gl.uniform2f(uniforms.uCenter, glX * glDpr, glCanvas.height - glY * glDpr);
         gl.uniform1f(uniforms.uRadius, R * glDpr);
         gl.uniform1f(uniforms.uTime, time);
         gl.uniform1f(uniforms.uTilt, currentTilt);
@@ -1254,10 +1265,11 @@ function animate(now = 0) {
         gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
         gl.uniform1f(uniforms.uTheme, currentTheme);
         gl.uniform3f(uniforms.uWave, ...Nova.wave());
-        gl.uniform3f(uniforms.uSun, Solar.on ? 1 : 0, charge ? charge.sun : 1, planetPitch);
+        gl.uniform3f(uniforms.uSun, Solar.on ? 1 - 0.4 * Globe.k : 0, charge ? charge.sun : 1, planetPitch);
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        Globe.paint();
 
         fxCtx.clearRect(0, 0, width, height);
     } else {
@@ -1337,7 +1349,7 @@ function animate(now = 0) {
             }
 
             // Auto-capture if dragged directly inside Event Horizon rim
-            if (dist < R * 1.08) {
+            if (dist < R * 1.08 && !(p.real && Math.hypot(pointer.x - pointer.down[0], pointer.y - pointer.down[1]) < 8)) {
                 startConsumption(p);
             }
         } else if (p.state === 'consuming') {
@@ -1404,6 +1416,7 @@ function animate(now = 0) {
 
     // Helper to draw subtle 3D projected elliptical orbital guides
     function drawOrbitTracks(isBackHalf) {
+        if (Globe.full) return;
         fxCtx.save();
         if (charge) fxCtx.globalAlpha = charge.tracks;
         if (isBackHalf) {
@@ -1464,7 +1477,7 @@ function animate(now = 0) {
 
     // Depth-sort planets back-to-front for clean 3D layering
     const sortedPlanets = planets
-        .filter(p => p.state !== 'consumed' && !p.formAt)
+        .filter(p => p.state !== 'consumed' && !p.formAt && !Globe.full)
         .sort((a, b) => b.depthZ - a.depthZ);
 
     Nova.drawUnder(fxCtx, cx, cy);
@@ -1522,11 +1535,11 @@ function animate(now = 0) {
     Comet.drawSeeds(fxCtx, cx, cy, R);
     Comet.draw(fxCtx);
     Exo.labels(fxCtx, dt);
-    Solar.labels(fxCtx, cx, cy, R, pal);
+    Solar.labels(fxCtx, cx, cy, R, pal, planetPitch);
     const [rippleX, rippleY] = Nova.ripple(Ship.state.x, Ship.state.y);
     fxCtx.save();
     fxCtx.translate(rippleX, rippleY);
-    Ship.draw(fxCtx);
+    if (!Globe.full) Ship.draw(fxCtx);
     fxCtx.restore();
 
     // 5. Render Planet-Specific Plasma & Debris Sparks
@@ -1565,6 +1578,7 @@ function animate(now = 0) {
         fxCtx.stroke();
     }
     fxCtx.restore();
+    Globe.draw(fxCtx);
     Nova.drawOver(fxCtx, cx, cy);
     Solar.drawSwap(fxCtx, cx, cy);
 }
@@ -1581,6 +1595,7 @@ const ACTIONS = {
     'Sfx.toggle': () => Sfx.toggle(),
     'Solar.toggle': () => Solar.toggle(),
     'Solar.mode': name => Solar.setMode(name),
+    'Globe.close': () => Globe.close(),
     'Ship.leave': () => Ship.leave(),
     'Hand.toggle': () => Hand.toggle(),
     'Hand.start': () => Hand.start(),
