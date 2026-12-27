@@ -1620,6 +1620,7 @@ const ACTIONS = {
     'Solar.mode': name => Solar.setMode(name),
     'Globe.near': () => Globe.scale(2),
     'Globe.back': () => Globe.back(),
+    'Globe.toggleSats': () => Globe.toggleSats(),
     'Ship.leave': () => Ship.leave(),
     'Hand.toggle': () => Hand.toggle(),
     'Hand.start': () => Hand.start(),

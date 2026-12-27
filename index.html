@@ -4,7 +4,7 @@
     <!-- © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ -->
     <meta charset="UTF-8">
     <!-- Chỉ cho chạy script và mở khung của các nơi có tên ở đây. Thêm dịch vụ mới thì thêm địa chỉ của nó vào. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://www.googleapis.com/youtube/v3/ https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke https://www.youtube.com/oembed https://open.spotify.com/oembed https://soundcloud.com/oembed; frame-src https://www.youtube.com https://embed.music.apple.com https://open.spotify.com https://w.soundcloud.com https://zingmp3.vn https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://www.googleapis.com/youtube/v3/ https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke https://www.youtube.com/oembed https://open.spotify.com/oembed https://soundcloud.com/oembed https://raw.githubusercontent.com/Pham-Nhut-An/; frame-src https://www.youtube.com https://embed.music.apple.com https://open.spotify.com https://w.soundcloud.com https://zingmp3.vn https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'">
     <meta name="author" content="Phạm Nhựt An">
     <meta name="copyright" content="© 2026 Phạm Nhựt An, CC BY 4.0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -46,11 +46,11 @@
     <script defer src="comet.js?v=4"></script>
     <script defer src="exo.js?v=1"></script>
     <script defer src="solar.js?v=7"></script>
-    <script defer src="globe.js?v=6"></script>
+    <script defer src="globe.js?v=7"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=3"></script>
     <script defer src="hand.js?v=2"></script>
-    <script defer src="main.js?v=20"></script>
+    <script defer src="main.js?v=21"></script>
 
     <style>
         :root {
@@ -207,7 +207,8 @@
         .beat-keys button { flex: 1; height: 2.1rem; padding: 0 0.6rem; border-radius: 99px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); }
         .beat-keys button:hover { background: rgba(255, 255, 255, 0.15); } .beat-keys button[aria-pressed="true"] { background: var(--accent-primary); color: #020617; font-weight: 600; }
         #beat-note { font-size: 0.72rem; line-height: 1.45; color: #94a3b8; } #beat-note.bad { color: #fbbf77; }
-        #beat-btn[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); }
+        #beat-btn[aria-pressed="true"], #sats-btn[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); }
+        @media (max-width: 430px) { footer button[data-act^="Globe."], footer button[data-act^="Solar."] { padding-left: 0.5rem; padding-right: 0.5rem; margin: 0 -0.12rem; font-size: 0.68rem; } }
         .app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.7rem; color: #94a3b8; }
         .app-row a { padding: 0.35rem 0.65rem; border-radius: 99px; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); white-space: nowrap; } .app-row a:hover { background: rgba(255, 255, 255, 0.15); }
         #library .link-bar { margin: 0.2rem 0 0.1rem; } #library .link-bar span { margin-right: auto; }
@@ -468,6 +469,7 @@
                 <button id="beat-btn" data-act="Beat.toggle" aria-pressed="false" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Nhảy theo nhạc</button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
+                <button id="sats-btn" data-act="Globe.toggleSats" hidden aria-pressed="true" data-en="Satellites" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Vệ tinh</button>
                 <button data-act="Globe.near" hidden data-en="Closer" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Lại gần</button>
                 <button data-act="Globe.back" hidden data-en="Zoom out" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Thu nhỏ</button>
             </div>
