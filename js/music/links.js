@@ -13,6 +13,7 @@ const Links = (() => {
     const KEEP = 12;
     const $ = id => document.getElementById(id);
     let saved = [], current = null;
+    try { localStorage.removeItem('musicLibrary'); } catch (e) { /* danh sách của phần thư viện đã bỏ */ }
     try { saved = JSON.parse(localStorage.getItem('musicLinks') || '[]').filter(x => x && read(x.url)); } catch (e) { saved = []; }
 
     const words = slug => { try { return decodeURIComponent(slug).replace(/-/g, ' ').trim(); } catch (e) { return ''; } };
@@ -27,7 +28,7 @@ const Links = (() => {
 
         if (['youtube.com', 'music.youtube.com', 'youtu.be', 'youtube-nocookie.com'].includes(host)) {
             const app = host === 'music.youtube.com' ? 'YouTube Music' : 'YouTube';
-            // Nhiều bài nối nhau: .../watch_videos?video_ids=a,b,c (library.js dùng cho playlist riêng tư)
+            // Nhiều bài nối nhau: .../watch_videos?video_ids=a,b,c (các playlist riêng tư đã lưu từ trước)
             const several = path === '/watch_videos' && (u.searchParams.get('video_ids') || '').split(',').filter(v => /^[\w-]{11}$/.test(v)).slice(0, 100);
             if (several && several.length) return { app: 'YouTube Music', name: 'Playlist', src: `https://www.youtube.com/embed/${several[0]}?${new URLSearchParams({ autoplay: 1, playsinline: 1, rel: 0, ...(several[1] && { playlist: several.slice(1).join(',') }) })}`, height: 200 };
             const id = v => (/^[\w-]{11}$/.test(v || '') ? v : null);
@@ -83,7 +84,7 @@ const Links = (() => {
         $('link-out').href = url;
         $('link-player').hidden = false;
         current = url;
-        if (innerWidth < 640) Music.togglePanel(false);
+        if (innerWidth < 640) Menu.show();
         const mine = MY_LINKS.some(l => l.url === url), old = saved.find(l => l.url === url);
         if (keep && !mine && !old) {
             const item = { url, title: title || x.name };
@@ -102,14 +103,13 @@ const Links = (() => {
         $('link-frame').replaceChildren();
         $('link-player').hidden = true;
         paint();
-        Library.paint();
         Music.paint();
     }
     function submit() {
         const box = $('link-input');
         const text = box.value.trim();
         if (!text) return;
-        if (!read(text) && !/:\/\/|^\S+\.\S+$/.test(text)) { say(''); Library.search(text); return; }    // không phải link thì là tên bài
+        if (!read(text) && !/:\/\/|^\S+\.\S+$/.test(text)) { say(''); window.open('https://music.youtube.com/search?q=' + encodeURIComponent(text), '_blank', 'noopener'); return; }    // không phải link thì tìm trên YouTube Music
         if (open(text)) box.value = '';
     }
     function paint() {

@@ -312,7 +312,6 @@ const Globe = (() => {
         const b = document.getElementById('sats-btn'), on = !sats() || Satellites.shown;
         b.hidden = !open_ || target.type !== 'earth';
         b.setAttribute('aria-pressed', on);
-        document.getElementById('sfx-btn').hidden = document.getElementById('beat-btn').hidden = open_;
         updatePlanetHUD(false);
     }
     const place = (ax, lat, lon) => {

@@ -23,14 +23,14 @@ function refreshDynamicText() {
     Sfx.paint();
     Music.paint();
     Links.paint();
-    Library.paint();
     Pomodoro.paint();
     Hand.paint();
     Beat.paint();
     Keys.paint();
+    document.getElementById('lang-label').textContent = T('Tiếng Việt', 'English');
     const warm = document.body.getAttribute('data-theme') === 'gargantua';
     document.getElementById('theme-label').textContent = warm ? 'Gargantua' : 'Singularity';
-    document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
+    document.getElementById('angle-label').textContent = isDiagonal ? T('Chéo', 'Slanted') : T('Ngang', 'Level');
     document.getElementById('toast').textContent = T('Đã sao chép', 'Copied') + ' phamnhutan@jardani-pham.work';
     if (activePanel !== 'home') document.getElementById('panel-title').textContent = T(...PANEL_TITLES[activePanel]);
     updatePlanetHUD(false);
@@ -57,7 +57,7 @@ function openPanel(panelName) {
     const targetSec = document.getElementById('content-' + panelName);
     if (targetSec) targetSec.classList.remove('hidden');
     if (titleEl) titleEl.textContent = T(...PANEL_TITLES[panelName]);
-    Music.togglePanel(false);
+    Menu.show();
 
     backdrop.classList.remove('opacity-0', 'pointer-events-none', 'invisible');
     container.classList.remove('scale-95');
@@ -100,6 +100,7 @@ function toggleZenMode() {
     const isZen = document.body.classList.contains('zen-mode');
     document.getElementById('zen-icon-open').classList.toggle('hidden', isZen);
     document.getElementById('zen-icon-closed').classList.toggle('hidden', !isZen);
+    Menu.show();
     if (isZen && activePanel !== 'home') openPanel('home');
 }
 
@@ -1632,9 +1633,9 @@ const ACTIONS = {
     'Beat.toggle': () => Beat.toggle(),
     'Beat.pick': kind => Beat.pick(kind),
     'Keys.toggle': () => Keys.toggle(),
-    'Music.next': step => Music.next(step ? +step : 1),
+    'Menu.toggle': name => Menu.toggle(name),
     'Music.toggle': () => Music.toggle(),
-    'Music.togglePanel': () => Music.togglePanel(),
+    'Music.swap': () => Music.swap(),
     'Pomodoro.toggle': () => Pomodoro.toggle(),
     'Pomodoro.skip': () => Pomodoro.skip(),
     'Pomodoro.reset': () => Pomodoro.reset()

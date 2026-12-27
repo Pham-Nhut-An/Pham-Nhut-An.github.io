@@ -114,6 +114,7 @@ const Pomodoro = (() => {
         set('pomo-phase', name);
         set('pomo-time', time);
         set('pomo-mini', s.end ? time : '');
+        $('pomo-pill').classList.toggle('is-playing', !!s.end);
         set('pomo-go', s.end ? T('Tạm dừng', 'Pause') : s.left < length() ? T('Tiếp tục', 'Resume') : T('Bắt đầu', 'Start'));
         set('pomo-today', T(`Hôm nay: ${s.day === today() ? s.count : 0}`, `Today: ${s.day === today() ? s.count : 0}`));
         [...$('pomo-dots').children].forEach((d, i) => d.classList.toggle('on', i < s.done));

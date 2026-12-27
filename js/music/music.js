@@ -171,29 +171,25 @@ const Music = (() => {
     function paint() {
         const $ = id => document.getElementById(id);
         $('music-title').textContent = list[index].title;
-        $('music-count').textContent = `${index + 1}/${list.length}`;
         $('music-play-icon').classList.toggle('hidden', playing);
         $('music-pause-icon').classList.toggle('hidden', !playing);
-        $('music-toggle').setAttribute('aria-label', playing ? T('Tạm dừng', 'Pause') : T('Phát nhạc', 'Play'));
-        $('music-pill').classList.toggle('is-playing', playing || Links.active);
+        $('music-toggle').title = playing ? T('Tắt nhạc nền', 'Pause music') : T('Phát nhạc nền', 'Play music');
+        $('music-toggle').setAttribute('aria-label', $('music-toggle').title);
+        $('music-toggle').classList.toggle('is-playing', playing);
         Beat.site();
     }
 
-    function togglePanel(show) {
-        const panel = document.getElementById('music-panel');
-        const open = show ?? panel.classList.contains('hidden');
-        panel.classList.toggle('hidden', !open);
-        document.getElementById('music-pill').setAttribute('aria-expanded', open);
-    }
+    // Đổi bài mà không tự phát nếu đang tắt
+    function swap() { if (playing) next(); else { index = (index + 1) % list.length; paint(); } }
 
     window.addEventListener('DOMContentLoaded', () => {
-        const slider = document.getElementById('music-volume'), files = document.querySelector('#music-panel input[type=file]');
+        const slider = document.getElementById('music-volume'), files = document.getElementById('music-files');
         slider.value = volume;
         slider.addEventListener('input', () => setVolume(+slider.value));
         files.addEventListener('change', () => { openFiles(files.files); files.value = ''; });
         paint();
     });
 
-    return { toggle, stop, next, setVolume, openFiles, boom, tap, togglePanel, paint, get playing() { return playing; } };
+    return { toggle, stop, next, setVolume, openFiles, boom, tap, swap, paint, get playing() { return playing; } };
 })();
 window.Music = Music;

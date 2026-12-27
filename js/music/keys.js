@@ -180,9 +180,9 @@ const Keys = (() => {
     function paint() {
         const button = $('keys-btn');
         $('keys-row').hidden = !navigator.hid;
-        button.setAttribute('aria-pressed', state === 'on');
-        button.textContent = state === 'on' ? T('Tắt đèn bàn phím', 'Stop keyboard lights') : T('Đèn bàn phím', 'Keyboard lights');
-        const text = problem ? T(...problem) : state === 'asking' ? T('Chọn bàn phím trong bảng vừa hiện ra rồi bấm Kết nối', 'Pick your keyboard in the prompt, then choose Connect') : state === 'on' && asleep ? T('Bàn phím đang ngủ, bấm một phím là đèn chạy tiếp', 'The keyboard is asleep. Press any key and the lights resume.') : state === 'on' && !Beat.on ? T('Đã nối. Bật nhạc và chọn cách nghe ở trên là đèn phím nhảy theo.', 'Connected. Play music and choose how to listen above, and the lights will dance.') : state === 'on' ? T('Đèn phím đang nhảy cùng hố đen', 'Your keyboard is dancing with the black hole') : T('Cho bàn phím Logitech có đèn từng phím (G913, G915, G815)', 'For Logitech keyboards with per-key lights (G913, G915, G815)');
+        button.setAttribute('aria-checked', state === 'on');
+        // Đang chạy êm thì không cần ghi gì thêm
+        const text = problem ? T(...problem) : state === 'asking' ? T('Chọn bàn phím trong bảng vừa hiện ra rồi bấm Kết nối', 'Pick your keyboard in the prompt, then choose Connect') : state !== 'on' ? '' : asleep ? T('Bàn phím đang ngủ, bấm một phím là đèn chạy tiếp', 'The keyboard is asleep. Press any key and the lights resume.') : Beat.on ? '' : T('Đã nối. Chọn cách nghe nhạc ở trên là đèn phím nhảy theo.', 'Connected. Choose how to listen above and the lights will dance.');
         $('keys-note').textContent = text;
         $('keys-note').classList.toggle('bad', !!problem);
     }

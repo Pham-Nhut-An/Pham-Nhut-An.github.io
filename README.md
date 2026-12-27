@@ -6,7 +6,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 index.html      trang chính
 404.html        trang báo lỗi
 dong-ho/        đồng hồ canh giờ sale (jardani-pham.work/dong-ho)
-js/             mã chạy trang: main.js, i18n.js
+js/             mã chạy trang: main.js, i18n.js, menu.js
   space/        hố đen, hành tinh, tàu vũ trụ, Trái Đất
   music/        nhạc, nhảy theo nhạc, đèn bàn phím, Pomodoro
 css/            kiểu dáng, và phông chữ trong css/fonts/
@@ -23,6 +23,7 @@ tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web kh�
 - `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. Thêm giờ vào link để đếm tới giờ đó, ví dụ `/dong-ho/#19:30`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
 - `js/main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
 - `js/i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
+- `js/menu.js`: các khung nhỏ mở từ thanh nút góc phải (nhảy theo nhạc, Pomodoro, cài đặt), mỗi lúc một khung.
 
 **`js/space/`**
 
@@ -40,12 +41,11 @@ tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web kh�
 **`js/music/`**
 
 - `music.js`: trình phát nhạc.
-- `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `links.js`: phát nhạc bằng link YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3. Link muốn ai vào web cũng thấy thì thêm vào `MY_LINKS`.
 - `beat.js`: hố đen (hoặc Mặt Trời) nhảy theo nhạc. Nghe nhạc của trang, micro hoặc tiếng máy tính, tách thành 5 dải tần và bắt nhịp trống. Phần vẽ là hàm `beats` và `corona` trong shader ở `index.html`. Tiếng chỉ xử lý trên máy người xem, không thu lại, không gửi đi đâu.
 - `keys.js` + `tick.js`: đèn từng phím của bàn phím Logitech (đã đo trên G913 TKL) vẽ một hố đen nhỏ nhảy cùng nhịp với `beat.js`. Dùng WebHID nên chỉ chạy trên Chrome hoặc Edge ở máy tính; tắt thì G HUB tự lấy lại đèn.
-- `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
-- `pomodoro.js`: đồng hồ Pomodoro trong khung nhạc. Bốn phiên học thì nghỉ dài gấp ba.
+- `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, bật trong nút cài đặt.
+- `pomodoro.js`: đồng hồ Pomodoro, có nút riêng ở góc phải. Bốn phiên học thì nghỉ dài gấp ba.
 
 **Còn lại**
 

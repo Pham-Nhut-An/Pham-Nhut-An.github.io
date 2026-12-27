@@ -46,7 +46,7 @@ const Beat = (() => {
         away = false;
     }
     function stop() { release(); problem = null; muted = true; paint(); }
-    function fail(vi, en) { release(); problem = [vi, en]; site(true); paint(); Music.togglePanel(true); }
+    function fail(vi, en) { release(); problem = [vi, en]; site(true); paint(); Menu.show('music'); }
 
     // Nhạc phát từ chính trang này: nghe thẳng, không cần micro
     function site(keep) {          // keep: giữ câu báo lỗi vừa hiện
@@ -104,14 +104,11 @@ const Beat = (() => {
         }
     }
 
-    // Nút dưới tên: đang chạy thì tắt, chưa chạy thì mở khung nhạc ở đúng chỗ chọn nguồn
+    // Nút nhỏ cạnh tựa khung: tắt, hoặc cho nhảy lại theo nhạc nền đang phát
     function toggle() {
         if (mode !== 'off') { stop(); return; }
         muted = false;
         site();
-        if (mode !== 'off') return;
-        Music.togglePanel(true);
-        $('beat').scrollIntoView({ block: 'nearest' });
     }
 
     // ---------- phân tích ----------
@@ -301,7 +298,7 @@ const Beat = (() => {
         if (mode === 'mic') return T('Đang nghe bằng micro', 'Listening through the microphone');
         if (mode === 'screen') return T('Đang nghe tiếng máy tính', 'Listening to computer audio');
         if (mode === 'site') return T('Đang nghe nhạc của trang', 'Following the music on this page');
-        return T('Mở nhạc ở app nào cũng được rồi chọn cách nghe. Tiếng chỉ xử lý trên máy bạn, không thu lại, không gửi đi đâu.', 'Play music in any app, then choose how to listen. Sound stays on your device: nothing is recorded or sent.');
+        return T('Mở nhạc ở app nào cũng được rồi chọn cách nghe. Tiếng chỉ xử lý trên máy bạn, không gửi đi đâu.', 'Play music in any app, then choose how to listen. Sound stays on your device: nothing is recorded or sent.');
     }
     function paint() {
         const on = mode !== 'off' && mode !== 'asking';
@@ -313,8 +310,9 @@ const Beat = (() => {
         $('beat-screen').setAttribute('aria-pressed', mode === 'screen');
         $('beat-screen').hidden = !canShare();
         $('beat-meter').hidden = !on;
-        $('beat-btn').textContent = on ? (mode === 'site' ? T('Tắt nhảy theo nhạc', 'Stop dancing') : T('Tắt nghe nhạc', 'Stop listening')) : T('Nhảy theo nhạc', 'Dance to music');
-        $('beat-btn').setAttribute('aria-pressed', on);
+        $('beat-btn').textContent = on ? T('Tắt', 'Turn off') : T('Bật', 'Turn on');
+        $('beat-btn').hidden = !on && !(muted && Music.playing);
+        $('music-pill').classList.toggle('is-playing', on);
         if (on) Keys.follow();
         if (Keys.on) Keys.paint();
     }

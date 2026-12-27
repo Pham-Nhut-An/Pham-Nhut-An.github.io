@@ -180,8 +180,7 @@ const Sfx = (() => {
     function paint() {
         const b = document.getElementById('sfx-btn');
         if (!b) return;
-        b.textContent = on ? T('Tắt tiếng', 'Sound off') : T('Bật tiếng', 'Sound on');
-        b.setAttribute('aria-pressed', on);
+        b.setAttribute('aria-checked', on);
     }
 
     // Lần trước đã bật thì cú bấm đầu tiên vào trang là có tiếng lại
