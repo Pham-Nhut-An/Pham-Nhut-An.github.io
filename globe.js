@@ -113,7 +113,8 @@ const Globe = (() => {
     let target = null, open_ = false, k = 0, az = 0, el = 0.2, hold = null, frame = null, prog = null, at = {};
     let zoom = 1, want = 1;                 // đang phóng và muốn phóng bao nhiêu lần so với lúc thấy cả quả cầu
     let ground = null;                      // [vĩ độ, kinh độ] đang nhìn, khi góc nhìn bám theo mặt đất
-    let flight = null, pick = null, boost = 0, twirl = 0;
+    let flight = null, pick = null, boost = 0;
+    const twirl = {};          // góc xoay của từng mô hình đang dựng to: luôn bắt đầu từ mặt trước
     let spots = [];                         // chỗ các thành phố đang vẽ trên màn hình
     const rise = {}, sprites = {};          // từng thành phố: đã dựng to lên bao nhiêu (0 tới 1), hình nhỏ vẽ sẵn
     const maps = {};
@@ -224,7 +225,7 @@ const Globe = (() => {
         if (asked) return;
         asked = true;
         const s = document.createElement('script');
-        s.src = 'cities.js?v=2';
+        s.src = 'cities.js?v=3';
         s.onerror = () => { asked = false; };
         document.head.append(s);
     }
@@ -344,7 +345,6 @@ const Globe = (() => {
         if (!target) { frame = null; return; }
         const e = k * k * k * (k * (k * 6 - 15) + 10), p = target, ms = Solar.clock, cx = currentCx, cy = currentCy, R = size(p.type), earth = p.type === 'earth', max = limit(p.type);
         if (!earth && Solar.still && !reduceShake.matches) boost += dt * 1000 * HURRY;
-        twirl += reduceShake.matches ? 0 : dt * 0.22;
         const ax = axes(p.type, ms + boost), list = MOONS[p.type] || [];
 
         want = clamp(want, 1, max);
@@ -383,6 +383,7 @@ const Globe = (() => {
         }
         if (pick) rise[pick.id] ||= 0;
         for (const id in rise) rise[id] = clamp(rise[id] + (pick && pick.id === id ? dt : -dt * 1.6) / (reduceShake.matches ? 0.01 : 0.9), 0, 1);
+        for (const id in rise) twirl[id] = rise[id] ? (twirl[id] ?? -0.5) + (reduceShake.matches || rise[id] < 1 && pick?.id === id ? 0 : dt * 0.22) : -0.5;
         // Quỹ đạo vệ tinh: xa gần theo thang logarit, vừa khít khung nhìn
         let reach = 3.7;
         for (const m of list) {
@@ -591,7 +592,7 @@ const Globe = (() => {
         const names = [];
         for (const s of [...spots].sort((m, n) => (m.g > 0) - (n.g > 0) || m.y - n.y)) {
             const { city, n, v, g, u } = s, high = dot(n, sun);
-            const Z = unit([v[0] * 0.6, 0.77, 0.64]), east = see(cross(ax[2], n)), E0 = unit(east.map((q, i) => q - dot(east, Z) * Z[i])), N0 = cross(Z, E0), w = g ? twirl * ease(g) : 0;
+            const Z = unit([v[0] * 0.6, 0.77, 0.64]), east = see(cross(ax[2], n)), E0 = unit(east.map((q, i) => q - dot(east, Z) * Z[i])), N0 = cross(Z, E0), w = g ? twirl[city.id] * ease(g) : 0;
             const E = E0.map((q, i) => q * Math.cos(w) + N0[i] * Math.sin(w)), N = cross(Z, E), side = see(sun), h = [dot(side, E), dot(side, N)], l = Math.hypot(...h) || 1, flat = Math.sqrt(Math.max(0, 1 - high * high));
             const lamp = [h[0] / l * flat, h[1] / l * flat, high];
             c.globalAlpha = a * smooth(0.04, 0.2, v[2]);
