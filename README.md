@@ -16,6 +16,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 - `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
 - `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `music.js`: trình phát nhạc.
+- `beat.js`: hố đen (hoặc Mặt Trời) nhảy theo nhạc. Nghe nhạc của trang, micro hoặc tiếng máy tính, tách thành 5 dải tần và bắt nhịp trống. Phần vẽ là hàm `beats` và `corona` trong shader ở `index.html`. Tiếng chỉ xử lý trên máy người xem, không thu lại, không gửi đi đâu.
 - `pomodoro.js`: đồng hồ Pomodoro trong khung nhạc. Bốn phiên học thì nghỉ dài gấp ba.
 - `links.js`: phát nhạc bằng link YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3. Link muốn ai vào web cũng thấy thì thêm vào `MY_LINKS`.
 - `i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.

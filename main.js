@@ -26,6 +26,7 @@ function refreshDynamicText() {
     Library.paint();
     Pomodoro.paint();
     Hand.paint();
+    Beat.paint();
     const warm = document.body.getAttribute('data-theme') === 'gargantua';
     document.getElementById('theme-label').textContent = warm ? 'Gargantua' : 'Singularity';
     document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
@@ -225,7 +226,7 @@ function resizeCanvases() {
     height = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     // Màn hình nhỏ có ít điểm ảnh nên dựng nét hơn được
-    glDpr = Math.min(window.devicePixelRatio || 1, Hand.lean ? 1.3 : width * height < 500000 ? 2 : 1.5);
+    glDpr = Math.min(window.devicePixelRatio || 1, Hand.lean ? 1.3 : width * height < 500000 ? (Beat.lean ? 1.75 : 2) : 1.5);
     holeAge = Infinity;     // đổi cỡ thì khung vẽ bị xoá, phải vẽ lại hố đen ngay
 
     fxCanvas.width = Math.floor(width * dpr);
@@ -1219,6 +1220,7 @@ function animate(now = 0) {
     Ship.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
     const charge = Nova.state() || Solar.shape();
+    Beat.step(dt, !!charge);
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
     mouse.x += (mouse.targetX - mouse.x) * 0.055;
@@ -1239,7 +1241,7 @@ function animate(now = 0) {
     const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const orbitR = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);   // cỡ bình thường, quỹ đạo tính theo cỡ này
     const real = Solar.view;     // 0 = cảnh hố đen, 1 = Hệ Mặt Trời thật: nhìn từ cao hơn, không phối cảnh để kích thước đúng tỉ lệ
-    const R = orbitR * (charge ? charge.scale : 1) * (1 + (Solar.SUN - 1) * real);
+    const R = orbitR * (charge ? charge.scale : 1) * (1 + (Solar.SUN - 1) * real) * (1 + Beat.bass * (reduceShake.matches ? 0 : 0.045));     // có nhạc thì đập nhẹ theo tiếng trầm
     const pitch = Math.max(0.13, Math.min(0.28, 0.185 + mouse.y * 0.055));
     const flat = Math.max(0.22, Math.min(0.38, pitch * 1.44));
     const planetPitch = flat + (Solar.pitch + mouse.y * 0.05 - flat) * real;
@@ -1277,6 +1279,7 @@ function animate(now = 0) {
         gl.uniform3f(uniforms.uSun, Solar.on ? 1 - 0.4 * Globe.k : 0, charge ? charge.sun : 1, planetPitch);
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
+        Beat.shade(gl, glProgram);
         const open = Globe.sky;     // ở sát mặt đất thì chỉ vẽ nền ở phần trời còn thấy
         if (open < height) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, glCanvas.height - Math.ceil(open * glDpr), glCanvas.width, Math.ceil(open * glDpr)); }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1341,8 +1344,9 @@ function animate(now = 0) {
             p.depthZ = z1;
             p.scale = sc;
             if (p.real) Solar.home(p, dt);
+            else p.scale *= 1 + Beat.planet(i, planets.length) * 0.3;      // phồng lên theo dải tần của mình
             Solar.gather(p, i, cx, cy, planetPitch);
-            p.heat += (p.molten - p.heat) * 0.1;
+            p.heat += (Math.max(p.molten, p.real ? 0 : Beat.planet(i, planets.length) * 0.5) - p.heat) * 0.1;
             p.stretch += (1 - p.stretch) * 0.1;
             if (surgeTarget) pullPlanet(p, dt);
         } else if (p.state === 'dragging') {
@@ -1617,6 +1621,8 @@ const ACTIONS = {
     'Run.again': () => Run.again(),
     'Run.back': () => Run.back(),
     'Links.close': () => Links.close(),
+    'Beat.toggle': () => Beat.toggle(),
+    'Beat.pick': kind => Beat.pick(kind),
     'Music.next': step => Music.next(step ? +step : 1),
     'Music.toggle': () => Music.toggle(),
     'Music.togglePanel': () => Music.togglePanel(),

@@ -99,6 +99,18 @@ const Music = (() => {
         }
     }
 
+    // Chỗ để beat.js nghe nhạc đang phát. File từ máy trên điện thoại thì không nối vào Web Audio, vì tắt màn hình sẽ mất tiếng.
+    let element = null;
+    function tap() {
+        if (!playing) return null;
+        if (list[index].synth) return bus && { context: ctx, node: bus };
+        if (window.matchMedia('(pointer: coarse)').matches) return null;
+        ensureContext();
+        ctx.resume();
+        if (!element) { element = ctx.createMediaElementSource(audio); element.connect(ctx.destination); }
+        return { context: ctx, node: element };
+    }
+
     function play() {
         Links.close();   // chỉ phát một nguồn một lúc
         halt();
@@ -164,6 +176,7 @@ const Music = (() => {
         $('music-pause-icon').classList.toggle('hidden', !playing);
         $('music-toggle').setAttribute('aria-label', playing ? T('Tạm dừng', 'Pause') : T('Phát nhạc', 'Play'));
         $('music-pill').classList.toggle('is-playing', playing || Links.active);
+        Beat.site();
     }
 
     function togglePanel(show) {
@@ -181,6 +194,6 @@ const Music = (() => {
         paint();
     });
 
-    return { toggle, stop, next, setVolume, openFiles, boom, togglePanel, paint };
+    return { toggle, stop, next, setVolume, openFiles, boom, tap, togglePanel, paint };
 })();
 window.Music = Music;

@@ -305,7 +305,7 @@ const Globe = (() => {
     }
     function refresh() {
         for (const b of document.querySelectorAll('[data-act^="Globe."]')) b.hidden = !open_;
-        document.getElementById('sfx-btn').hidden = open_;
+        document.getElementById('sfx-btn').hidden = document.getElementById('beat-btn').hidden = open_;
         updatePlanetHUD(false);
     }
     const place = (ax, lat, lon) => {

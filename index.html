@@ -39,17 +39,18 @@
     <script defer src="pomodoro.js?v=2"></script>
     <script defer src="links.js?v=5"></script>
     <script defer src="library.js?v=3"></script>
-    <script defer src="music.js?v=7"></script>
+    <script defer src="beat.js?v=1"></script>
+    <script defer src="music.js?v=8"></script>
     <script defer src="sfx.js?v=8"></script>
     <script defer src="nova.js?v=6"></script>
     <script defer src="comet.js?v=4"></script>
     <script defer src="exo.js?v=1"></script>
     <script defer src="solar.js?v=7"></script>
-    <script defer src="globe.js?v=5"></script>
+    <script defer src="globe.js?v=6"></script>
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=3"></script>
     <script defer src="hand.js?v=2"></script>
-    <script defer src="main.js?v=18"></script>
+    <script defer src="main.js?v=19"></script>
 
     <style>
         :root {
@@ -199,6 +200,14 @@
         @media (max-width: 420px) { #pomo-mini:not(:empty) + svg { display: none; } }
         @media (max-width: 380px) { #pomo-mini { display: none; } #pomo-mini + svg { display: block !important; } }
         #link-frame iframe { display: block; width: 100%; max-height: calc(100dvh - 5rem); border: 0; border-radius: 0.8rem; background: #0b0e16; color-scheme: normal; }
+        #beat { display: grid; gap: 0.5rem; padding: 0.75rem 0; border-block: 1px solid rgba(255, 255, 255, 0.1); }
+        .beat-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.8rem; font-weight: 600; color: #fff; }
+        #beat-meter { width: 8rem; height: 1.25rem; }
+        .beat-keys { display: flex; gap: 0.4rem; }
+        .beat-keys button { flex: 1; height: 2.1rem; padding: 0 0.6rem; border-radius: 99px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); }
+        .beat-keys button:hover { background: rgba(255, 255, 255, 0.15); } .beat-keys button[aria-pressed="true"] { background: var(--accent-primary); color: #020617; font-weight: 600; }
+        #beat-note { font-size: 0.72rem; line-height: 1.45; color: #94a3b8; } #beat-note.bad { color: #fbbf77; }
+        #beat-btn[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); }
         .app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.7rem; color: #94a3b8; }
         .app-row a { padding: 0.35rem 0.65rem; border-radius: 99px; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); white-space: nowrap; } .app-row a:hover { background: rgba(255, 255, 255, 0.15); }
         #library .link-bar { margin: 0.2rem 0 0.1rem; } #library .link-bar span { margin-right: auto; }
@@ -405,6 +414,14 @@
                             <span data-en="Play files from your device">Mở nhạc từ máy bạn</span>
                             <input type="file" accept="audio/*" multiple class="hidden">
                         </label>
+                        <section id="beat" aria-label="Nhảy theo nhạc">
+                            <div class="beat-top"><span data-en="Black hole dances to music">Hố đen nhảy theo nhạc</span><canvas id="beat-meter" width="256" height="40" hidden></canvas></div>
+                            <div class="beat-keys">
+                                <button id="beat-mic" data-act="Beat.pick:mic" aria-pressed="false" data-en="Microphone">Nghe bằng micro</button>
+                                <button id="beat-screen" data-act="Beat.pick:screen" aria-pressed="false" data-en="Computer audio">Nghe tiếng máy tính</button>
+                            </div>
+                            <p id="beat-note" role="status"></p>
+                        </section>
                         <nav class="app-row custom-scroll" aria-label="Mở app nhạc"><span data-en="Open app">Mở app</span><a href="https://music.youtube.com/" target="_blank" rel="noopener">YouTube Music</a><a href="https://music.apple.com/vn/" target="_blank" rel="noopener">Apple Music</a><a href="https://open.spotify.com/" target="_blank" rel="noopener">Spotify</a><a href="https://soundcloud.com/" target="_blank" rel="noopener">SoundCloud</a><a href="https://zingmp3.vn/" target="_blank" rel="noopener">Zing MP3</a></nav>
                         <form id="link-form">
                             <input id="link-input" type="text" inputmode="url" autocomplete="off" spellcheck="false">
@@ -448,6 +465,7 @@
 
             <div class="flex flex-wrap items-center justify-center gap-2">
                 <button id="sfx-btn" data-act="Sfx.toggle" aria-pressed="false" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Bật tiếng</button>
+                <button id="beat-btn" data-act="Beat.toggle" aria-pressed="false" class="pointer-events-auto px-4 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Nhảy theo nhạc</button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
                 <button data-act="Globe.near" hidden data-en="Closer" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Lại gần</button>
@@ -695,6 +713,11 @@
         uniform vec3 uWave;    // Sóng hấp dẫn sau vụ nổ (nova.js): bán kính, biên độ, bước sóng; tính theo cạnh ngắn màn hình
         uniform vec4 uBirth;   // Lúc hố đen sinh lại (nova.js): độ nghiêng của đĩa, độ sáng, bán kính và góc quay của xoáy khí. Bình thường là 1, 0, 1, 0
 
+        uniform vec4 uBeat;    // Nhảy theo nhạc (beat.js): bật hay tắt, tiếng trầm, tiếng cao, quãng quay thêm của đĩa
+        uniform sampler2D uBars;    // phổ nhạc từ trầm tới cao
+        uniform vec4 uWaves;   // bán kính bốn vòng sáng đang lan trên đĩa, tính theo bán kính hố đen
+        uniform vec4 uGlow;    // độ sáng của bốn vòng đó
+
         uniform vec3 uSun;     // Hệ Mặt Trời thật (solar.js): 1 = vẽ Mặt Trời thay cho hố đen, độ cháy sáng, góc nhìn
 
         mat2 rot2d(float a) {
@@ -784,6 +807,21 @@
             return stars + nebCol * neb * 0.85;
         }
 
+        // Vòng sáng lan ra từ mép hố đen theo nhịp trống; k là khoảng cách tính theo bán kính hố đen
+        float beats(float k) {
+            vec4 q = (vec4(k) - uWaves) / 0.24;
+            return dot(exp(-q * q) * smoothstep(vec4(5.0), vec4(2.2), uWaves), uGlow);
+        }
+
+        // Quầng lửa cao thấp theo phổ nhạc: tiếng trầm ở đỉnh, tiếng cao xuống dưới, hai bên đối xứng. o là khoảng cách tới mép.
+        float corona(vec2 dir, float o) {
+            float side = abs(atan(dir.x, dir.y)) / 3.14159;
+            float bar = texture2D(uBars, vec2(0.015 + side * 0.97, 0.5)).r;
+            if (bar < 0.02 || o > 0.5 + bar * 3.6) return 0.0;      // xa quá thì không còn thấy gì, khỏi tính
+            float lick = fbm(dir * 5.5 + vec2(uTime * 0.35, -o * 2.2 - uTime * 0.5));
+            return uBeat.x * bar * (0.35 + lick * 1.3) * exp(-o / (0.12 + bar * 0.75)) * smoothstep(0.5 + bar * 3.6, 0.2 + bar * 1.8, o);
+        }
+
         // Seamless 2*PI-periodic swirling plasma density on an equatorial ring (zero atan seam)
         float diskTexture(float dist, float ang, float R, float tSpeed) {
             float normR = (dist - R * 1.02) / (R * 3.4);
@@ -843,6 +881,7 @@
             float tongue = fbm(dir * 7.0 + vec2(uTime * 0.10, -o * 3.0));
             float out_ = smoothstep(0.96, 1.0, d);
             col += out_ * glow * (exp(-o * 9.0) * (0.55 + tongue * 0.9) + exp(-o * (3.4 - rays * 2.6)) * 0.55 * rays + exp(-o * 0.9) * 0.10) * mix(0.35, 1.0 + uFlare * 0.8 + uSurge * 0.5, heat);
+            if (uBeat.x > 0.0) col = col * (1.0 + uBeat.x * uBeat.y * 0.28) + out_ * glow * corona(dir, o * 0.75) * 1.5;
             return col;
         }
 
@@ -878,12 +917,12 @@
             vec2 p = rot2d(-roll) * uv;
 
             float r = length(p);
-            float tSpeed = uTime * (0.95 + uSurge * 1.45);
+            float tSpeed = uTime * (0.95 + uSurge * 1.45) + uBeat.w;
             float lie = uBirth.x;   // 0 = đĩa quay mặt về phía mình, 1 = nằm nghiêng như bình thường
             float pitch = mix(0.94, clamp(0.185 + uMouse.y * 0.055, 0.13, 0.28), lie);
 
             // 1. Background lensed starfield (completely occluded inside event horizon)
-            vec3 col = starfield(uv, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r);
+            vec3 col = starfield(uv, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r) * (1.0 + uBeat.x * uBeat.z * 1.1);
 
             // Relativistic Doppler beaming: left side approaches viewer (brighter, hotter)
             float doppler = clamp(1.0 - (p.x / (R * 3.8)) * 0.46, 0.52, 1.55);
@@ -905,6 +944,8 @@
             float archNoise = archMask * lie > 0.002 ? diskTexture(archRadial, archAngle, R, tSpeed * 0.85) : 0.0;     // chỗ quầng sáng đã tắt thì khỏi tính
             float archIntensity = lie * archMask * (0.55 + 1.15 * archNoise) * doppler * (1.0 + uSurge * 0.35 + uFlare * 0.55);
 
+            if (uBeat.x > 0.0) archIntensity *= mix(1.0, 0.66 + beats(archRadial / R) * 1.5 + uBeat.y * 0.25, uBeat.x);      // có nhạc thì đĩa tối bớt để vòng sáng nổi lên
+
             // Mask arches strictly outside the black hole shadow
             float horizonOutside = smoothstep(R * 0.992, R * 1.018, r);
             col += plasmaPalette(archIntensity * 0.95, uTheme) * archIntensity * horizonOutside * 1.25;
@@ -912,8 +953,13 @@
             // 3. RAZOR-SHARP PHOTON RING (Light trapped in unstable orbit right at r = R * 1.02)
             float photonRing = exp(-pow((r - R * 1.018) / (R * 0.022), 2.0));
             float innerGlow = exp(-pow((r - R * 1.04) / (R * 0.095), 2.0)) * 0.55;
-            float ringBoost = (photonRing * 1.65 + innerGlow) * (0.85 + 0.35 * doppler) * (1.0 + uSurge * 0.4 + uFlare * 0.85);
+            float ringBoost = (photonRing * 1.65 + innerGlow) * (0.85 + 0.35 * doppler) * (1.0 + uSurge * 0.4 + uFlare * 0.85 + uBeat.x * uBeat.y * 0.7);
             col += plasmaPalette(1.08 + uFlare * 0.25, uTheme) * ringBoost * horizonOutside;
+
+            if (uBeat.x > 0.0) {
+                float fire = corona(p / max(r, 0.0001), max(r / R - 1.0, 0.0)) * lie;
+                col += plasmaPalette(0.30 + fire * 0.9, uTheme) * fire * 3.0 * horizonOutside;
+            }
 
             // 4. EVENT HORIZON SHADOW (Pure black void before front disk passes across it)
             float shadowCut = smoothstep(R * 0.985, R * 1.012, r);
@@ -941,6 +987,8 @@
             // Soft inner cutoff so the front disk wraps cleanly across the face of the black hole
             float innerBridge = smoothstep(R * 0.92, R * 1.18, diskR);
             float eqEnergy = diskCore * innerBridge * diskVisible * doppler * (1.05 + uSurge * 0.45 + uFlare * 0.65);
+
+            if (uBeat.x > 0.0) eqEnergy *= mix(1.0, 0.52 + beats(diskR / R) * 2.0 + uBeat.y * 0.25, uBeat.x);
 
             // Bright hot white-gold filament right along the equatorial mid-plane
             float hotSpine = lie * lie * lie * exp(-pow(p.y / (R * 0.032), 2.0)) * smoothstep(R * 3.9, R * 1.0, abs(p.x)) * (0.45 + 0.55 * dTex) * frontMask * doppler;
