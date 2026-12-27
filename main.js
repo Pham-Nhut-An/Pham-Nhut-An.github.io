@@ -1446,7 +1446,7 @@ function animate(now = 0) {
 
         const startAng = isBackHalf ? 0 : Math.PI;
         const endAng = isBackHalf ? Math.PI : Math.PI * 2;
-        const steps = 44;
+        const steps = Beat.power ? 84 : 44;
 
         for (let i = 0; i < planets.length; i++) {
             const p = planets[i];
@@ -1459,7 +1459,7 @@ function animate(now = 0) {
             fxCtx.beginPath();
             for (let s = 0; s <= steps; s++) {
                 const a = startAng + ((endAng - startAng) * s) / steps;
-                const rOrb = reach * (p.real ? Solar.orbit(p, a) : p.rFactor);
+                const rOrb = reach * (p.real ? Solar.orbit(p, a) : p.rFactor) * (1 + Beat.string(i, planets.length, a, p.angle) * (p.real ? 0.012 : 0.03));
                 const x0 = Math.cos(a) * rOrb;
                 const z0 = Math.sin(a) * rOrb;
                 const y1 = y0 - z0 * planetPitch;
@@ -1484,13 +1484,18 @@ function animate(now = 0) {
                     : 'rgba(255, 255, 255, 0.068)';
                 fxCtx.lineWidth = 0.85;
             }
+            const ring = Beat.planet(i, planets.length);      // dây đang rung thì sáng lên
+            if (ring > 0.03) fxCtx.strokeStyle = `rgba(${pal.mid[0]}, ${pal.mid[1]}, ${pal.mid[2]}, ${((isBackHalf ? 0.06 : 0.12) + ring * (isBackHalf ? 0.22 : 0.4)).toFixed(3)})`;
             fxCtx.stroke();
         }
         fxCtx.restore();
     }
 
+    const plate = !real && !charge && { cx, cy, R, pitch, cosR, sinR: -sinR, pal };      // mặt đĩa cho hạt bụi nảy, đĩa nghiêng ngược chiều quỹ đạo
+
     // 1. Subtle Rear Orbital Arcs (eclipsed cleanly behind Gargantua)
     drawOrbitTracks(true);
+    if (plate) Beat.drawDust(fxCtx, true, plate);
 
     // Depth-sort planets back-to-front for clean 3D layering
     const sortedPlanets = planets
@@ -1538,6 +1543,7 @@ function animate(now = 0) {
 
     // 3. Subtle Front Orbital Arcs (passing in front of Gargantua)
     drawOrbitTracks(false);
+    if (plate) Beat.drawDust(fxCtx, false, plate);
 
     // 4. Render Front-Side, Dragged & Consuming Planets
     for (let i = 0; i < sortedPlanets.length; i++) {

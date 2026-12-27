@@ -1,5 +1,6 @@
 /* Hố đen nhảy theo nhạc: nghe nhạc của trang, micro hoặc tiếng máy tính, bắt nhịp trống rồi đưa vào shader (index.html).
    Tiếng trầm đẩy vòng sáng lan trên đĩa, phổ nhạc thành quầng lửa quanh hố đen (hoặc Mặt Trời), mỗi hành tinh nghe một dải tần.
+   Nhạc dồn thì hai cực phụt sáng, bụi trên đĩa nảy như trên mặt loa, quỹ đạo rung như dây đàn, tên nhún theo nhạc.
    Tiếng chỉ phân tích trên máy người xem, không thu lại, không gửi đi đâu.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Beat = (() => {
@@ -14,6 +15,9 @@ const Beat = (() => {
     let peak = -40, lift = 0, slow = -80, since = 9, spin = 0, painted = '';
     const lanes = LANES.map(() => 0), tops = LANES.map(() => -40), usual = LANES.map(() => -60), bars = new Float32Array(BARS), crest = new Float32Array(BARS), pixels = new Uint8Array(BARS);
     const waves = [[0, 0], [0, 0], [0, 0], [0, 0]];     // vòng sáng lan trên đĩa: bán kính (tính theo hố đen) và độ sáng
+    let drive = 0, jet = 0, clock = 0;      // drive: nhạc đang dồn tới đâu; jet: độ mạnh của hai luồng sáng ở cực
+    const dust = [];            // hạt bụi nảy trên đĩa
+    let letters = null;
     let next = 0, lean = false, texture = null, at = null;
 
     const phone = window.matchMedia('(pointer: coarse)');
@@ -156,6 +160,8 @@ const Beat = (() => {
             lift = jump;
             waves[next] = [1.05, 0.55 + 0.45 * clamp((jump - 4) / 10)];
             next = (next + 1) % waves.length;
+            drive = Math.min(1.35, drive + 0.12 + 0.2 * clamp((jump - 4) / 12));
+            kick(clamp((jump - 3) / 11));
         }
         lift *= Math.exp(-dt * 0.6);
     }
@@ -168,6 +174,12 @@ const Beat = (() => {
         const dance = ear && !busy && hush < 2;        // nhạc ngừng thì hố đen về dáng thường, có tiếng lại thì nhảy tiếp
         power += ((dance ? 1 : 0) - power) * (1 - Math.exp(-dt * (busy ? 6 : dance ? 3 : 1.6)));
         if (power < 0.002 && !dance) power = 0;
+        clock += dt;
+        drive *= Math.exp(-dt * 0.24);
+        jet += (smooth(0.5, 1.25, drive) * power - jet) * (1 - Math.exp(-dt * (busy ? 6 : 1.4)));
+        if (jet < 0.004) jet = 0;
+        bounce(dt);
+        sway(busy);
         spin += dt * power * level * (0.35 + lanes[0] * 1.5);
         for (const w of waves) if (w[1] > 0) { w[0] += dt * 3.6; w[1] = w[0] > 5 ? 0 : w[1] * Math.exp(-dt * 0.9); }
         if (mode !== 'off') { const text = note(); if (text !== painted) paint(); meter(); }
@@ -177,7 +189,7 @@ const Beat = (() => {
     function shade(gl, program) {
         if (!texture) {
             texture = gl.createTexture();
-            at = { bars: gl.getUniformLocation(program, 'uBars'), beat: gl.getUniformLocation(program, 'uBeat'), waves: gl.getUniformLocation(program, 'uWaves'), glow: gl.getUniformLocation(program, 'uGlow') };
+            at = { bars: gl.getUniformLocation(program, 'uBars'), beat: gl.getUniformLocation(program, 'uBeat'), waves: gl.getUniformLocation(program, 'uWaves'), glow: gl.getUniformLocation(program, 'uGlow'), jet: gl.getUniformLocation(program, 'uJet') };
             gl.activeTexture(gl.TEXTURE3);
             gl.bindTexture(gl.TEXTURE_2D, texture);
             for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
@@ -186,6 +198,7 @@ const Beat = (() => {
             gl.activeTexture(gl.TEXTURE0);
         }
         gl.uniform4f(at.beat, power, lanes[0], (lanes[3] + lanes[4]) / 2, spin);
+        gl.uniform1f(at.jet, power ? jet : 0);
         if (!power) return;
         for (let i = 0; i < BARS; i++) pixels[i] = Math.round(clamp(bars[i]) * 255);
         gl.activeTexture(gl.TEXTURE3);
@@ -195,6 +208,79 @@ const Beat = (() => {
         const calm = reduceShake.matches ? 0.4 : 1;
         gl.uniform4f(at.waves, ...waves.map(w => w[0]));
         gl.uniform4f(at.glow, ...waves.map(w => w[1] * power * calm));
+    }
+
+    // Nhịp trống hất bụi trên đĩa lên. Vòng sáng lan tới đâu thì hạt ở đó mới nảy.
+    function kick(force) {
+        if (reduceShake.matches || !power) return;
+        const n = Math.round((phone.matches ? 26 : 60) * (0.5 + force));
+        for (let i = 0; i < n && dust.length < 260; i++) {
+            const far = 1.35 + Math.random() * 2.1;
+            dust.push({ far, turn: Math.random() * Math.PI * 2, up: 0, rise: (0.9 + Math.random() * 1.5) * (0.6 + force * 0.6), wait: (far - 1.05) / 3.6, size: 0.7 + Math.random() * 1.2, hot: Math.random(), old: null });
+        }
+    }
+    function bounce(dt) {
+        for (let i = dust.length - 1; i >= 0; i--) {
+            const d = dust[i];
+            if ((d.wait -= dt) > 0) continue;
+            d.turn += dt * 1.5 / Math.pow(d.far, 1.5);
+            d.rise -= dt * 3.4;
+            d.up += d.rise * dt;
+            if (d.up < 0) dust.splice(i, 1);
+        }
+    }
+    // Vẽ hạt bụi. back: nửa sau của đĩa, bị hố đen che. at: tâm, bán kính, độ nghiêng của đĩa và góc xoay cả cảnh.
+    function drawDust(c, back, { cx, cy, R, pitch, cosR, sinR, pal }) {
+        if (!dust.length || !power) return;
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.lineCap = 'round';
+        for (const d of dust) {
+            if (d.wait > 0 || (Math.sin(d.turn) > 0) !== back) continue;
+            const x0 = Math.cos(d.turn) * d.far * R, y0 = -(d.up + Math.sin(d.turn) * d.far * pitch) * R;
+            const x = cx + x0 * cosR - y0 * sinR, y = cy + x0 * sinR + y0 * cosR, was = d.old || [x, y];
+            d.old = [x, y];
+            if (back && Math.hypot(x - cx, y - cy) < R * 1.02) continue;
+            const hue = d.hot > 0.5 ? pal.core : pal.mid;
+            c.strokeStyle = `rgba(${hue[0]}, ${hue[1]}, ${hue[2]}, ${(Math.min(1, d.up * 5) * power * (0.45 + d.hot * 0.5)).toFixed(2)})`;
+            c.lineWidth = d.size;
+            c.beginPath();
+            c.moveTo(x - (x - was[0]) * 1.6 - 0.01, y - (y - was[1]) * 1.6);
+            c.lineTo(x, y);
+            c.stroke();
+        }
+        c.restore();
+    }
+
+    // Quỹ đạo rung như dây đàn: a là góc trên quỹ đạo, chỗ hành tinh đang đứng thì dây bị giữ lại
+    function string(i, n, a, held) {
+        const pin = Math.sin((a - held) / 2);
+        return planet(i, n) * Math.sin(a * (7 + i)) * Math.cos(clock * (19 + i * 3)) * pin * pin;
+    }
+
+    // Tên nhún theo nhạc: mỗi chữ cái nghe một dải tần, chữ ở giữa nghe tiếng trầm
+    function sway(busy) {
+        const quiet = !power || busy || phone.matches || reduceShake.matches;
+        if (quiet) {
+            if (letters) { letters.title.textContent = letters.text; letters = null; }
+            return;
+        }
+        if (!letters) {
+            const title = document.querySelector('#hero-name h1'), text = title.textContent.trim();
+            const box = document.createElement('span');
+            box.setAttribute('aria-hidden', 'true');
+            const spans = [...text].map(ch => { const s = document.createElement('span'); s.style.cssText = 'display:inline-block;white-space:pre'; s.textContent = ch; box.append(s); return s; });
+            const said = document.createElement('span');        // trình đọc màn hình vẫn đọc nguyên tên
+            said.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
+            said.textContent = text;
+            title.replaceChildren(said, box);
+            letters = { title, text, spans };
+        }
+        const mid = (letters.spans.length - 1) / 2;
+        letters.spans.forEach((s, i) => {
+            const v = bars[Math.round(Math.abs(i - mid) / mid * 40) + 2] * power;
+            s.style.transform = `translateY(${(-v * 9).toFixed(1)}px)`;
+        });
     }
 
     // Hành tinh thứ i trong n cái: nghe dải tần nào, đang vang bao nhiêu (0 tới 1)
@@ -247,5 +333,5 @@ const Beat = (() => {
         else if (ctx && ctx.state !== 'running') ctx.resume();
     });
 
-    return { step, shade, planet, paint, toggle, pick, site, stop, get on() { return mode !== 'off'; }, get lean() { return lean; }, get mode() { return mode; }, get bass() { return lanes[0] * power; }, get beat() { return since; }, get data() { return { lanes, bars, waves, power, level }; } };
+    return { step, shade, planet, string, drawDust, paint, toggle, pick, site, stop, get on() { return mode !== 'off'; }, get lean() { return lean; }, get power() { return power; }, get mode() { return mode; }, get bass() { return lanes[0] * power; }, get beat() { return since; }, get data() { return { lanes, bars, waves, power, level, jet, drive, dust }; } };
 })();

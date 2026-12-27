@@ -39,7 +39,7 @@
     <script defer src="pomodoro.js?v=2"></script>
     <script defer src="links.js?v=5"></script>
     <script defer src="library.js?v=3"></script>
-    <script defer src="beat.js?v=2"></script>
+    <script defer src="beat.js?v=3"></script>
     <script defer src="music.js?v=9"></script>
     <script defer src="sfx.js?v=8"></script>
     <script defer src="nova.js?v=6"></script>
@@ -50,7 +50,7 @@
     <script defer src="run.js?v=1"></script>
     <script defer src="ship.js?v=3"></script>
     <script defer src="hand.js?v=2"></script>
-    <script defer src="main.js?v=19"></script>
+    <script defer src="main.js?v=20"></script>
 
     <style>
         :root {
@@ -717,6 +717,7 @@
         uniform sampler2D uBars;    // phổ nhạc từ trầm tới cao
         uniform vec4 uWaves;   // bán kính bốn vòng sáng đang lan trên đĩa, tính theo bán kính hố đen
         uniform vec4 uGlow;    // độ sáng của bốn vòng đó
+        uniform float uJet;    // hai luồng sáng ở cực: 0 = tắt, 1 = nhạc đang dồn
 
         uniform vec3 uSun;     // Hệ Mặt Trời thật (solar.js): 1 = vẽ Mặt Trời thay cho hố đen, độ cháy sáng, góc nhìn
 
@@ -822,6 +823,22 @@
             return uBeat.x * bar * (0.35 + lick * 1.3) * exp(-o / (0.12 + bar * 0.75)) * smoothstep(0.5 + bar * 3.6, 0.2 + bar * 1.8, o);
         }
 
+        // Hai luồng plasma phụt ra ở hai cực khi nhạc dồn. Mỗi nhịp trống đẩy thêm một cục sáng chạy dọc luồng.
+        vec3 jet(vec2 p, float R) {
+            float h = abs(p.y) / R, len = (p.y > 0.0 ? 1.4 + uJet * 4.2 : 1.2 + uJet * 0.85);     // luồng dưới ngắn hơn để không che tên
+            float w = 0.045 + 0.05 * h;
+            float x = p.x / R + sin(h * 2.1 - uTime * 2.6) * 0.022 * h;
+            if (h < 0.95 || h > len || abs(x) > w * 5.0) return vec3(0.0);
+            float gas = fbm(vec2(x / w * 1.1 + 7.0, h * 1.5 - uTime * 3.4));
+            float core = exp(-x * x / (w * w) * 2.4), sheath = exp(-x * x / (w * w) * 0.42);
+            float twist = sin(h * 3.6 - uTime * 4.5) * 1.25, s1 = (x / w - twist) * 2.1, s2 = (x / w + twist) * 2.1;      // hai sợi plasma xoắn quanh luồng
+            float strand = exp(-s1 * s1) + exp(-s2 * s2);
+            float knot = beats(1.05 + (h - 1.0) * 0.8);
+            float e = (core * (0.35 + gas * 0.8) + strand * (0.12 + gas * 0.75) + sheath * gas * gas * 0.7) * (0.5 + uBeat.y * 0.45 + knot * 1.5) * smoothstep(0.95, 1.25, h) * smoothstep(len, len * 0.3, h) * uJet;
+            vec3 hue = mix(vec3(0.42, 0.62, 1.0), vec3(0.66, 0.46, 1.0), uTheme);
+            return mix(hue, vec3(1.0), clamp(core * e * 0.7, 0.0, 0.85)) * e;
+        }
+
         // Seamless 2*PI-periodic swirling plasma density on an equatorial ring (zero atan seam)
         float diskTexture(float dist, float ang, float R, float tSpeed) {
             float normR = (dist - R * 1.02) / (R * 3.4);
@@ -922,7 +939,14 @@
             float pitch = mix(0.94, clamp(0.185 + uMouse.y * 0.055, 0.13, 0.28), lie);
 
             // 1. Background lensed starfield (completely occluded inside event horizon)
-            vec3 col = starfield(uv, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r) * (1.0 + uBeat.x * uBeat.z * 1.1);
+            // Nhịp trống làm nền sao gợn ra theo vòng, đi trước vòng sáng trên đĩa
+            vec2 sky = uv;
+            if (uBeat.x > 0.0) {
+                float swell = beats(1.05 + (r / R - 1.0) * 0.62);
+                sky -= uv / max(r, 0.001) * swell * R * 0.075;
+                glint += swell * 0.018 * smoothstep(1.3, 2.4, r / R);
+            }
+            vec3 col = starfield(sky, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r) * (1.0 + uBeat.x * uBeat.z * 1.1);
 
             // Relativistic Doppler beaming: left side approaches viewer (brighter, hotter)
             float doppler = clamp(1.0 - (p.x / (R * 3.8)) * 0.46, 0.52, 1.55);
@@ -960,6 +984,8 @@
                 float fire = corona(p / max(r, 0.0001), max(r / R - 1.0, 0.0)) * lie;
                 col += plasmaPalette(0.30 + fire * 0.9, uTheme) * fire * 3.0 * horizonOutside;
             }
+
+            if (uJet > 0.01) col += jet(p, R) * lie;
 
             // 4. EVENT HORIZON SHADOW (Pure black void before front disk passes across it)
             float shadowCut = smoothstep(R * 0.985, R * 1.012, r);
