@@ -9,7 +9,7 @@ const Beat = (() => {
     const $ = id => document.getElementById(id), clamp = v => Math.max(0, Math.min(1, v));
 
     let mode = 'off';           // off, site (nhạc của trang), asking, mic, screen
-    let problem = null, turn = 0, stream = null, ctx = null, node = null, ear = null, bins = null, muted = false;
+    let problem = null, turn = 0, away = false, stream = null, ctx = null, node = null, ear = null, bins = null, muted = false;
     let power = 0, level = 0, hush = 0, hidden = 0;     // power: 0 tới 1, vào ra từ từ; level: có nhạc hay không
     let peak = -40, lift = 0, slow = -80, since = 9, spin = 0, painted = '';
     const lanes = LANES.map(() => 0), tops = LANES.map(() => -40), usual = LANES.map(() => -60), bars = new Float32Array(BARS), crest = new Float32Array(BARS), pixels = new Uint8Array(BARS);
@@ -39,17 +39,20 @@ const Beat = (() => {
         if (stream) { stream.getTracks().forEach(track => track.stop()); ctx.close(); }
         stream = node = ear = ctx = null;
         mode = 'off';
+        away = false;
     }
     function stop() { release(); problem = null; muted = true; paint(); }
-    function fail(vi, en) { release(); problem = [vi, en]; site(); paint(); Music.togglePanel(true); }
+    function fail(vi, en) { release(); problem = [vi, en]; site(true); paint(); Music.togglePanel(true); }
 
     // Nhạc phát từ chính trang này: nghe thẳng, không cần micro
-    function site() {
+    function site(keep) {          // keep: giữ câu báo lỗi vừa hiện
         if (mode === 'mic' || mode === 'screen' || mode === 'asking') return;
         const tap = !muted && Music.tap();
         if (tap && tap.node === node) return;
+        const wait = !tap && !muted && mode === 'site' && !Music.playing;      // nhạc chỉ tạm dừng: giữ nguyên, phát lại là nhảy tiếp
         release();
-        if (tap) { listen(tap.context, tap.node); mode = 'site'; }
+        if (tap) { listen(tap.context, tap.node); if (!keep) problem = null; }
+        if (tap || wait) mode = 'site';
         paint();
     }
 
@@ -73,7 +76,16 @@ const Beat = (() => {
             await context.resume();
             stream = got;
             listen(context, context.createMediaStreamSource(new MediaStream([sound])));
-            for (const track of got.getTracks()) track.addEventListener('ended', () => { if (mine === turn) { release(); site(); paint(); } });
+            const began = performance.now();
+            for (const track of got.getTracks()) track.addEventListener('ended', () => {
+                if (mine !== turn) return;
+                release();
+                if (kind === 'mic' && document.hidden) { rest(); return; }                     // iPhone tự ngắt micro khi trang nằm nền
+                if (kind === 'mic' && performance.now() - began > 3000) { start('mic'); return; }     // vừa đổi tai nghe hay micro thì nối lại
+                if (kind === 'screen') problem = ['Chia sẻ âm thanh đã ngắt. Lần sau chọn cả màn hình thì đóng hay đổi thẻ nhạc vẫn nghe tiếp.', 'Audio sharing ended. Share your entire screen next time and it keeps going when you close or switch the music tab.'];
+                site(true);
+                paint();
+            });
             mode = kind;
             paint();
         } catch (err) {
@@ -153,8 +165,9 @@ const Beat = (() => {
     function step(dt, busy) {
         if (ear && ctx.state === 'running') hear(dt);
         else { for (let i = 0; i < lanes.length; i++) lanes[i] *= Math.exp(-dt * 5); for (let i = 0; i < BARS; i++) bars[i] *= Math.exp(-dt * 5); level *= Math.exp(-dt * 3); }
-        power += ((ear && !busy ? 1 : 0) - power) * (1 - Math.exp(-dt * (busy ? 6 : 1.6)));
-        if (power < 0.002 && !ear) power = 0;
+        const dance = ear && !busy && hush < 2;        // nhạc ngừng thì hố đen về dáng thường, có tiếng lại thì nhảy tiếp
+        power += ((dance ? 1 : 0) - power) * (1 - Math.exp(-dt * (busy ? 6 : dance ? 3 : 1.6)));
+        if (power < 0.002 && !dance) power = 0;
         spin += dt * power * level * (0.35 + lanes[0] * 1.5);
         for (const w of waves) if (w[1] > 0) { w[0] += dt * 3.6; w[1] = w[0] > 5 ? 0 : w[1] * Math.exp(-dt * 0.9); }
         if (mode !== 'off') { const text = note(); if (text !== painted) paint(); meter(); }
@@ -195,6 +208,7 @@ const Beat = (() => {
     function note() {
         if (problem) return T(...problem);
         if (mode === 'asking') return T('Chọn Cho phép trong bảng vừa hiện ra', 'Choose Allow in the prompt');
+        if (mode === 'site' && !ear) return T('Nhạc đang dừng, phát lại là hố đen nhảy tiếp', 'Music is paused. Press play and the dancing resumes.');
         if (mode !== 'off' && hush > 4) return mode === 'site' ? T('Nhạc đang nhỏ hoặc đang tắt tiếng', 'The music is quiet or muted') : mode === 'mic' ? T('Chưa nghe thấy nhạc. Mở loa to hơn, hoặc để máy gần loa.', 'No music heard yet. Turn it up or move closer to the speaker.') : T('Chưa thấy tiếng nào. Bật nhạc ở thẻ hoặc màn hình bạn vừa chọn.', 'No sound yet. Play music in the tab or screen you picked.');
         if (mode === 'mic') return T('Đang nghe bằng micro', 'Listening through the microphone');
         if (mode === 'screen') return T('Đang nghe tiếng máy tính', 'Listening to computer audio');
@@ -204,7 +218,7 @@ const Beat = (() => {
     function paint() {
         const on = mode !== 'off' && mode !== 'asking';
         painted = note();
-        if (lean !== (on && phone.matches)) { lean = !lean; resizeCanvases(); }     // điện thoại đang nhảy theo nhạc thì vẽ bớt nét một chút cho đỡ nóng
+        if (lean !== (!!ear && phone.matches)) { lean = !lean; resizeCanvases(); }     // điện thoại đang nhảy theo nhạc thì vẽ bớt nét một chút cho đỡ nóng
         $('beat-note').textContent = painted;
         $('beat-note').classList.toggle('bad', !!problem);
         $('beat-mic').setAttribute('aria-pressed', mode === 'mic');
@@ -224,10 +238,13 @@ const Beat = (() => {
     }
     const pick = kind => { if (mode === kind) stop(); else start(kind); };
 
-    // Để trang nằm nền lâu thì tắt micro. Chuyển thẻ một lúc để đổi bài thì vẫn giữ.
+    // Để trang nằm nền lâu thì nghỉ micro, quay lại thì tự mở lại. Tiếng máy tính thì giữ luôn, vì mở lại là phải chọn màn hình từ đầu.
+    function rest() { release(); away = true; paint(); }
     document.addEventListener('visibilitychange', () => {
         clearTimeout(hidden);
-        if (document.hidden) { if (stream) hidden = setTimeout(stop, 120000); } else if (stream && ctx.state !== 'running') ctx.resume();
+        if (document.hidden) { if (mode === 'mic') hidden = setTimeout(rest, 120000); }
+        else if (away) start('mic');
+        else if (ctx && ctx.state !== 'running') ctx.resume();
     });
 
     return { step, shade, planet, paint, toggle, pick, site, stop, get on() { return mode !== 'off'; }, get lean() { return lean; }, get mode() { return mode; }, get bass() { return lanes[0] * power; }, get beat() { return since; }, get data() { return { lanes, bars, waves, power, level }; } };

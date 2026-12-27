@@ -194,6 +194,6 @@ const Music = (() => {
         paint();
     });
 
-    return { toggle, stop, next, setVolume, openFiles, boom, tap, togglePanel, paint };
+    return { toggle, stop, next, setVolume, openFiles, boom, tap, togglePanel, paint, get playing() { return playing; } };
 })();
 window.Music = Music;
