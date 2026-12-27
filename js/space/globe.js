@@ -1,6 +1,6 @@
 /* Phóng to một hành tinh trong Hệ Mặt Trời thật (solar.js), cùng các vệ tinh lớn của nó.
    - Quả cầu quay theo góc tự quay thật (POLES), nửa sáng nửa tối theo hướng Mặt Trời thật. Trái Đất dùng ảnh của NASA trong thư mục
-     globe/, chỉ tải khi bấm vào Trái Đất.
+     img/globe/, chỉ tải khi bấm vào Trái Đất.
    - Vệ tinh (MOONS): hướng và kích thước thật, tính từ NASA JPL Horizons; khoảng cách thu gọn cho vừa màn hình.
    - Trái Đất phóng được tới sát mặt đất (zoom): lúc đó góc nhìn bám theo mặt đất và ngả xuống, ảnh nét hơn mới tải, các thành phố
      ở cities.js dựng lên. Bấm vào một thành phố thì bay tới đó.
@@ -207,7 +207,7 @@ const Globe = (() => {
         if (maps[name]) return;
         maps[name] = 'loading';
         const img = new Image();
-        img.src = `globe/${name}.jpg`;
+        img.src = `img/globe/${name}.jpg`;
         img.decode().then(() => { maps[name] = texture(img, wide()); holeAge = Infinity; }, () => { maps[name] = null; });     // giải nén xong mới dùng cho khỏi khựng
     }
     const ready = name => maps[name] && maps[name] !== 'loading' ? maps[name] : null;
@@ -226,7 +226,7 @@ const Globe = (() => {
     function town() {
         if (asked) return;
         asked = true;
-        for (const src of ['cities.js?v=3', 'satellites.js?v=1']) {
+        for (const src of ['js/space/cities.js?v=3', 'js/space/satellites.js?v=1']) {
             const s = document.createElement('script');
             s.src = src;
             s.onerror = () => { asked = false; };

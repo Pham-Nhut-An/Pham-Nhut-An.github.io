@@ -162,7 +162,7 @@ const Keys = (() => {
     // Đồng hồ chạy trong worker vì trình duyệt hãm đồng hồ thường khi trang nằm nền
     async function tick() {
         const mine = turn;
-        ticker = new Worker('tick.js?v=1');
+        ticker = new Worker('js/music/tick.js?v=1');
         ticker.onmessage = () => { wake?.(); wake = null; };
         clock = performance.now();
         let missed = 0, frame = 0;

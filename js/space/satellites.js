@@ -1,6 +1,6 @@
 /* Vệ tinh nhân tạo quanh Trái Đất (globe.js gọi, chỉ tải khi mở Trái Đất).
    - Vị trí thật theo giờ, tính từ số liệu quỹ đạo của CelesTrak. GitHub Actions lấy mới mỗi ngày vào file ve-tinh.json ở nhánh so-lieu
-     (.github/ve-tinh.py). Không tải được thì dùng số liệu ngày 27/12/2026 ghi sẵn trong LIST, và không vẽ các chấm Starlink.
+     (tools/ve-tinh.py). Không tải được thì dùng số liệu ngày 27/12/2026 ghi sẵn trong LIST, và không vẽ các chấm Starlink.
    - Độ cao vẽ thu gọn (hàm lift). Mô hình tự dựng bằng mã, phóng to, không đúng tỉ lệ. Thêm một vệ tinh: thêm một mục vào LIST, số của nó
      vào NAMED trong ve-tinh.py, và một hàm cùng tên vào BUILD.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */

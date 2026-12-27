@@ -1,1 +1,0 @@
-module.exports={darkMode:'class',content:['./index.html','./main.js'],theme:{extend:{fontFamily:{sans:['"Be Vietnam Pro"','sans-serif'],display:['"Space Grotesk"','sans-serif'],mono:['"JetBrains Mono"','monospace']}}}}

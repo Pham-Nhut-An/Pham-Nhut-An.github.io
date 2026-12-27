@@ -2,36 +2,65 @@
 
 Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự án nhỏ.
 
+```
+index.html      trang chính
+404.html        trang báo lỗi
+dong-ho/        đồng hồ canh giờ sale (jardani-pham.work/dong-ho)
+js/             mã chạy trang: main.js, i18n.js
+  space/        hố đen, hành tinh, tàu vũ trụ, Trái Đất
+  music/        nhạc, nhảy theo nhạc, đèn bàn phím, Pomodoro
+css/            kiểu dáng, và phông chữ trong css/fonts/
+img/            ảnh, ảnh Trái Đất trong img/globe/
+tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web không tải
+```
+
+<details>
+<summary>Từng file làm gì</summary>
+
+**Trang**
+
 - `index.html`: toàn bộ nội dung và kiểu dáng.
-- `main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
+- `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. Thêm giờ vào link để đếm tới giờ đó, ví dụ `/dong-ho/#19:30`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
+- `js/main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
+- `js/i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
+
+**`js/space/`**
+
 - `nova.js`: đoạn kết khi hố đen nuốt đủ các hành tinh: hút ngược, nổ, hố đen sinh lại từ một xoáy khí (hàm `whirl` trong shader ở `index.html`), sóng hấp dẫn làm nền sao và chữ gợn theo (`WAVE`), mảnh vụn va nhau thành hệ mới. Các mốc thời gian nằm ở đầu file.
 - `comet.js`: sao chổi bay ngang, chụp rồi ném vào hố đen để hệ sau có thêm hành tinh hiếm (ba loại, danh sách `RARES`).
 - `solar.js`: cứ lần nổ thứ ba thì ra Hệ Mặt Trời thật. Vị trí 8 hành tinh tính theo ngày từ số liệu quỹ đạo NASA JPL, kích thước đúng tỉ lệ với nhau; khoảng cách theo thang logarit và Mặt Trời vẽ nhỏ lại cho vừa màn hình. Mở thẳng bằng `/#he-mat-troi` hoặc bấm ô đếm hành tinh trên menu (nút ẩn). Có hai chế độ: Hôm nay và Ngày trôi. Bấm nút ẩn thì cảnh cũ xoáy lại thành một chấm sáng rồi cảnh mới lớn lên từ đó (`SINK`, `RISE`). Mặt Trời đổi màu theo tông của trang. Đổi số lần nổ ở `EVERY`.
-- `globe.js` + `globe/`: bấm vào một hành tinh trong Hệ Mặt Trời để phóng to. Hành tinh quay theo giờ thật, ngày và đêm thật, kèm 20 vệ tinh lớn (hướng và kích thước thật theo NASA JPL Horizons, khoảng cách thu gọn). Ảnh trong `globe/` chỉ tải khi bấm vào Trái Đất. Trái Đất phóng được sâu tới sát mặt đất (lăn chuột, chụm hai ngón tay hoặc nút Lại gần); ảnh nét hơn chỉ tải lúc đó. Các hành tinh khác quay nhanh hơn thật 1.600 lần ở chế độ Hôm nay cho dễ thấy, chỉnh ở `HURRY`.
+- `globe.js` + `img/globe/`: bấm vào một hành tinh trong Hệ Mặt Trời để phóng to. Hành tinh quay theo giờ thật, ngày và đêm thật, kèm 20 vệ tinh lớn (hướng và kích thước thật theo NASA JPL Horizons, khoảng cách thu gọn). Ảnh trong `img/globe/` chỉ tải khi bấm vào Trái Đất. Trái Đất phóng được sâu tới sát mặt đất (lăn chuột, chụm hai ngón tay hoặc nút Lại gần); ảnh nét hơn chỉ tải lúc đó. Các hành tinh khác quay nhanh hơn thật 1.600 lần ở chế độ Hôm nay cho dễ thấy, chỉnh ở `HURRY`.
 - `cities.js`: mô hình 3D của 61 thành phố và địa danh ở 50 nước (có 9 bang và thủ đô nước Mỹ), dựng hoàn toàn bằng mã, chỉ tải khi mở Trái Đất. Thêm thành phố: thêm một mục vào `LIST` và một hàm cùng tên vào `BUILD`. Mô hình phóng to, không đúng tỉ lệ; đổi file này thì tăng số `?v=` ở hàm `town` trong `globe.js`.
 - `satellites.js`: vệ tinh nhân tạo quanh Trái Đất (Trạm ISS, Thiên Cung, Hubble, VNREDSat-1, VINASAT, Himawari-9, GPS, Starlink), vị trí thật theo giờ tính từ số liệu quỹ đạo của [CelesTrak](https://celestrak.org). `.github/workflows/ve-tinh.yml` lấy số liệu mới mỗi ngày lúc khoảng 3 giờ 23 sáng, để vào nhánh `so-lieu`; muốn tắt thì vào tab Actions, chọn "Số liệu vệ tinh", bấm Disable workflow.
 - `exo.js`: hành tinh lạ có thật ngoài hệ Mặt Trời, mỗi hệ một cái (danh sách `EXOS`, kèm nguồn NASA).
 - `ship.js`: tàu vũ trụ đậu cạnh hố đen, bấm vào để lái.
 - `run.js`: trò né chướng ngại vật khi lái tàu vào hố đen. Độ khó chỉnh ở `hard`, `spawn` và `step`.
 - `hand.js`, `hand/`: lái tàu bằng tay qua webcam. `hand/worker.js` chạy mô hình nhận diện bàn tay của MediaPipe (bản 0.10.21, lưu sẵn trong thư mục), chỉ tải khi người xem bấm bật camera. Hình không gửi đi đâu. Trên điện thoại, lúc lái bằng tay thì nhận diện khoảng 15 lần mỗi giây và vẽ hố đen thưa hơn (`Hand.lean` trong `main.js`) cho đỡ nóng máy.
-- `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
-- `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
+
+**`js/music/`**
+
 - `music.js`: trình phát nhạc.
+- `library.js`: đăng nhập YouTube Music để chọn playlist, và tìm bài theo tên. Cần điền `GOOGLE_CLIENT_ID` ở đầu file, để trống thì nút đăng nhập ẩn đi.
+- `links.js`: phát nhạc bằng link YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3. Link muốn ai vào web cũng thấy thì thêm vào `MY_LINKS`.
 - `beat.js`: hố đen (hoặc Mặt Trời) nhảy theo nhạc. Nghe nhạc của trang, micro hoặc tiếng máy tính, tách thành 5 dải tần và bắt nhịp trống. Phần vẽ là hàm `beats` và `corona` trong shader ở `index.html`. Tiếng chỉ xử lý trên máy người xem, không thu lại, không gửi đi đâu.
 - `keys.js` + `tick.js`: đèn từng phím của bàn phím Logitech (đã đo trên G913 TKL) vẽ một hố đen nhỏ nhảy cùng nhịp với `beat.js`. Dùng WebHID nên chỉ chạy trên Chrome hoặc Edge ở máy tính; tắt thì G HUB tự lấy lại đèn.
+- `sfx.js`: tiếng động, tự tổng hợp bằng Web Audio. Mặc định tắt, có nút "Bật tiếng".
 - `pomodoro.js`: đồng hồ Pomodoro trong khung nhạc. Bốn phiên học thì nghỉ dài gấp ba.
-- `links.js`: phát nhạc bằng link YouTube Music, Apple Music, Spotify, SoundCloud, Zing MP3. Link muốn ai vào web cũng thấy thì thêm vào `MY_LINKS`.
-- `i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
-- `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. Thêm giờ vào link để đếm tới giờ đó, ví dụ `/dong-ho/#19:30`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
-- `style.css`: CSS build sẵn từ Tailwind v3. Nếu thêm class Tailwind mới vào `index.html` thì phải build lại.
-- `og-ho-den.jpg`: ảnh hiện ra khi chia sẻ link.
-- `fonts.css`, `fonts/`: phông chữ tự lưu.
+
+**Còn lại**
+
+- `css/style.css`: CSS build sẵn từ Tailwind v3. Nếu thêm class Tailwind mới vào `index.html` thì phải build lại.
+- `css/fonts.css`, `css/fonts/`: phông chữ tự lưu.
+- `img/og-ho-den.jpg`: ảnh hiện ra khi chia sẻ link.
 - `404.html`, `robots.txt`, `sitemap.xml`, `.well-known/security.txt`: trang báo lỗi, chỉ dẫn cho máy tìm kiếm, nơi báo lỗ hổng.
 - `CNAME`: tên miền cho GitHub Pages.
+- Các file trên phải nằm ngoài cùng thì GitHub và máy tìm kiếm mới thấy.
+
+</details>
 
 ## Thêm file mã mới
 
-Thêm một dòng `<script defer src="...">` ở đầu `index.html`, phía trên `main.js`. Giữ chữ `defer`: nhờ nó các file tải cùng lúc, thiếu nó trang sẽ mở chậm. Sửa file nào thì tăng số `?v=` của file đó.
+Bỏ file vào `js/space/` hoặc `js/music/`, rồi thêm một dòng `<script defer src="...">` ở đầu `index.html`, phía trên `main.js`. Giữ chữ `defer`: nhờ nó các file tải cùng lúc, thiếu nó trang sẽ mở chậm. Sửa file nào thì tăng số `?v=` của file đó.
 
 ## Thêm dự án
 
@@ -39,7 +68,7 @@ Trong `index.html`, tìm `content-projects`, chép một khối `<article>` rồ
 
 ## Thêm nhạc
 
-Bỏ file vào thư mục `music/`, rồi thêm một dòng vào `MY_TRACKS` ở đầu `music.js`. Chỉ đăng nhạc bạn có quyền chia sẻ, vì ai vào web cũng tải được file.
+Bỏ file vào thư mục `music/`, rồi thêm một dòng vào `MY_TRACKS` ở đầu `js/music/music.js`. Chỉ đăng nhạc bạn có quyền chia sẻ, vì ai vào web cũng tải được file.
 
 ## Dịch sang tiếng Anh
 
@@ -48,12 +77,12 @@ Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin ch�
 ## Build lại CSS
 
     npm install tailwindcss@3
-    npx tailwindcss -c tailwind.config.js -i input.css -o style.css --minify
+    npx tailwindcss -c tools/tailwind.config.js -i tools/input.css -o css/style.css --minify
 
 ## Bảo mật
 
 - Thẻ `Content-Security-Policy` ở đầu `index.html` và `dong-ho/index.html` liệt kê những nơi trang được phép tải mã, mở khung và gửi dữ liệu. Thêm dịch vụ mới (ví dụ một trình phát nhạc khác) thì phải thêm địa chỉ của nó vào đó, nếu không trình duyệt sẽ chặn.
-- Không viết `onclick="..."` hay `<script>` thẳng trong HTML. Nút dùng `data-act="tênHàm"`, khai báo trong `ACTIONS` ở `main.js`.
+- Không viết `onclick="..."` hay `<script>` thẳng trong HTML. Nút dùng `data-act="tênHàm"`, khai báo trong `ACTIONS` ở `js/main.js`.
 - Không đưa mật khẩu, client secret hay khoá API vào repo này: repo công khai, ai cũng đọc được.
 
 ## Bản quyền
@@ -64,4 +93,4 @@ Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin ch�
 
 *English: free to reuse and adapt under CC BY 4.0. Please credit Phạm Nhựt An with a visible link to jardani-pham.work, and say if you changed anything.*
 
-Không thuộc giấy phép này: phông chữ trong `fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), MediaPipe trong `hand/` (của Google, Apache 2.0, xem `hand/LICENSE-mediapipe.txt`; trừ `worker.js`), ảnh Trái Đất và Mặt Trăng trong `globe/` (ảnh gốc của NASA, lấy qua three-globe, globe.gl và three.js), và tên phim, thương hiệu của các hãng được nhắc tới.
+Không thuộc giấy phép này: phông chữ trong `css/fonts/` (SIL OFL 1.1, xem các file `OFL-*.txt`), MediaPipe trong `js/space/hand/` (của Google, Apache 2.0, xem `js/space/hand/LICENSE-mediapipe.txt`; trừ `worker.js`), ảnh Trái Đất và Mặt Trăng trong `img/globe/` (ảnh gốc của NASA, lấy qua three-globe, globe.gl và three.js), và tên phim, thương hiệu của các hãng được nhắc tới.

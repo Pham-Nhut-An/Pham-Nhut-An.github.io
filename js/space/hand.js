@@ -1,5 +1,5 @@
 /* Lái tàu bằng tay qua webcam. Lòng bàn tay ở đâu trong khung hình thì tàu bay tới đó, nắm tay lại thì tăng tốc.
-   Chỉ mở camera và tải bộ nhận diện (thư mục hand/, khoảng 9 MB) khi người dùng bấm nút. Hình xử lý ngay trên máy.
+   Chỉ mở camera và tải bộ nhận diện (thư mục hand/ cạnh file này, khoảng 9 MB) khi người dùng bấm nút. Hình xử lý ngay trên máy.
    Rời tàu, chuyển sang tab khác hoặc lâu không thấy tay thì tắt camera. Trên điện thoại nhận diện thưa hơn cho máy đỡ nóng.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Hand = (() => {
@@ -87,7 +87,7 @@ const Hand = (() => {
         }
         if (mine !== turn) return;
         const lost = () => { if (mine === turn) fail('Không tải được bộ nhận diện bàn tay. Kiểm tra mạng rồi thử lại.', 'Couldn’t load hand tracking. Check your connection and try again.'); };
-        worker = new Worker('hand/worker.js?v=1');
+        worker = new Worker('js/space/hand/worker.js?v=1');
         worker.onerror = lost;
         worker.onmessage = e => {
             if (mine !== turn) return;

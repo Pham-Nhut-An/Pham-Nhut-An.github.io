@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir /tmp/so-lieu
-          python3 .github/ve-tinh.py /tmp/so-lieu/ve-tinh.json
+          python3 tools/ve-tinh.py /tmp/so-lieu/ve-tinh.json
       - run: |
           cd /tmp/so-lieu
           git init -q -b so-lieu
