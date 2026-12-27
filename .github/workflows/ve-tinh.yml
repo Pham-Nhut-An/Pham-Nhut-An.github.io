@@ -1,0 +1,29 @@
+# Mỗi ngày lấy số liệu quỹ đạo mới của các vệ tinh, để vào nhánh so-lieu. Web đọc file đó khi mở Trái Đất.
+# Muốn tắt: vào tab Actions, chọn "Số liệu vệ tinh", bấm Disable workflow.
+name: Số liệu vệ tinh
+on:
+  schedule:
+    - cron: '23 20 * * *'       # 3 giờ 23 sáng giờ Việt Nam
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: ve-tinh
+jobs:
+  lay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir /tmp/so-lieu
+          python3 .github/ve-tinh.py /tmp/so-lieu/ve-tinh.json
+      - run: |
+          cd /tmp/so-lieu
+          git init -q -b so-lieu
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add ve-tinh.json
+          git commit -qm "Số liệu vệ tinh $(date -u +%F)"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" so-lieu
+        env:
+          TOKEN: ${{ github.token }}
