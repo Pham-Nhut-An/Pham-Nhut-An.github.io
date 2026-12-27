@@ -27,6 +27,7 @@ function refreshDynamicText() {
     Pomodoro.paint();
     Hand.paint();
     Beat.paint();
+    Keys.paint();
     const warm = document.body.getAttribute('data-theme') === 'gargantua';
     document.getElementById('theme-label').textContent = warm ? 'Gargantua' : 'Singularity';
     document.getElementById('angle-label').textContent = isDiagonal ? T('Góc: Chéo', 'Tilt: Slanted') : T('Góc: Ngang', 'Tilt: Level');
@@ -1630,6 +1631,7 @@ const ACTIONS = {
     'Links.close': () => Links.close(),
     'Beat.toggle': () => Beat.toggle(),
     'Beat.pick': kind => Beat.pick(kind),
+    'Keys.toggle': () => Keys.toggle(),
     'Music.next': step => Music.next(step ? +step : 1),
     'Music.toggle': () => Music.toggle(),
     'Music.togglePanel': () => Music.togglePanel(),

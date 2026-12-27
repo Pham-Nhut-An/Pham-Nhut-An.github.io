@@ -18,7 +18,7 @@ const Beat = (() => {
     let drive = 0, jet = 0, clock = 0;      // drive: nhạc đang dồn tới đâu; jet: độ mạnh của hai luồng sáng ở cực
     const dust = [];            // hạt bụi nảy trên đĩa
     let letters = null;
-    let next = 0, lean = false, texture = null, at = null;
+    let drawn = 0, next = 0, lean = false, texture = null, at = null;
 
     const phone = window.matchMedia('(pointer: coarse)');
     const canShare = () => !!navigator.mediaDevices?.getDisplayMedia && !phone.matches;
@@ -168,7 +168,9 @@ const Beat = (() => {
     function smooth(a, b, v) { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }
 
     // busy: đang nổ hoặc đang chuyển cảnh thì hố đen thôi nhảy
-    function step(dt, busy) {
+    // blind: màn hình đang không vẽ, đèn bàn phím (keys.js) gọi thay
+    function step(dt, busy, blind) {
+        if (!blind) drawn = performance.now();
         if (ear && ctx.state === 'running') hear(dt);
         else { for (let i = 0; i < lanes.length; i++) lanes[i] *= Math.exp(-dt * 5); for (let i = 0; i < BARS; i++) bars[i] *= Math.exp(-dt * 5); level *= Math.exp(-dt * 3); }
         const dance = ear && !busy && hush < 2;        // nhạc ngừng thì hố đen về dáng thường, có tiếng lại thì nhảy tiếp
@@ -313,6 +315,8 @@ const Beat = (() => {
         $('beat-meter').hidden = !on;
         $('beat-btn').textContent = on ? (mode === 'site' ? T('Tắt nhảy theo nhạc', 'Stop dancing') : T('Tắt nghe nhạc', 'Stop listening')) : T('Nhảy theo nhạc', 'Dance to music');
         $('beat-btn').setAttribute('aria-pressed', on);
+        if (on) Keys.follow();
+        if (Keys.on) Keys.paint();
     }
     function meter() {
         const cv = $('beat-meter');
@@ -328,10 +332,10 @@ const Beat = (() => {
     function rest() { release(); away = true; paint(); }
     document.addEventListener('visibilitychange', () => {
         clearTimeout(hidden);
-        if (document.hidden) { if (mode === 'mic') hidden = setTimeout(rest, 120000); }
+        if (document.hidden) { if (mode === 'mic') hidden = setTimeout(() => { if (!Keys.on) rest(); }, 120000); }
         else if (away) start('mic');
         else if (ctx && ctx.state !== 'running') ctx.resume();
     });
 
-    return { step, shade, planet, string, drawDust, paint, toggle, pick, site, stop, get on() { return mode !== 'off'; }, get lean() { return lean; }, get power() { return power; }, get mode() { return mode; }, get bass() { return lanes[0] * power; }, get beat() { return since; }, get data() { return { lanes, bars, waves, power, level, jet, drive, dust }; } };
+    return { step, shade, planet, string, drawDust, paint, toggle, pick, site, stop, get on() { return mode !== 'off'; }, get lean() { return lean; }, get power() { return power; }, get mode() { return mode; }, get bass() { return lanes[0] * power; }, get beat() { return since; }, get idle() { return performance.now() - drawn; }, get data() { return { lanes, bars, waves, power, level, jet, drive, dust }; } };
 })();
