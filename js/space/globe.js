@@ -223,6 +223,11 @@ const Globe = (() => {
     }
     let asked = false;
     const cities = () => (typeof Cities === 'undefined' ? null : Cities), sats = () => (typeof Satellites === 'undefined' || Year.quiet === 1 ? null : Satellites), rocket = () => (typeof Rocket === 'undefined' || !Rocket.next || !Solar.still || Year.quiet === 1 ? null : Rocket), quake = () => (typeof Quake === 'undefined' ? null : Quake);
+    let early = false;      // bấm nút Động đất khi quake.js chưa tải xong thì nhớ lại, tải xong thì mở
+    function toggleQuakes() {
+        if (quake()) Quake.toggle();
+        else { early = !early; refresh(); }
+    }
     function town() {
         if (asked) return;
         asked = true;
@@ -231,6 +236,7 @@ const Globe = (() => {
             s.src = src;
             s.async = false;        // rocket.js dùng đồ của satellites.js nên phải chạy đúng thứ tự
             s.onerror = () => { asked = false; };
+            s.onload = () => { if (early && quake()) { early = false; if (open_ && target.type === 'earth') Quake.toggle(true); } };
             document.head.append(s);
         }
     }
@@ -303,7 +309,7 @@ const Globe = (() => {
     }
     function close(now) {
         if (open_) Year.stop();
-        open_ = false;
+        open_ = early = false;
         quake()?.toggle(false);
         hold = flight = chase = hover = null;
         want = 1;
@@ -318,7 +324,7 @@ const Globe = (() => {
         document.getElementById('pad-btn').hidden = !open_ || target.type !== 'earth' || !rocket() || Year.on;
         const q = document.getElementById('quake-btn');
         q.hidden = !open_ || target.type !== 'earth' || Year.on;
-        q.setAttribute('aria-pressed', !!quake()?.shown);
+        q.setAttribute('aria-pressed', early || !!quake()?.shown);
         b.hidden ||= Year.on;
         if (!open_ && typeof Rocket !== 'undefined') { Rocket.watch = false; Rocket.time = null; }
         updatePlanetHUD(false);
@@ -834,7 +840,7 @@ const Globe = (() => {
         c.restore();
     }
     return {
-        open, close, back, scale, pinch, visit, follow, flyTo, plate, toggleSats, toggleQuakes: () => quake()?.toggle(), toPad, refresh, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
+        open, close, back, scale, pinch, visit, follow, flyTo, plate, toggleSats, toggleQuakes, toPad, refresh, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
         get on() { return open_; }, get k() { return k; }, get full() { return k === 1; }, get frame() { return frame; }, get spots() { return spots; }, get zoom() { return zoom; },
         get sky() {         // từ hàng này trở xuống quả cầu che kín cả bề ngang
             if (!frame || k < 1) return Infinity;
