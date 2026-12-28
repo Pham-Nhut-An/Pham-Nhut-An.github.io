@@ -77,7 +77,8 @@ const Keys = (() => {
     const choose = () => navigator.hid.requestDevice({ filters: [{ vendorId: 0x046D, usagePage: 0xFF00 }, { vendorId: 0x046D, usagePage: 0xFF43 }] });
 
     // Điện áp (mV) ứng với 100, 90, 80… 0 phần trăm, lấy từ bảng của Linux cho đồ chơi game Logitech
-    const VOLTS = [4186, 4067, 3989, 3922, 3859, 3811, 3778, 3751, 3717, 3671, 3500];
+    // rồi kéo phần giữa lên 4 điểm cho khớp với G HUB (G913 TKL: 3795 mV là 49%)
+    const VOLTS = [4186, 4059, 3976, 3902, 3837, 3797, 3768, 3741, 3710, 3666, 3500];
     function percent(mv) {
         const i = VOLTS.findIndex(v => mv >= v);
         if (i < 1) return i ? 0 : 100;
