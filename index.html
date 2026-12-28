@@ -40,19 +40,20 @@
     <script defer src="js/music/pomodoro.js?v=3"></script>
     <script defer src="js/music/links.js?v=6"></script>
     <script defer src="js/music/beat.js?v=5"></script>
-    <script defer src="js/music/keys.js?v=4"></script>
+    <script defer src="js/music/keys.js?v=5"></script>
     <script defer src="js/gear/gear.js?v=1"></script>
     <script defer src="js/music/music.js?v=10"></script>
-    <script defer src="js/music/sfx.js?v=9"></script>
+    <script defer src="js/music/sfx.js?v=10"></script>
     <script defer src="js/space/nova.js?v=6"></script>
-    <script defer src="js/space/comet.js?v=4"></script>
+    <script defer src="js/space/comet.js?v=5"></script>
     <script defer src="js/space/exo.js?v=1"></script>
-    <script defer src="js/space/solar.js?v=7"></script>
+    <script defer src="js/space/solar.js?v=8"></script>
     <script defer src="js/space/globe.js?v=8"></script>
     <script defer src="js/space/run.js?v=1"></script>
-    <script defer src="js/space/ship.js?v=3"></script>
+    <script defer src="js/space/ship.js?v=4"></script>
     <script defer src="js/space/hand.js?v=2"></script>
-    <script defer src="js/main.js?v=24"></script>
+    <script defer src="js/space/dive.js?v=1"></script>
+    <script defer src="js/main.js?v=25"></script>
 
     <style>
         :root {
@@ -288,6 +289,8 @@
         #run-end button:first-child { background: var(--accent-primary); border-color: transparent; color: #1a0f04; }
         @keyframes endIn { from { opacity: 0; transform: translate(-50%, -44%); } }
 
+        .ui-hide-zen { transition: opacity 0.7s ease, transform 0.7s ease; }
+        body.diving .ui-hide-zen, body.diving [data-act="toggleZenMode"] { opacity: 0; pointer-events: none !important; }
         body.zen-mode .ui-hide-zen {
             opacity: 0;
             pointer-events: none !important;
@@ -495,6 +498,7 @@
             </div>
 
             <div id="scene-keys" class="flex flex-wrap items-center justify-center gap-2">
+                <button id="dive-btn" data-act="Dive.start" hidden data-en="Fall into the black hole" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Rơi vào hố đen</button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
                 <button id="sats-btn" data-act="Globe.toggleSats" hidden aria-pressed="true" data-en="Satellites" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Vệ tinh</button>

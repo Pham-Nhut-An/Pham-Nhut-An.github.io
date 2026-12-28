@@ -229,7 +229,7 @@ function resizeCanvases() {
     height = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     // Màn hình nhỏ có ít điểm ảnh nên dựng nét hơn được
-    glDpr = Math.min(window.devicePixelRatio || 1, Hand.lean ? 1.3 : width * height < 500000 ? (Beat.lean ? 1.75 : 2) : 1.5);
+    glDpr = Math.min(window.devicePixelRatio || 1, Hand.lean ? 1.3 : Dive.active ? Dive.dots : width * height < 500000 ? (Beat.lean ? 1.75 : 2) : 1.5);
     holeAge = Infinity;     // đổi cỡ thì khung vẽ bị xoá, phải vẽ lại hố đen ngay
 
     fxCanvas.width = Math.floor(width * dpr);
@@ -891,6 +891,7 @@ function handlePointerMove(clientX, clientY) {
 }
 
 function handlePointerDown(clientX, clientY) {
+    if (Dive.active) { Dive.skip(); return; }
     if (Ship.on) { Ship.press(clientX, clientY); return; }
     if (Solar.moving) return;      // đang chuyển cảnh
     if (Globe.on) { Globe.press(clientX, clientY); return; }
@@ -1214,6 +1215,7 @@ function animate(now = 0) {
         owed = 0;
         return;
     }     // đang chơi trong hố đen thì cảnh ngoài đứng yên
+    if (Dive.frame(dt)) return;
     time += 0.016;
     const saying = Nova.hint() + Comet.hint();
     Nova.step(dt);
@@ -1221,8 +1223,9 @@ function animate(now = 0) {
     Globe.step(dt);
     Comet.step(dt);
     Ship.step(dt);
+    Dive.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
-    const charge = Nova.state() || Solar.shape();
+    const charge = Nova.state() || Solar.shape() || Dive.shape();
     Beat.step(dt, !!charge);
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
@@ -1288,6 +1291,7 @@ function animate(now = 0) {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.disable(gl.SCISSOR_TEST);
         Globe.paint();
+        Dive.draw();
 
         fxCtx.clearRect(0, 0, width, height);
     } else {
@@ -1607,6 +1611,7 @@ function animate(now = 0) {
     Globe.draw(fxCtx);
     Nova.drawOver(fxCtx, cx, cy);
     Solar.drawSwap(fxCtx, cx, cy);
+    Dive.over(fxCtx, dt);
 }
 
 // Start cleanly after window load
@@ -1619,6 +1624,7 @@ const ACTIONS = {
     openPanel, filterGear, copyEmail, toggleDiskAngle, toggleTheme, toggleZenMode,
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
+    'Dive.start': () => Dive.start(),
     'Solar.toggle': () => Solar.toggle(),
     'Solar.mode': name => Solar.setMode(name),
     'Globe.near': () => Globe.scale(2),

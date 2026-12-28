@@ -29,7 +29,7 @@ const Ship = (() => {
         held[KEYS[e.code]] = true;
     });
 
-    const near = (x, y) => mode === 'parked' && !Nova.active && Math.hypot(x - s.x, y - s.y) < size() + (touching() ? 26 : 16);
+    const near = (x, y) => mode === 'parked' && !Nova.active && !Dive.active && Math.hypot(x - s.x, y - s.y) < size() + (touching() ? 26 : 16);
 
     function tip() {
         const finger = aim.finger || window.matchMedia('(pointer: coarse)').matches;

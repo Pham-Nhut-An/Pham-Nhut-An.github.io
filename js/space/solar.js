@@ -110,7 +110,7 @@ const Solar = (() => {
 
     // Nút ẩn: hành tinh xoáy vào giữa, Mặt Trời hoặc hố đen co lại thành một chấm sáng, rồi cảnh kia lớn dần lên từ chính chấm đó
     function toggle() {
-        if (Nova.active || Run.active || swap >= 0 || waiting) return;
+        if (Nova.active || Run.active || Dive.active || swap >= 0 || waiting) return;
         draggedPlanet = hoveredPlanet = null;
         mouse.down = false;
         if (reduceShake.matches) { change(); return; }
@@ -385,7 +385,7 @@ const Solar = (() => {
         : T('Bấm vào hành tinh để phóng to • Giữ chuột: hút hết vào Mặt Trời để nổ tiếp', 'Click a planet to zoom in • Hold: pull them all into the Sun');
 
     return {
-        next, show, step, toggle, setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, light, ink, shape, gather, SUN,
+        next, show, step, toggle, arrive: change, types: BODIES.map(b => b.type), setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, light, ink, shape, gather, SUN,
         get on() { return on; }, get moving() { return waiting || swap >= 0; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get still() { return mode === 'today' && !ahead; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
     };
 })();

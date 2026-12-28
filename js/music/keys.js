@@ -161,9 +161,24 @@ const Keys = (() => {
     const toggle = () => { if (state === 'on') stop(); else if (state === 'off') start(); };
 
     // ---------- tranh trên phím ----------
+    // Hố đen nổ (nova.js): ánh sáng dồn vào giữa, tắt ngấm một nhịp, rồi vòng lửa trắng quét ra hai bên, để lại tàn lửa
+    function burst(d, x, y, t) {
+        const age = t - Nova.BANG;
+        if (age < 0) {
+            const pull = clamp(t / (Nova.BANG - 0.3)), ring = 9.5 * (1 - pull * pull);
+            return pull < 1 ? 0.1 * (1 - pull) + Math.exp(-(((d - ring) / 1.3) ** 2)) * (0.35 + 0.65 * pull) + Math.exp(-d * d) * pull * 0.9 : Math.exp(-d * d * 3) * 0.6;
+        }
+        const calm = reduceShake.matches ? 0.4 : 1, far = age * 11;
+        const flash = Math.exp(-age * 3.2) * Math.exp(-d * 0.08), ring = Math.exp(-(((d - far) / 1.5) ** 2)) * Math.exp(-age * 0.5), second = Math.exp(-(((d - (age - 0.55) * 7) / 1.1) ** 2)) * (age > 0.55 ? 0.55 : 0);
+        const ember = d < far ? Math.max(0, Math.sin(x * 12.9 + y * 78.2 + t * (2 + (x * 7 + y * 13) % 3))) ** 6 * Math.exp(-age * 0.55) * 0.75 : 0;
+        return (flash + ring + second) * calm + ember;
+    }
     // Hố đen ở giữa bàn phím, quầng sáng quanh nó, phổ nhạc mọc từ hàng dưới lên, nhịp trống lan ra hai bên
     function glow([, x, y], t, { bars, waves, power, lanes }) {
         const dx = x - MID[0], d = Math.hypot(dx, (y - MID[1]) * 1.15), bass = lanes[0] * power;
+        const dive = Dive.keys(d, Math.atan2(y - MID[1], dx), t), boom = Nova.active ? clamp((Nova.BANG + 4.4 - Nova.time) / 1.6) : 0;
+        if (dive !== null) return dive;
+        if (boom === 1) return burst(d, x, y, Nova.time);
         const swirl = 0.5 + 0.5 * Math.sin(Math.atan2(y - MID[1], dx) * 2 - t * 1.6);
         let v = 0.07 + Math.exp(-(((d - 1.95) / 0.75) ** 2)) * (0.42 + 0.22 * swirl + 0.5 * bass) + Math.exp(-d * 0.28) * 0.2 * swirl * (1 - power * 0.6);
         if (power) {
@@ -171,7 +186,8 @@ const Keys = (() => {
             v = Math.max(v, clamp((y - reach) * 0.9) * (0.3 + bar * 0.55));
             for (const [far, light] of waves) if (light > 0) v += Math.exp(-(((d - (far - 0.6) * 3.1) / 1.15) ** 2)) * light * power * (reduceShake.matches ? 0.3 : 0.85);
         }
-        return d < 1.05 ? v * 0.05 : v;        // lòng hố đen
+        if (d < 1.05) v *= 0.05;        // lòng hố đen
+        return boom ? v + (burst(d, x, y, Nova.time) - v) * boom : v;        // tàn lửa nguội dần thành hố đen mới
     }
     // Bậc sáng thành màu: tối, màu của giao diện, rồi gần trắng
     function hue(step) {

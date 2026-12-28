@@ -135,6 +135,15 @@ const Sfx = (() => {
             hiss(t, 1.7, 0.4 * v, 620, 150, { q: 1.4, attack: 0.6, x });
             tone(t, 1.7, 0.4 * v, 62, 44, { attack: 0.6, x });
         },
+        dive(t, x, v) {         // rơi vào hố đen: tiếng trầm dâng lên, lặng đi ở chân trời, gió rít trong lỗ sâu, rồi sáng bừng
+            hiss(t, 7.6, 0.75 * v, 90, 1500, { q: 0.8, attack: 6.4, x });
+            tone(t, 7.6, 0.5 * v, 40, 88, { wave: 'sawtooth', attack: 6, x });
+            tone(t, 7.8, 0.45 * v, 58, 29, { attack: 4.5, x });
+            tone(t + 7.1, 1.6, 1.1 * v, 92, 24, { attack: 0.05, x });
+            hiss(t + 7.6, 4.9, 0.7 * v, 320, 3600, { q: 1.1, attack: 3.6, x });
+            for (let i = 0; i < 9; i++) hiss(t + 8.3 + i * 0.44 - i * i * 0.008, 0.55, 0.32 * v, 500 + i * 160, 2600, { q: 1.6, attack: 0.2, x: i % 2 ? 0.7 : -0.7 });
+            [262, 392, 523, 784].forEach((f, i) => tone(t + 10.4 + i * 0.12, 3.2, 0.12 * v, f, f, { attack: 1.7, x }));
+        },
         launch(t, x, v) {       // nổ máy tàu
             hiss(t, 1.1, 0.5 * v, 260, 2600, { q: 0.8, attack: 0.25, x });
             tone(t, 0.9, 0.35 * v, 70, 190, { wave: 'sawtooth', attack: 0.2, x });
