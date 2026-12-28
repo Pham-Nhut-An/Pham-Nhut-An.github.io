@@ -222,11 +222,11 @@ const Globe = (() => {
         photo('earth-night-2k', () => 2048);
     }
     let asked = false;
-    const cities = () => (typeof Cities === 'undefined' ? null : Cities), sats = () => (typeof Satellites === 'undefined' ? null : Satellites), rocket = () => (typeof Rocket === 'undefined' || !Rocket.next || !Solar.still ? null : Rocket);
+    const cities = () => (typeof Cities === 'undefined' ? null : Cities), sats = () => (typeof Satellites === 'undefined' || Year.quiet === 1 ? null : Satellites), rocket = () => (typeof Rocket === 'undefined' || !Rocket.next || !Solar.still || Year.quiet === 1 ? null : Rocket), quake = () => (typeof Quake === 'undefined' ? null : Quake);
     function town() {
         if (asked) return;
         asked = true;
-        for (const src of ['js/space/cities.js?v=3', 'js/space/satellites.js?v=2', 'js/space/rocket.js?v=1']) {
+        for (const src of ['js/space/cities.js?v=3', 'js/space/satellites.js?v=2', 'js/space/rocket.js?v=2', 'js/space/quake.js?v=1']) {
             const s = document.createElement('script');
             s.src = src;
             s.async = false;        // rocket.js dùng đồ của satellites.js nên phải chạy đúng thứ tự
@@ -302,7 +302,9 @@ const Globe = (() => {
         refresh();
     }
     function close(now) {
+        if (open_) Year.stop();
         open_ = false;
+        quake()?.toggle(false);
         hold = flight = chase = hover = null;
         want = 1;
         if (now === true) { k = 0; target = null; }
@@ -313,7 +315,11 @@ const Globe = (() => {
         const b = document.getElementById('sats-btn'), on = !sats() || Satellites.shown;
         b.hidden = !open_ || target.type !== 'earth';
         b.setAttribute('aria-pressed', on);
-        document.getElementById('pad-btn').hidden = !open_ || target.type !== 'earth' || !rocket();
+        document.getElementById('pad-btn').hidden = !open_ || target.type !== 'earth' || !rocket() || Year.on;
+        const q = document.getElementById('quake-btn');
+        q.hidden = !open_ || target.type !== 'earth' || Year.on;
+        q.setAttribute('aria-pressed', !!quake()?.shown);
+        b.hidden ||= Year.on;
         if (!open_ && typeof Rocket !== 'undefined') { Rocket.watch = false; Rocket.time = null; }
         updatePlanetHUD(false);
     }
@@ -330,6 +336,7 @@ const Globe = (() => {
     function visit(city) {
         if (!frame || target.type !== 'earth') return;
         if (rocket()) Rocket.watch = false;
+        quake()?.drop();
         chase = null;
         const from = spot(...(ground || under(frame.ax, frame.focus))), to = spot(city.lat, city.lon), far = Math.acos(clamp(dot(from, to), -1, 1));
         flight = { city, from, to, far, z0: Math.log(zoom), z1: Math.log(limit('earth') * 0.94), t: 0, time: reduceShake.matches ? 0.01 : 1.5 + far * 0.7 };
@@ -349,12 +356,23 @@ const Globe = (() => {
         if (!frame || target.type !== 'earth' || !rocket()) return;
         const l = Rocket.next, from = spot(...(ground || under(frame.ax, frame.focus))), to = spot(clamp(l.lat - 17, -75, 75), l.lon), far = Math.acos(clamp(dot(from, to), -1, 1));
         chase = null;
+        quake()?.drop();
         Rocket.watch = true;
         flight = { pad: true, rehearse, from, to, far, z0: Math.log(zoom), z1: Math.log(Math.min(3, limit('earth'))), t: 0, time: reduceShake.matches ? 0.01 : 1.4 + far * 0.6 };
         Sfx.play('bloom', { level: 0.35 });
     }
+    // Bay tới một chỗ bất kỳ trên mặt đất
+    function flyTo(lat, lon, near) {
+        if (!frame || target.type !== 'earth') return;
+        const from = spot(...(ground || under(frame.ax, frame.focus))), to = spot(clamp(lat, -75, 75), lon), far = Math.acos(clamp(dot(from, to), -1, 1));
+        chase = null;
+        if (rocket()) Rocket.watch = false;
+        flight = { from, to, far, z0: Math.log(zoom), z1: Math.log(Math.min(near, limit('earth'))), t: 0, time: reduceShake.matches ? 0.01 : 1.3 + far * 0.6 };
+        Sfx.play('bloom', { level: 0.35 });
+    }
     function toggleSats() {
         if (!sats()) return;
+        quake()?.toggle(false);
         Satellites.shown = !Satellites.shown;
         if (!Satellites.shown) chase = hover = null;
         refresh();
@@ -365,7 +383,7 @@ const Globe = (() => {
         const old = want;
         flight = null;
         want = clamp(want * ratio, 1, limit(target.type));
-        if (want < 1.3) chase = null;
+        if (want < 1.3) { chase = null; quake()?.drop(); }
         if (chase || mx === undefined || want <= old || target.type !== 'earth') return;
         const X = (mx - frame.x) / frame.r, Y = (frame.y - my) / frame.r, q = 1 - X * X - Y * Y;
         if (q <= 0) return;
@@ -373,7 +391,7 @@ const Globe = (() => {
         if (ground) { ground = under(frame.ax, f); ground[0] = clamp(ground[0], -75, 75); }
         else { az = Math.atan2(f[1], f[0]); el = clamp(Math.asin(f[2]), -1.35, 1.35); }
     }
-    const back = () => (want > 1.05 || flight ? scale(1 / limit(target.type)) : close());
+    const back = () => (Year.on ? Year.stop() : want > 1.05 || flight ? scale(1 / limit(target.type)) : close());
 
     function step(dt) {
         k = reduceShake.matches ? +open_ : clamp(k + (open_ ? dt : -dt) / TIME, 0, 1);
@@ -390,10 +408,12 @@ const Globe = (() => {
             ground = latlon(slide(f.from, f.to, s));
             zoom = want = Math.exp(clamp(mix(f.z0, f.z1, s) - Math.sin(Math.PI * s) * f.far * 0.6, 0, Math.log(max)));
             if (t === 1) { flight = null; if (f.rehearse && rocket()) Rocket.begin(false); }
-        } else zoom *= Math.pow(want / zoom, reduceShake.matches ? 1 : 1 - Math.exp(-dt * 7));
+        } else zoom *= Math.pow(want / zoom, reduceShake.matches ? 1 : 1 - Math.exp(-dt * (Year.on ? 1.6 : 7)));
         const near = clamp(Math.log(zoom) / Math.log(max), 0, 1), low = earth ? near : 0;         // low: 0 = thấy cả Trái Đất, 1 = sát mặt đất
         if (low > 0.03) sharp();
         if (earth && typeof Rocket !== 'undefined') { if (Rocket.watch && !flight && want < 1.6) Rocket.watch = false; Rocket.step(dt); }
+        if (earth) quake()?.step(dt);
+        const view = earth && !hold ? Year.view(ax, place, sunward(p)) : null;      // cảnh giao thừa tự lái góc máy
 
         // Ở xa thì đứng yên nhìn Trái Đất quay, lại gần thì bám theo mặt đất
         const v = hold && hold.v;
@@ -403,10 +423,17 @@ const Globe = (() => {
             if (v) { ground = [clamp(ground[0] + v[1] / RAD / Math.cos(LEAN * low), -75, 75), ground[1] - v[0] / RAD / Math.cos(ground[0] * RAD)]; flight = null; }
         } else if (v) { az -= v[0]; el = clamp(el + v[1], -1.35, 1.35); }
         if (v) hold.v = null;
-        const locked = flight || low > 0.1;
+        if (view) { flight = chase = null; want = Math.exp(view.low * Math.log(max)); }
+        const locked = !view && (flight || low > 0.1);
         if (locked && !ground) ground = under(ax, [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]);
-        const focus = ground ? place(ax, ...ground) : [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+        let focus = ground ? place(ax, ...ground) : [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
         if (!locked && ground) { az = Math.atan2(focus[1], focus[0]); el = clamp(Math.asin(focus[2]), -1.35, 1.35); ground = null; }
+        if (view) {
+            const to = unit(view.dir), q = reduceShake.matches ? 1 : 1 - Math.exp(-dt * view.rate);
+            az += wrap(Math.atan2(to[1], to[0]) - az) * q;
+            el += (Math.asin(to[2]) - el) * q;
+            focus = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+        }
         const north = smooth(0.08, 0.5, low), ref = [0, 0, 1].map((n, i) => mix(n, ax[2][i], north)), right = unit(cross(ref, focus)), over = cross(focus, right);
         const lean = LEAN * smooth(0.12, 0.95, low), up = over.map((n, i) => n * Math.cos(lean) + focus[i] * Math.sin(lean)), toward = focus.map((n, i) => n * Math.cos(lean) - over[i] * Math.sin(lean));
         const see = v => [dot(v, right), dot(v, up), dot(v, toward)];
@@ -416,7 +443,7 @@ const Globe = (() => {
 
         // Thành phố gần giữa màn hình nhất thì dựng to lên
         pick = null;
-        if (cities() && low > 0.55 && !chase && !(rocket() && Rocket.watch)) {
+        if (cities() && low > 0.55 && !chase && Year.quiet < 0.5 && !quake()?.chosen && !(rocket() && Rocket.watch)) {
             let best = Math.min(0.34, 230 / r);
             for (const c of cities().LIST) { const d = Math.acos(clamp(dot(place(ax, c.lat, c.lon), focus), -1, 1)); if (d < best) { best = d; pick = c; } }
             if (flight && (flight.t < 0.5 || pick !== flight.city)) pick = null;
@@ -493,7 +520,7 @@ const Globe = (() => {
     // Lớp 2D: làm mờ cảnh toàn hệ, rồi vẽ trục, quỹ đạo vệ tinh, tên và chữ
     let faded = 0;
     function draw(c) {
-        const quiet = frame ? smooth(0.1, 0.4, frame.low) : 0;      // ở sát mặt đất thì tên trang mờ đi, nhường chỗ cho tên thành phố
+        const quiet = frame ? Math.max(smooth(0.1, 0.4, frame.low), Year.quiet, quake()?.card || 0) : 0;      // ở sát mặt đất thì tên trang mờ đi, nhường chỗ cho tên thành phố
         if (quiet !== faded) document.getElementById('hero-name').style.opacity = 1 - (faded = quiet);
         if (!frame) return;
         const { p, e, x, y, r, see, ax, moons, light, ms, far } = frame, a = smooth(0.55, 1, e);
@@ -577,10 +604,15 @@ const Globe = (() => {
             }
             c.globalAlpha = a;
             towns(c, a);
-            if (sats()) { Satellites.draw(c, frame, a, chase, hover); if (chase) badge(c, a); }
-            if (rocket() && sats()) Rocket.draw(c, frame, a, place);
+            const calm = a * (1 - Year.quiet);
+            if (sats()) { Satellites.draw(c, frame, calm, chase, hover); if (chase) badge(c, calm); }
+            if (rocket() && sats()) Rocket.draw(c, frame, calm, place);
+            quake()?.draw(c, frame, calm, place);
+            Year.globe(c, frame, a, place);
+            Year.caption(c, a);
+            c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = calm;
         }
-        words(c, p, ms, moons, light);
+        if (c.globalAlpha > 0.01) words(c, p, ms, moons, light);
         c.restore();
     }
 
@@ -642,7 +674,7 @@ const Globe = (() => {
             else { delete hero[city.id]; const i = icon(city, u, E, N, Z, lamp), q = u / i.u; c.drawImage(i.cv, s.x - u * 1.3, s.y - u * 2.4, i.cv.width / 2 * q, i.cv.height / 2 * q); }
             if (g > 0.4) card(c, s, a * smooth(0.4, 1, g), high);
         }
-        for (const s of low > 0.3 ? spots : []) {
+        for (const s of low > 0.3 && Year.quiet < 0.5 ? spots : []) {
             if (s.g < 0.02) {
                 if (rocket() && Rocket.watch && Rocket.hit(s.x, s.y, 70)) continue;
                 const text = T(...s.city.name), wide = c.measureText(text).width / 2 + 3, ty = s.y + small * 0.7 + 7;
@@ -720,13 +752,15 @@ const Globe = (() => {
         const lines = [T(`${time} giờ Việt Nam, ngày ${day}`, `${time} Vietnam time, ${day}`)];
         if (p.type === 'earth') {
             const m = luna(ms), lit = (1 - dot(m.dir, sunward(p))) / 2;
-            if (frame.low > 0.3 || chase) lines.push(T('Mô hình phóng to, không đúng tỉ lệ', 'Models are enlarged, not to scale'));
+            if (quake()?.shown) lines.push(...Quake.lines());
+            else if (frame.low > 0.3 || chase) lines.push(T('Mô hình phóng to, không đúng tỉ lệ', 'Models are enlarged, not to scale'));
             else lines.push(T('Phần sáng là nơi đang ban ngày thật', 'The bright side is where it is day right now'), T(`Mặt Trăng cách ${num(m.km / 1000)} nghìn km, sáng ${num(lit * 100)}%`, `The Moon is ${num(m.km / 1000)} thousand km away, ${num(lit * 100)}% lit`));
         } else lines.push(T(`Tự quay một vòng mất ${spin}`, `One turn takes ${spin}`) + (p.spin < 0 ? T(', quay ngược', ', backwards') : ''), T(`Đường kính ${num(p.km * 2)} km`, `${num(p.km * 2)} km across`));
         if (p.type === 'earth' && sats() && Satellites.shown && !chase && frame.low <= 0.3) lines.push(T('Vệ tinh nhân tạo: đúng vị trí thật, độ cao thu gọn', 'Satellites: real positions, compressed heights'), Satellites.count ? T(`Chấm xanh: Starlink (vẽ ${Satellites.dots} trong ${num(Satellites.count)}), vàng: GPS`, `Blue dots: Starlink (${Satellites.dots} of ${num(Satellites.count)}), yellow: GPS`) : T('Chấm vàng: vệ tinh định vị GPS', 'Yellow dots: GPS satellites'));
-        if (p.type === 'earth' && rocket() && !chase && !Rocket.watch) lines.push(Rocket.line());
+        if (p.type === 'earth' && rocket() && !chase && !Rocket.watch && !quake()?.shown) lines.push(Rocket.line());
+        if (p.type === 'earth' && Solar.still && !chase && Year.line()) lines.push(Year.line());
         if (Solar.still && p.type !== 'earth' && !reduceShake.matches) lines.push(T(`Đang quay nhanh ${num(HURRY)} lần cho dễ thấy`, `Spinning ${num(HURRY)} times faster so you can see it`));
-        if (frame.low <= 0.3 && !chase && !(p.type === 'earth' && width < 640 && rocket())) lines.push(!moons.length ? T('Không có vệ tinh nào', 'It has no moons') : p.type === 'earth' ? T('Khoảng cách Mặt Trăng đã thu gọn', 'Moon distance is compressed') : T(`${moons.length} vệ tinh lớn, hướng thật, khoảng cách thu gọn`, `${moons.length} large moon${moons.length > 1 ? 's' : ''}, real directions, compressed distances`));
+        if (frame.low <= 0.3 && !chase && !quake()?.shown && !(p.type === 'earth' && width < 640 && (rocket() || Year.line()))) lines.push(!moons.length ? T('Không có vệ tinh nào', 'It has no moons') : p.type === 'earth' ? T('Khoảng cách Mặt Trăng đã thu gọn', 'Moon distance is compressed') : T(`${moons.length} vệ tinh lớn, hướng thật, khoảng cách thu gọn`, `${moons.length} large moon${moons.length > 1 ? 's' : ''}, real directions, compressed distances`));
         const narrow = width < 640, x = narrow ? width / 2 : 30, top = Solar.bar + (narrow ? 18 : 32);
         c.textAlign = narrow ? 'center' : 'left';
         c.fillStyle = Solar.ink();
@@ -739,7 +773,8 @@ const Globe = (() => {
     // Kéo để xoay góc nhìn, chạm ra ngoài quả cầu thì quay lại
     function press(x, y) { hold = { x, y, from: [x, y], at: performance.now() }; }
     function drag(x, y) {
-        if (!hold) { hover = sat_(x, y); fxCanvas.style.cursor = hover || frame && town_(x, y) ? 'pointer' : frame && Math.hypot(x - frame.x, y - frame.y) < frame.r ? 'grab' : 'default'; return; }
+        if (!hold) { hover = sat_(x, y); fxCanvas.style.cursor = hover || quake_(x, y) || frame && town_(x, y) ? 'pointer' : frame && Math.hypot(x - frame.x, y - frame.y) < frame.r ? 'grab' : 'default'; return; }
+        if (Math.hypot(x - hold.from[0], y - hold.from[1]) > 8) Year.loose = true;       // người xem tự xoay thì thôi lái góc máy
         const s = frame ? 1 / Math.max(60, frame.r) : 0.01, v = hold.v || [0, 0];
         hold.v = [v[0] + (x - hold.x) * s, v[1] + (y - hold.y) * s];
         hold.x = x; hold.y = y;
@@ -749,12 +784,15 @@ const Globe = (() => {
         const h = hold;
         hold = null;
         if (!h || !frame || k !== 1 || h.pinch || Math.hypot(h.x - h.from[0], h.y - h.from[1]) >= 8) return;
-        const s = town_(h.x, h.y), sat = sat_(h.x, h.y);
-        if (rocket() && target.type === 'earth' && Rocket.hit(h.x, h.y)) toPad();
+        const s = town_(h.x, h.y), sat = sat_(h.x, h.y), shake = quake_(h.x, h.y);
+        if (Year.on) return;
+        if (shake) { Rocket.watch = false; Quake.choose(shake); }
+        else if (rocket() && target.type === 'earth' && Rocket.hit(h.x, h.y)) toPad();
         else if (sat) { if (sat !== chase) follow(sat); } else if (s) visit(s.city);
         else if (Math.hypot(h.x - frame.x, h.y - frame.y) > frame.r * 1.1) back();
     }
     const sat_ = (x, y) => (frame && target.type === 'earth' && sats() && Satellites.age > 0.5 ? Satellites.at(x, y) : null);
+    const quake_ = (x, y) => (frame && target.type === 'earth' && quake()?.shown ? Quake.at(x, y) : null);
     // Thành phố nằm dưới con trỏ
     function town_(x, y) {
         let best = null, gap = Infinity;
@@ -774,8 +812,29 @@ const Globe = (() => {
     }
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && open_) back(); });
 
+    // Bảng chữ ở nửa dưới màn hình: một dòng lớn rồi các dòng nhỏ, tự xuống dòng; white dòng đầu chữ trắng
+    function plate(c, big, lines, a, white = 3) {
+        const wide_ = Math.min(width - 44, 480);
+        c.save();
+        c.globalAlpha = a;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '500 11px "JetBrains Mono", monospace';
+        const rows = lines.flatMap(text => text.split(' ').reduce((out, word) => {
+            const last = out[out.length - 1];
+            if (last && c.measureText(last + ' ' + word).width <= wide_) out[out.length - 1] += ' ' + word; else out.push(word);
+            return out;
+        }, []));
+        const wide = Math.max(230, ...rows.map(row => c.measureText(row).width)) + 32, tall = rows.length * 16 + 46, y = height * (width < 640 ? 0.8 : 0.84) - tall;
+        c.fillStyle = 'rgba(4, 8, 18, 0.8)';
+        c.beginPath(); c.roundRect((width - wide) / 2, y, wide, tall, 14); c.fill();
+        c.fillStyle = Solar.ink(); c.font = '600 20px "JetBrains Mono", monospace';
+        c.fillText(big, width / 2, y + 22);
+        c.font = '500 11px "JetBrains Mono", monospace';
+        rows.forEach((row, i) => { c.fillStyle = i < white ? '#ffffff' : 'rgba(223, 231, 241, 0.66)'; c.fillText(row, width / 2, y + 48 + i * 16); });
+        c.restore();
+    }
     return {
-        open, close, back, scale, pinch, visit, follow, toggleSats, toPad, refresh, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
+        open, close, back, scale, pinch, visit, follow, flyTo, plate, toggleSats, toggleQuakes: () => quake()?.toggle(), toPad, refresh, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
         get on() { return open_; }, get k() { return k; }, get full() { return k === 1; }, get frame() { return frame; }, get spots() { return spots; }, get zoom() { return zoom; },
         get sky() {         // từ hàng này trở xuống quả cầu che kín cả bề ngang
             if (!frame || k < 1) return Infinity;

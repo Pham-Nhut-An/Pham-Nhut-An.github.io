@@ -1197,7 +1197,7 @@ function drawFallbackBlackHole(cx, cy, R, pal, roll) {
 const FRAME_MS = 1000 / 60;
 const touchScreen = window.matchMedia('(pointer: coarse)');
 const reduceShake = window.matchMedia('(prefers-reduced-motion: reduce)');
-let lastFrame = 0, owed = 0;
+let lastFrame = 0, lastTick = 0, owed = 0;
 let pullSound = 0;      // giây còn lại tới lần phát tiếng hút kế tiếp
 
 function animate(now = 0) {
@@ -1206,7 +1206,8 @@ function animate(now = 0) {
     if (elapsed < FRAME_MS - 1) return;
     lastFrame = elapsed > 250 ? now : lastFrame + Math.max(FRAME_MS, Math.floor((elapsed + 1) / FRAME_MS) * FRAME_MS);
 
-    const dt = Math.min(elapsed, 100) / 1000;
+    const dt = Math.min(now - lastTick, 100) / 1000;       // tính từ khung vừa vẽ xong, không phải từ mốc giữ nhịp, nếu không cảnh chạy nhanh hơn đồng hồ thật
+    lastTick = now;
     if (Run.active) {
         // Điện thoại vừa nhận diện bàn tay vừa chạy trò chơi thì vẽ 30 hình mỗi giây cho đỡ nóng
         owed += dt;
@@ -1224,6 +1225,7 @@ function animate(now = 0) {
     Comet.step(dt);
     Ship.step(dt);
     Dive.step(dt);
+    Year.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
     const charge = Nova.state() || Solar.shape() || Dive.shape();
     Beat.step(dt, !!charge);
@@ -1612,6 +1614,7 @@ function animate(now = 0) {
     Nova.drawOver(fxCtx, cx, cy);
     Solar.drawSwap(fxCtx, cx, cy);
     Dive.over(fxCtx, dt);
+    Year.over(fxCtx);
 }
 
 // Start cleanly after window load
@@ -1630,6 +1633,8 @@ const ACTIONS = {
     'Globe.back': () => Globe.back(),
     'Globe.toggleSats': () => Globe.toggleSats(),
     'Globe.toPad': () => Globe.toPad(),
+    'Globe.toggleQuakes': () => Globe.toggleQuakes(),
+    'Year.play': kind => Year.play(kind),
     'Ship.leave': () => Ship.leave(),
     'Hand.toggle': () => Hand.toggle(),
     'Hand.start': () => Hand.start(),

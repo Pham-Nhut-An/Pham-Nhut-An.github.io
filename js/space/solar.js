@@ -46,7 +46,7 @@ const Solar = (() => {
     const NEAR = Math.log(0.36), FAR = Math.log(30.4);
     let bar = 62, checked = 0;      // mép dưới thanh menu, đo lại mỗi giây vì màn hình hẹp thì menu xuống hai hàng
     let mode = 'today', ahead = 0, rush = 0, back = 0;     // ahead: đang lệch hôm nay bao nhiêu mili giây; rush: 0 tới 1, lấy đà
-    let swap = -1, waiting = false, shown = false;
+    let swap = -1, waiting = false, shown = false, trip = null;       // trip: giờ do cảnh giao thừa đặt (year.js)
     let blasts = 0, on = false, view = 0, clock = 0, age = 0, fit = { inner: 0.86, outer: 5, unit: 28, pitch: 0.5 };
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -109,12 +109,13 @@ const Solar = (() => {
     }
 
     // Nút ẩn: hành tinh xoáy vào giữa, Mặt Trời hoặc hố đen co lại thành một chấm sáng, rồi cảnh kia lớn dần lên từ chính chấm đó
-    function toggle() {
+    // plain: chuyển cảnh kiểu thường, không rơi xuyên hố đen
+    function toggle(plain) {
         if (Nova.active || Run.active || Dive.active || swap >= 0 || waiting) return;
         draggedPlanet = hoveredPlanet = null;
         mouse.down = false;
         if (reduceShake.matches) { change(); return; }
-        if (!on && Dive.start()) return;        // từ hố đen thì rơi xuyên qua nó (dive.js); lúc đang lái tàu thì chuyển cảnh như thường
+        if (!on && plain !== true && Dive.start()) return;        // từ hố đen thì rơi xuyên qua nó (dive.js); lúc đang lái tàu thì chuyển cảnh như thường
         for (const { type } of BODIES) planetTextures[type] ||= createPlanetTexture(type);      // vẽ sẵn để lúc đổi cảnh không khựng
         waiting = true;         // đang phóng to một hành tinh thì lùi ra trước đã
         if (Globe.on) Globe.close();
@@ -201,7 +202,7 @@ const Solar = (() => {
             const move = Math.min(ahead * 2.5, Math.max(150 * DAY, back / 4)) * dt;
             ahead = ahead < 4000 ? 0 : ahead - move;
         }
-        clock = Date.now() + ahead;
+        clock = trip ?? Date.now() + ahead;
         if (clock > Date.UTC(2050, 0, 1)) setMode('today');         // số liệu ORBITS chỉ đúng tới năm 2050
     }
     const specs = () => BODIES.map(b => ({ ...PLANET_SPECS.find(p => p.type === b.type), ...b, real: true, radius: b.km / 69911 * fit.unit, rFactor: 1, sink: 0, twist: 0, away: 0, path: elements(b.type, clock), drift: b.spinSpeed }));
@@ -387,6 +388,6 @@ const Solar = (() => {
 
     return {
         next, show, step, toggle, arrive: change, types: BODIES.map(b => b.type), setMode, drawSwap, orbit, pull, drop, home, paint, drawSun, labels, hint, locate, light, ink, shape, gather, SUN,
-        get on() { return on; }, get moving() { return waiting || swap >= 0; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, get still() { return mode === 'today' && !ahead; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
+        get on() { return on; }, get moving() { return waiting || swap >= 0; }, get view() { return view; }, get pitch() { return fit.pitch; }, get clock() { return clock; }, set trip(v) { trip = v; }, get still() { return mode === 'today' && !ahead; }, get bar() { return bar; }, get soon() { return !on && blasts % EVERY === EVERY - 1; }
     };
 })();

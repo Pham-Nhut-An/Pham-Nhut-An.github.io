@@ -4,7 +4,7 @@
     <!-- © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ -->
     <meta charset="UTF-8">
     <!-- Chỉ cho chạy script và mở khung của các nơi có tên ở đây. Thêm dịch vụ mới thì thêm địa chỉ của nó vào. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://www.youtube.com/oembed https://open.spotify.com/oembed https://soundcloud.com/oembed https://raw.githubusercontent.com/Pham-Nhut-An/; frame-src https://www.youtube.com https://embed.music.apple.com https://open.spotify.com https://w.soundcloud.com https://zingmp3.vn; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://www.youtube.com/oembed https://open.spotify.com/oembed https://soundcloud.com/oembed https://raw.githubusercontent.com/Pham-Nhut-An/ https://earthquake.usgs.gov/earthquakes/feed/; frame-src https://www.youtube.com https://embed.music.apple.com https://open.spotify.com https://w.soundcloud.com https://zingmp3.vn; base-uri 'none'; form-action 'none'">
     <meta name="author" content="Phạm Nhựt An">
     <meta name="copyright" content="© 2026 Phạm Nhựt An, CC BY 4.0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -40,20 +40,21 @@
     <script defer src="js/music/pomodoro.js?v=3"></script>
     <script defer src="js/music/links.js?v=6"></script>
     <script defer src="js/music/beat.js?v=5"></script>
-    <script defer src="js/music/keys.js?v=7"></script>
+    <script defer src="js/music/keys.js?v=8"></script>
     <script defer src="js/gear/gear.js?v=1"></script>
     <script defer src="js/music/music.js?v=10"></script>
-    <script defer src="js/music/sfx.js?v=13"></script>
+    <script defer src="js/music/sfx.js?v=14"></script>
     <script defer src="js/space/nova.js?v=8"></script>
     <script defer src="js/space/comet.js?v=7"></script>
     <script defer src="js/space/exo.js?v=3"></script>
-    <script defer src="js/space/solar.js?v=10"></script>
-    <script defer src="js/space/globe.js?v=9"></script>
+    <script defer src="js/space/solar.js?v=11"></script>
+    <script defer src="js/space/globe.js?v=10"></script>
     <script defer src="js/space/run.js?v=1"></script>
     <script defer src="js/space/ship.js?v=6"></script>
     <script defer src="js/space/hand.js?v=2"></script>
     <script defer src="js/space/dive.js?v=3"></script>
-    <script defer src="js/main.js?v=29"></script>
+    <script defer src="js/space/year.js?v=1"></script>
+    <script defer src="js/main.js?v=30"></script>
 
     <style>
         :root {
@@ -193,6 +194,7 @@
         .switch { position: relative; flex: none; width: 2.6rem; height: 1.5rem; border-radius: 99px; background: rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.2s; }
         .switch::before { content: ''; position: absolute; left: 0.2rem; top: 0.2rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; transition: transform 0.2s; }
         .switch[aria-checked="true"] { background: var(--accent-primary); } .switch[aria-checked="true"]::before { transform: translateX(1.1rem); }
+        #new-btn, #tet-btn { font-variant-numeric: tabular-nums; }
         #scene-keys:not(:has(> :not([hidden]))) { display: none; }
         #open-music summary { cursor: pointer; color: #94a3b8; font-size: 0.75rem; } #open-music summary:hover { color: #fff; } #open-music[open] summary { margin-bottom: 0.7rem; }
         #open-music { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 0.8rem; }
@@ -230,7 +232,7 @@
         .beat-keys button { flex: 1; height: 2.1rem; padding: 0 0.6rem; border-radius: 99px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); }
         .beat-keys button:hover { background: rgba(255, 255, 255, 0.15); } .beat-keys button[aria-pressed="true"] { background: var(--accent-primary); color: #020617; font-weight: 600; }
         #keys-row { display: grid; gap: 0.3rem; }
-        #sats-btn[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); }
+        #sats-btn[aria-pressed="true"], #quake-btn[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); }
         @media (max-width: 430px) { footer button[data-act^="Globe."], footer button[data-act^="Solar."] { padding-left: 0.5rem; padding-right: 0.5rem; margin: 0 -0.12rem; font-size: 0.68rem; } footer button[data-act="Globe.near"] { display: none; } }
         .app-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.7rem; font-size: 0.7rem; }
         .app-row a, .app-row label { cursor: pointer; padding: 0.35rem 0.65rem; border-radius: 99px; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); white-space: nowrap; } .app-row a:hover, .app-row label:hover { background: rgba(255, 255, 255, 0.15); }
@@ -498,10 +500,13 @@
             </div>
 
             <div id="scene-keys" class="flex flex-wrap items-center justify-center gap-2">
+                <button id="new-btn" data-act="Year.play:new" hidden class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer"></button>
+                <button id="tet-btn" data-act="Year.play:tet" hidden class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer"></button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
                 <button id="sats-btn" data-act="Globe.toggleSats" hidden aria-pressed="true" data-en="Satellites" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Vệ tinh</button>
                 <button id="pad-btn" data-act="Globe.toPad" hidden data-en="Rocket" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Tên lửa</button>
+                <button id="quake-btn" data-act="Globe.toggleQuakes" hidden aria-pressed="false" data-en="Earthquakes" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Động đất</button>
                 <button data-act="Globe.near" hidden data-en="Closer" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Lại gần</button>
                 <button data-act="Globe.back" hidden data-en="Zoom out" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Thu nhỏ</button>
             </div>

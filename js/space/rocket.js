@@ -188,27 +188,11 @@ const Rocket = (() => {
 
     // Bảng thông tin khi đang xem bãi phóng
     function card(c, l, a) {
-        const ms = l.net - Date.now(), wide_ = Math.min(width - 44, 480), hour = d => new Date(d).toLocaleString(T('vi-VN', 'en-GB'), { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }).replace('-', '/');
+        const ms = l.net - Date.now(), hour = d => new Date(d).toLocaleString(T('vi-VN', 'en-GB'), { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }).replace('-', '/');
         const big = t !== null && t < 0 ? String(Math.ceil(-t)) : live ? T('PHÓNG!', 'LIFTOFF!') : ms > 0 ? left(ms) : T('Đã tới giờ phóng', 'Launch time reached');
         const lines = [`${l.rocket} · ${l.mission}`, `${l.who} · ${l.place}`, when(l),
             t !== null && !live ? T('Đang bay thử, chưa phải phóng thật', 'This is a rehearsal, not the real launch') : T('Giờ phóng theo lịch, có thể dời. Đường bay vẽ minh hoạ.', 'Scheduled time, may slip. The flight path is illustrative.'), T(`Lịch của The Space Devs, lấy lúc ${hour(at)}`, `Schedule by The Space Devs, fetched ${hour(at)}`)];
-        c.save();
-        c.globalAlpha = a;
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.font = '500 11px "JetBrains Mono", monospace';
-        const rows = lines.flatMap(text => text.split(' ').reduce((out, word) => {
-            const last = out[out.length - 1];
-            if (last && c.measureText(last + ' ' + word).width <= wide_) out[out.length - 1] += ' ' + word; else out.push(word);
-            return out;
-        }, []));
-        const wide = Math.max(230, ...rows.map(row => c.measureText(row).width)) + 32, tall = rows.length * 16 + 46, y = height * (width < 640 ? 0.8 : 0.84) - tall;
-        c.fillStyle = 'rgba(4, 8, 18, 0.8)';
-        c.beginPath(); c.roundRect((width - wide) / 2, y, wide, tall, 14); c.fill();
-        c.fillStyle = Solar.ink(); c.font = '600 20px "JetBrains Mono", monospace';
-        c.fillText(big, width / 2, y + 22);
-        c.font = '500 11px "JetBrains Mono", monospace';
-        rows.forEach((row, i) => { c.fillStyle = i < 3 ? '#ffffff' : 'rgba(223, 231, 241, 0.66)'; c.fillText(row, width / 2, y + 48 + i * 16); });
-        c.restore();
+        Globe.plate(c, big, lines, a);
     }
 
     return { begin, step, draw, line, get next() { return next(); }, get list() { return list; }, set list(v) { list = v; at = Date.now(); }, get time() { return t; }, set time(v) { t = v; }, get watch() { return watch; }, set watch(v) { watch = v; }, hit: (x, y, near = 20) => !!pad && pad.on && Math.hypot(x - pad.x, y - pad.y) < near };

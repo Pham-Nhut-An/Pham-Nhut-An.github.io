@@ -150,6 +150,24 @@ const Sfx = (() => {
             hiss(t + 0.1, 8, 0.7 * v, 1500, 240, { q: 0.7, attack: 0.7, x });
             tone(t, 10, 0.8 * v, 52, 30, { wave: 'sawtooth', attack: 0.9, x, bus: blast });
         },
+        pop(t, x, v) {          // một quả pháo hoa nở: đùng rồi lách tách
+            tone(t, 0.55, 0.75 * v, 118, 36, { attack: 0.003, x });
+            hiss(t, 0.5, 0.5 * v, 2400, 130, { type: 'lowpass', attack: 0.003, x });
+            for (let i = 0; i < 7; i++) hiss(t + 0.35 + Math.random() * 0.9, 0.05, 0.1 * v, 2600 + Math.random() * 3600, 1800, { q: 3, attack: 0.002, x });
+        },
+        cheer(t, x, v) {        // bước sang năm mới: hợp âm sáng dâng lên
+            [262, 330, 392, 523, 659, 784].forEach((f, i) => tone(t + i * 0.06, 4.5, 0.13 * v, f, f, { wave: 'triangle', attack: 0.05, x }));
+            hiss(t, 2.4, 0.25 * v, 900, 5200, { q: 0.8, attack: 1.2, x });
+        },
+        tet(t, x, v) {          // giai điệu ngũ cung tự đặt, gảy như đàn dây, có chiêng đệm
+            const scale = [294, 330, 392, 440, 494, 588, 660, 784], tune = [0, 2, 3, 5, 3, 4, 5, 7, 6, 5, 3, 2, 3, 1, 2, 0, 3, 5, 6, 7, 5, 6, 3, 5];
+            tune.forEach((n, i) => { const at = t + 0.5 + i * 0.42 + (i % 2) * 0.05, f = scale[n]; tone(at, 1.5, 0.2 * v, f * 1.012, f, { wave: 'triangle', attack: 0.004, x }); tone(at, 0.6, 0.06 * v, f * 2, f * 2, { attack: 0.003, x }); });
+            for (let i = 0; i < 6; i++) { tone(t + i * 1.76, 2.2, 0.32 * v, 98, 96, { attack: 0.006, x }); tone(t + i * 1.76, 1.5, 0.08 * v, 247, 245, { attack: 0.006, x }); }
+        },
+        quake(t, x, v) {        // đất rung: tiếng rền rất trầm
+            hiss(t, 3.6, 1.3 * v, 190, 42, { type: 'lowpass', q: 2, attack: 0.5, x, bus: blast });
+            for (let i = 0; i < 9; i++) tone(t + 0.2 + i * 0.24 + Math.random() * 0.1, 0.4, 0.45 * v * (1 - i / 11), 58 + Math.random() * 16, 30, { attack: 0.02, x, bus: blast });
+        },
         launch(t, x, v) {       // nổ máy tàu
             hiss(t, 1.1, 0.5 * v, 260, 2600, { q: 0.8, attack: 0.25, x });
             tone(t, 0.9, 0.35 * v, 70, 190, { wave: 'sawtooth', attack: 0.2, x });
