@@ -9,6 +9,7 @@ dong-ho/        đồng hồ canh giờ sale (jardani-pham.work/dong-ho)
 js/             mã chạy trang: main.js, i18n.js, menu.js
   space/        hố đen, hành tinh, tàu vũ trụ, Trái Đất
   music/        nhạc, nhảy theo nhạc, đèn bàn phím, Pomodoro
+  gear/         pin và DPI của chuột, pin bàn phím
 css/            kiểu dáng, và phông chữ trong css/fonts/
 img/            ảnh, ảnh Trái Đất trong img/globe/
 tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web không tải
@@ -23,7 +24,8 @@ tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web kh�
 - `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. Thêm giờ vào link để đếm tới giờ đó, ví dụ `/dong-ho/#19:30`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
 - `js/main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
 - `js/i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
-- `js/menu.js`: các khung nhỏ mở từ thanh nút góc phải (nhảy theo nhạc, Pomodoro, cài đặt), mỗi lúc một khung.
+- `js/menu.js`: các khung nhỏ mở từ thanh nút góc phải (nhảy theo nhạc, Pomodoro, pin và DPI, cài đặt), mỗi lúc một khung.
+- `js/gear/gear.js`: khung pin và DPI. Đọc pin chuột Razer Viper V4 Pro, đổi mức DPI (ghi thẳng vào chuột rồi đọc lại để kiểm tra), xem pin bàn phím Logitech. Dùng WebHID nên chỉ hiện trên Chrome hoặc Edge ở máy tính. Pin G913 TKL chỉ có điện áp, phần trăm là số ước lượng.
 
 **`js/space/`**
 

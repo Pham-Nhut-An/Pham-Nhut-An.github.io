@@ -36,11 +36,12 @@
 
     <!-- Mã của trang. defer: tải cùng lúc, đọc xong HTML thì chạy theo đúng thứ tự này -->
     <script defer src="js/i18n.js?v=6"></script>
-    <script defer src="js/menu.js?v=1"></script>
+    <script defer src="js/menu.js?v=2"></script>
     <script defer src="js/music/pomodoro.js?v=3"></script>
     <script defer src="js/music/links.js?v=6"></script>
     <script defer src="js/music/beat.js?v=5"></script>
-    <script defer src="js/music/keys.js?v=2"></script>
+    <script defer src="js/music/keys.js?v=3"></script>
+    <script defer src="js/gear/gear.js?v=1"></script>
     <script defer src="js/music/music.js?v=10"></script>
     <script defer src="js/music/sfx.js?v=9"></script>
     <script defer src="js/space/nova.js?v=6"></script>
@@ -51,7 +52,7 @@
     <script defer src="js/space/run.js?v=1"></script>
     <script defer src="js/space/ship.js?v=3"></script>
     <script defer src="js/space/hand.js?v=2"></script>
-    <script defer src="js/main.js?v=23"></script>
+    <script defer src="js/main.js?v=24"></script>
 
     <style>
         :root {
@@ -177,6 +178,15 @@
         .pop-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 1.75rem; }
         .pop-link { cursor: pointer; font-size: 0.75rem; color: var(--accent-primary); }
         .pop-note { font-size: 0.72rem; line-height: 1.45; color: #94a3b8; } .pop-note.bad { color: #fbbf77; } .pop-note:empty { display: none; }
+        .pop-row > span { display: flex; align-items: center; gap: 0.6rem; }
+        .cell { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; font-variant-numeric: tabular-nums; color: #fff; }
+        .cell i { position: relative; width: 1.5rem; height: 0.8rem; padding: 2px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 3px; }
+        .cell i::before { content: ''; display: block; width: var(--full); height: 100%; border-radius: 1px; background: var(--accent-primary); } .cell i::after { content: ''; position: absolute; right: -3px; top: 25%; width: 2px; height: 50%; border-radius: 0 1px 1px 0; background: rgba(255, 255, 255, 0.45); }
+        .cell.low, #gear-pill.low { color: #fb7185; } .cell.low i::before { background: #fb7185; }
+        #mouse-dpi { display: grid; gap: 0.7rem; }
+        #dpi-stages { display: flex; gap: 0.3rem; } #dpi-stages button { flex: 1; min-width: 0; height: 1.9rem; border-radius: 0.6rem; border: 1px solid transparent; font-size: 0.72rem; font-variant-numeric: tabular-nums; color: #cbd5e1; background: rgba(255, 255, 255, 0.07); cursor: pointer; }
+        #dpi-stages button:hover { background: rgba(255, 255, 255, 0.15); } #dpi-stages button[aria-pressed="true"] { color: #fff; border-color: var(--accent-primary); } #dpi-stages button:disabled { opacity: 0.55; }
+        #dpi-form { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; } #dpi-form label { flex: 1; } #dpi-form input { width: 5rem; height: 1.9rem; padding: 0 0.6rem; border-radius: 0.6rem; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); color: #fff; font-variant-numeric: tabular-nums; }
         .chip { display: flex; align-items: center; gap: 0.45rem; height: 1.9rem; padding: 0 0.8rem; border-radius: 99px; font-size: 0.75rem; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); cursor: pointer; } .chip:hover { background: rgba(255, 255, 255, 0.15); }
         .chip i { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
         .switch { position: relative; flex: none; width: 2.6rem; height: 1.5rem; border-radius: 99px; background: rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.2s; }
@@ -424,6 +434,22 @@
                                 <span id="pomo-today"></span>
                             </div>
                         </section>
+                    </div>
+                </div>
+
+                <!-- Pin và DPI: chỉ hiện trên trình duyệt nối được thiết bị -->
+                <div id="gear-item" class="relative ui-fade ui-hide-zen" hidden>
+                    <button id="gear-pill" data-act="Menu.toggle:gear" title="Pin và DPI" data-en-title="Battery and DPI" aria-label="Pin và DPI" aria-expanded="false" aria-controls="gear-panel" class="glass-pill p-2 rounded-full text-white/85 hover:text-white hover:border-white/25 transition cursor-pointer flex items-center justify-center"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="6" /><path d="M12 7v3" /></svg></button>
+                    <div id="gear-panel" class="pop glass-panel" hidden>
+                        <div class="pop-row"><b data-en="Viper V4 Pro mouse">Chuột Viper V4 Pro</b><span><span id="mouse-power" class="cell" hidden><i></i><span></span></span><button id="mouse-join" class="chip" data-act="Gear.join:mouse" data-en="Connect">Nối</button></span></div>
+                        <p id="mouse-note" class="pop-note" role="status"></p>
+                        <div id="mouse-dpi" hidden>
+                            <div id="dpi-stages" role="group" aria-label="DPI"></div>
+                            <form id="dpi-form" novalidate><label for="dpi-input" data-en="DPI of this step">DPI mức này</label><input id="dpi-input" type="number" inputmode="numeric" min="100" max="50000" step="50"><button id="dpi-go" class="chip" data-en="Set">Đặt</button></form>
+                        </div>
+                        <hr>
+                        <div class="pop-row"><b data-en="Logitech keyboard">Bàn phím Logitech</b><span><span id="board-power" class="cell" hidden><i></i><span></span></span><button id="board-join" class="chip" data-act="Gear.join:board" data-en="Connect">Nối</button></span></div>
+                        <p id="board-note" class="pop-note" role="status"></p>
                     </div>
                 </div>
 

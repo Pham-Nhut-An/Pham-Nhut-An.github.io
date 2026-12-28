@@ -27,6 +27,7 @@ function refreshDynamicText() {
     Hand.paint();
     Beat.paint();
     Keys.paint();
+    Gear.paint();
     document.getElementById('lang-label').textContent = T('Tiếng Việt', 'English');
     const warm = document.body.getAttribute('data-theme') === 'gargantua';
     document.getElementById('theme-label').textContent = warm ? 'Gargantua' : 'Singularity';
@@ -1633,6 +1634,7 @@ const ACTIONS = {
     'Beat.toggle': () => Beat.toggle(),
     'Beat.pick': kind => Beat.pick(kind),
     'Keys.toggle': () => Keys.toggle(),
+    'Gear.join': name => Gear.join(name),
     'Menu.toggle': name => Menu.toggle(name),
     'Music.toggle': () => Music.toggle(),
     'Music.swap': () => Music.swap(),

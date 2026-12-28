@@ -2,6 +2,7 @@
    - Nói thẳng với bàn phím bằng WebHID (chỉ Chrome, Edge trên máy tính), người xem phải tự chọn bàn phím trong bảng của trình duyệt.
    - Giao thức HID++ của Logitech: hàm 6 của 0x8081 tô một màu cho 13 phím, hàm 7 cho hiện ra; hàm 5 của 0x8071 buông quyền đèn cho G HUB.
      Đã đo trên G913 TKL không dây: khoảng 4 ms một gói, 23 khung mỗi giây.
+   - battery() đọc pin cho khung Pin và DPI (js/gear/gear.js), dùng chung đường nối này.
    - Trang không đọc được phím bấm (trình duyệt chặn) và không ghi gì vào bộ nhớ của bàn phím.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Keys = (() => {
@@ -10,6 +11,7 @@ const Keys = (() => {
     const MID = [6.4, 2.9];     // tâm hố đen, giữa phím G và H
     const TAG = 0x0C;           // số riêng để nhận ra câu trả lời dành cho trang này, G HUB dùng số khác
     const CLUSTER = 0x8071, PERKEY = 0x8081;       // tên chức năng đèn trong giao thức HID++ của Logitech
+    const POWER = 0x1004, VOLTAGE = 0x1001;        // hai kiểu báo pin: phần trăm, hoặc chỉ có điện áp
     const $ = id => document.getElementById(id), clamp = v => Math.max(0, Math.min(1, v));
 
     // ---------- vị trí phím: [mã đèn, ngang, dọc], tính bằng bề rộng một phím ----------
@@ -25,7 +27,7 @@ const Keys = (() => {
     put(5, 15.25, [0x50, 0x51, 0x4F]);
     for (const [code, x] of [[0xD2, 0], [0x99, 5], [0x9E, 12], [0x9B, 13], [0x9D, 14], [0x9C, 15]]) PAD.push([code, x, -1]);     // logo, nút độ sáng, bốn nút nhạc
 
-    let device = null, index = 1, zone = 0, cluster = 0, state = 'off', problem = null, turn = 0, ticker = null, wake = null, clock = 0, asleep = false;
+    let device = null, index = 1, zone = 0, cluster = 0, state = 'off', problem = null, round = 0, ticker = null, wake = null, clock = 0, asleep = false;
     let shown = new Map();
     const waiting = new Map();
 
@@ -68,19 +70,56 @@ const Keys = (() => {
         return false;
     }
 
+    // Đang tìm bàn phím cho đèn thì phần pin chờ, và ngược lại
+    let last = Promise.resolve();
+    const turn = job => (last = last.then(job, job));
+    const known = () => turn(async () => !!device || find(await navigator.hid.getDevices()));
+    const choose = () => navigator.hid.requestDevice({ filters: [{ vendorId: 0x046D, usagePage: 0xFF00 }, { vendorId: 0x046D, usagePage: 0xFF43 }] });
+
+    // Điện áp (mV) ứng với 100, 90, 80… 0 phần trăm, lấy từ bảng của Linux cho đồ chơi game Logitech
+    const VOLTS = [4186, 4067, 3989, 3922, 3859, 3811, 3778, 3751, 3717, 3671, 3500];
+    function percent(mv) {
+        const i = VOLTS.findIndex(v => mv >= v);
+        if (i < 1) return i ? 0 : 100;
+        return Math.round(100 - i * 10 + 10 * (mv - VOLTS[i]) / (VOLTS[i - 1] - VOLTS[i]));
+    }
+    // Đọc pin rồi đóng cổng, trừ khi đèn đang chạy. Không đọc được thì báo lỗi: none (chưa cho phép), cancel, asleep
+    async function battery(prompt) {
+        let ok = await known();
+        if (!ok && prompt) {
+            const picked = await choose();
+            if (!picked.length) throw new Error('cancel');
+            ok = await turn(async () => !!device || find(picked));
+        }
+        if (!ok) throw new Error((await navigator.hid.getDevices()).some(d => d.vendorId === 0x046D) ? 'asleep' : 'none');
+        return turn(async () => {
+            try {
+                let at = await feature(POWER), r = at && await ask(at, 1);
+                if (r) return { pct: r[0], charging: r[2] === 1 || r[2] === 2, volt: 0 };
+                at = await feature(VOLTAGE);
+                r = at && await ask(at, 0);
+                if (!r) throw new Error('asleep');
+                const volt = r[0] << 8 | r[1];
+                return { pct: percent(volt), charging: (r[2] & 0x87) === 0x80, volt };
+            } finally {
+                if (state === 'off' && device) drop();
+            }
+        });
+    }
+
     async function start(silent) {
-        const mine = ++turn;
+        const mine = ++round;
         problem = null;
         state = silent ? 'joining' : 'asking';
         paint();
         try {
-            let ok = await find(await navigator.hid.getDevices());
+            let ok = await known();
             if (!ok && !silent) {
-                const picked = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x046D, usagePage: 0xFF00 }, { vendorId: 0x046D, usagePage: 0xFF43 }] });
+                const picked = await choose();
                 if (!picked.length) return end(['Bạn chưa chọn bàn phím. Bàn phím không dây thì chọn USB Receiver.', 'No keyboard was selected. For a wireless keyboard, pick USB Receiver.']);
-                ok = await find(picked);
+                ok = await turn(async () => !!device || find(picked));
             }
-            if (mine !== turn) return;
+            if (mine !== round) return;
             if (!ok) return end(silent ? null : ['Không thấy bàn phím chỉnh được đèn từng phím. Bấm một phím cho bàn phím thức dậy, tắt tiết kiệm đèn rồi thử lại.', 'No keyboard with per-key lights found. Press a key to wake it up, then try again.']);
             shown = new Map();
             asleep = false;
@@ -88,26 +127,29 @@ const Keys = (() => {
             remember(true);
             tick();
         } catch (err) {
-            if (mine === turn) end(['Không nối được với bàn phím.', 'Couldn’t connect to the keyboard.']);
+            if (mine === round) end(['Không nối được với bàn phím.', 'Couldn’t connect to the keyboard.']);
         }
         paint();
     }
 
-    function end(why) {
-        turn++;
+    function drop() {
         const d = device;
         device = null;
         waiting.forEach(done => done(null));
         waiting.clear();
+        if (d) { d.removeEventListener('inputreport', answer); d.close().catch(() => { /* đã rút ra rồi */ }); }
+    }
+    function end(why) {
+        round++;
+        drop();
         ticker?.terminate();
         ticker = null;
         problem = why || null;
         state = 'off';
-        if (d) { d.removeEventListener('inputreport', answer); d.close().catch(() => { /* đã rút ra rồi */ }); }
         paint();
     }
     async function stop() {
-        turn++;
+        round++;
         state = 'leaving';
         remember(false);
         try { await giveBack(); } catch (err) { /* bàn phím đã tắt */ }
@@ -161,19 +203,19 @@ const Keys = (() => {
 
     // Đồng hồ chạy trong worker vì trình duyệt hãm đồng hồ thường khi trang nằm nền
     async function tick() {
-        const mine = turn;
+        const mine = round;
         ticker = new Worker('js/music/tick.js?v=1');
         ticker.onmessage = () => { wake?.(); wake = null; };
         clock = performance.now();
         let missed = 0, frame = 0;
-        while (mine === turn) {
+        while (mine === round) {
             const began = performance.now();
             try { missed = await draw(missed > 0 || frame++ % 250 === 0) ? 0 : missed + 1; }         // lâu lâu gửi lại hết, phòng khi G HUB vẽ đè
             catch (err) { missed += 10; }
-            if (mine !== turn) return;
+            if (mine !== round) return;
             if (missed > 90) { end(['Mất kết nối với bàn phím.', 'Lost the keyboard.']); return; }
             if (asleep !== missed > 5) { asleep = !asleep; paint(); }       // bàn phím ngủ thì chờ, nó dậy là đèn chạy tiếp
-            do await new Promise(yes => { wake = yes; }); while (mine === turn && performance.now() - began < PACE - 4 + Math.min(1500, missed * 100));
+            do await new Promise(yes => { wake = yes; }); while (mine === round && performance.now() - began < PACE - 4 + Math.min(1500, missed * 100));
         }
     }
 
@@ -197,5 +239,5 @@ const Keys = (() => {
     navigator.hid?.addEventListener('disconnect', e => { if (e.device === device) end(['Bàn phím vừa ngắt kết nối.', 'The keyboard was disconnected.']); });
     window.addEventListener('pagehide', () => { if (state === 'on') giveBack().catch(() => { /* trang đang đóng */ }); });
 
-    return { toggle, paint, follow, glow, hue, PAD, get on() { return state === 'on'; }, get state() { return state; } };
+    return { toggle, paint, follow, battery, glow, hue, PAD, get on() { return state === 'on'; }, get state() { return state; } };
 })();
