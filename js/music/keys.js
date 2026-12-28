@@ -28,6 +28,8 @@ const Keys = (() => {
     for (const [code, x] of [[0xD2, 0], [0x99, 5], [0x9E, 12], [0x9B, 13], [0x9D, 14], [0x9C, 15]]) PAD.push([code, x, -1]);     // logo, nút độ sáng, bốn nút nhạc
 
     let device = null, index = 1, zone = 0, cluster = 0, state = 'off', problem = null, round = 0, ticker = null, wake = null, clock = 0, asleep = false;
+    let stir = false, again = 0, tries = 0;       // stir: bàn phím vừa lên tiếng lúc đang ngủ; again, tries: hẹn giờ tự nối lại
+    let fresh = 0, unsure = false;       // fresh: số khung còn phải gửi đủ mọi phím; unsure: chưa biết đèn còn mở hay G HUB đã tắt để tiết kiệm pin
     let shown = new Map();
     const waiting = new Map();
 
@@ -36,6 +38,9 @@ const Keys = (() => {
     function answer(e) {
         if (e.reportId !== 0x11) return;
         const b = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength), wrong = b[1] === 0xFF, key = wrong ? `${b[0]} ${b[2]} ${b[3]}` : `${b[0]} ${b[1]} ${b[2]}`;
+        if (asleep && b[0] === index && !wrong && (b[2] & 15) !== TAG) stir = true;
+        // Hết 60 giây không gõ, hay vừa gõ lại, thì G HUB tô màu của nó đè lên (hàm 1), giữ quyền (5) hoặc tắt mở đèn (8): vẽ lại ngay
+        if (state === 'on' && cluster && b[0] === index && b[1] === cluster && (b[2] & 15) !== TAG) { fresh = 37; unsure = true; }
         const done = waiting.get(key);
         if (done) { waiting.delete(key); done(wrong ? null : b.slice(3)); }
     }
@@ -109,7 +114,9 @@ const Keys = (() => {
     }
 
     async function start(silent) {
-        const mine = ++round;
+        const mine = ++round, before = problem;
+        clearTimeout(again);
+        if (!silent) tries = 0;
         problem = null;
         state = silent ? 'joining' : 'asking';
         paint();
@@ -121,14 +128,18 @@ const Keys = (() => {
                 ok = await turn(async () => !!device || find(picked));
             }
             if (mine !== round) return;
-            if (!ok) return end(silent ? null : ['Không thấy bàn phím chỉnh được đèn từng phím. Bấm một phím cho bàn phím thức dậy, tắt tiết kiệm đèn rồi thử lại.', 'No keyboard with per-key lights found. Press a key to wake it up, then try again.']);
+            if (!ok && silent) { end(before); return retry(); }
+            if (!ok) return end(['Không thấy bàn phím chỉnh được đèn từng phím. Bấm một phím cho bàn phím thức dậy, tắt tiết kiệm đèn rồi thử lại.', 'No keyboard with per-key lights found. Press a key to wake it up, then try again.']);
             shown = new Map();
-            asleep = false;
+            asleep = stir = false;
+            tries = 0;
             state = 'on';
             remember(true);
             tick();
         } catch (err) {
-            if (mine === round) end(['Không nối được với bàn phím.', 'Couldn’t connect to the keyboard.']);
+            if (mine !== round) return;
+            end(['Không nối được với bàn phím.', 'Couldn’t connect to the keyboard.']);
+            if (silent) retry();
         }
         paint();
     }
@@ -149,8 +160,15 @@ const Keys = (() => {
         state = 'off';
         paint();
     }
+    // Đầu thu USB bị rút, máy tính vừa ngủ dậy, hay bàn phím đang ngủ lúc mở trang: lâu lâu thử nối lại, chừng một tiếng thì thôi
+    function retry() {
+        clearTimeout(again);
+        if (tries < 240) again = setTimeout(() => { if (state === 'off') start(true); }, tries++ < 5 ? 2000 : 15000);
+    }
+    function lose(why) { end(why); tries = 0; retry(); }
     async function stop() {
         round++;
+        clearTimeout(again);
         state = 'leaving';
         remember(false);
         try { await giveBack(); } catch (err) { /* bàn phím đã tắt */ }
@@ -226,15 +244,26 @@ const Keys = (() => {
         ticker = new Worker('js/music/tick.js?v=1');
         ticker.onmessage = () => { wake?.(); wake = null; };
         clock = performance.now();
-        let missed = 0, frame = 0;
+        let missed = 0, broken = 0, frame = 0, dark = false;
+        fresh = 0;
+        unsure = true;
         while (mine === round) {
             const began = performance.now();
-            try { missed = await draw(missed > 0 || frame++ % 250 === 0) ? 0 : missed + 1; }         // lâu lâu gửi lại hết, phòng khi G HUB vẽ đè
-            catch (err) { missed += 10; }
+            stir = false;
+            try {
+                if (cluster && (unsure || dark)) { unsure = false; const mode = await ask(cluster, 8, [0]); dark = mode ? mode[1] === 3 : dark; }       // 3: đèn tắt, có gửi màu cũng không sáng
+                // lâu lâu gửi lại hết, phòng khi G HUB vẽ đè
+                missed = !dark && await draw(missed > 0 || fresh > 0 && fresh-- % 12 === 0 || frame++ % 250 === 0) ? 0 : missed + 1;
+                broken = 0;
+            } catch (err) { missed++; broken++; }
             if (mine !== round) return;
-            if (missed > 90) { end(['Mất kết nối với bàn phím.', 'Lost the keyboard.']); return; }
-            if (asleep !== missed > 5) { asleep = !asleep; paint(); }       // bàn phím ngủ thì chờ, nó dậy là đèn chạy tiếp
-            do await new Promise(yes => { wake = yes; }); while (mine === round && performance.now() - began < PACE - 4 + Math.min(1500, missed * 100));
+            if (broken > 8) { lose(['Mất kết nối với bàn phím, đang thử nối lại.', 'Lost the keyboard, trying to reconnect.']); return; }
+            if (asleep !== missed > 2) {       // bàn phím ngủ thì chờ bao lâu cũng được, nó dậy là đèn chạy tiếp
+                asleep = !asleep;
+                if (!asleep) { fresh = 181; unsure = true; }       // vừa dậy thì G HUB cũng tô lại màu của nó, nên gửi lại hết vài lần trong mấy giây đầu
+                paint();
+            }
+            do await new Promise(yes => { wake = yes; }); while (mine === round && !stir && performance.now() - began < PACE - 4 + Math.min(1500, missed * 100));
         }
     }
 
@@ -255,7 +284,8 @@ const Keys = (() => {
         tried = true;
         try { if (localStorage.getItem('den-phim')) start(true); } catch (e) { /* không đọc được thì thôi */ }
     }
-    navigator.hid?.addEventListener('disconnect', e => { if (e.device === device) end(['Bàn phím vừa ngắt kết nối.', 'The keyboard was disconnected.']); });
+    navigator.hid?.addEventListener('disconnect', e => { if (e.device === device && state === 'on') lose(['Bàn phím vừa ngắt kết nối, cắm lại là đèn chạy tiếp.', 'The keyboard was disconnected. Plug it back in and the lights resume.']); else if (e.device === device) end(); });
+    navigator.hid?.addEventListener('connect', () => { if (tries && state === 'off') { tries = 1; retry(); } });
     window.addEventListener('pagehide', () => { if (state === 'on') giveBack().catch(() => { /* trang đang đóng */ }); });
 
     return { toggle, paint, follow, battery, glow, hue, PAD, get on() { return state === 'on'; }, get state() { return state; } };
