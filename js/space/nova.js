@@ -20,7 +20,6 @@ const Nova = (() => {
     const pan = x => (x / width) * 2 - 1;
 
     function start() {
-        Twin.stop();
         if (reduceShake.matches) { initPlanets(Solar.next() || shuffled()); return; }
         t = 0;
         const far = Math.hypot(width, height) * 0.62;
@@ -59,20 +58,19 @@ const Nova = (() => {
 
     // Sóng hấp dẫn: [bán kính, biên độ, bước sóng], tính theo cạnh ngắn màn hình
     function wave() {
-        if (t < 0) return Twin.wave();
         const age = t - WAVE.start;
-        if ( age <= 0 || age >= WAVE.last) return [0, 0, 1];
+        if (t < 0 || age <= 0 || age >= WAVE.last) return [0, 0, 1];
         const pace = Math.max(1, 0.62 * Math.max(width, height) / Math.min(width, height));
         return [age * pace * 0.8, WAVE.size * Math.exp(-age * 0.55) * (1 - smooth(WAVE.last - 1.1, WAVE.last, age)), WAVE.length];
     }
 
     // Một điểm trên màn hình bị sóng đẩy đi bao nhiêu
     function ripple(x, y) {
-        const [front, size, length] = wave(), more = Twin.ripple(x, y);        // more: sóng của hai hố đen (twin.js)
-        if (!size) return more;
+        const [front, size, length] = wave();
+        if (!size) return [0, 0];
         const unit = Math.min(width, height), dx = x - currentCx, dy = y - currentCy, d = Math.max(1, Math.hypot(dx, dy)), q = (d / unit - front) / length;
         const push = -Math.sin(q * Math.PI * 2) * (q > 0 ? Math.exp(-q * q * 5) : Math.exp(q * 0.8)) * size / (1 + d / unit * 1.2) * smooth(0.06, 0.32, d / unit) * unit;
-        return [dx / d * push + more[0], dy / d * push + more[1]];
+        return [dx / d * push, dy / d * push];
     }
 
     // Tách tên thành từng chữ cái, dòng giới thiệu thành từng từ, để mỗi phần gợn riêng; sóng qua thì trả lại như cũ
@@ -105,7 +103,7 @@ const Nova = (() => {
     }
     function sway() {
         if (!afloat) return;
-        if (!Twin.active && (t < 0 || t > WAVE.start + WAVE.last)) { settle(); return; }
+        if (t < 0 || t > WAVE.start + WAVE.last) { settle(); return; }
         for (const { el, x, y } of afloat.parts) {
             const [dx, dy] = ripple(x, y);
             el.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
@@ -354,5 +352,5 @@ const Nova = (() => {
         return T('Mảnh vụn va vào nhau thành hành tinh mới…', 'Debris collides and builds new planets…');
     }
 
-    return { start, step, state, wave, ripple, float, settle, sway, cool, hint, drawUnder, drawRubble, drawMolten, drawOver, BANG, GATHER, get active() { return t >= 0; }, get time() { return t; } };
+    return { start, step, state, wave, ripple, cool, hint, drawUnder, drawRubble, drawMolten, drawOver, BANG, GATHER, get active() { return t >= 0; }, get time() { return t; } };
 })();

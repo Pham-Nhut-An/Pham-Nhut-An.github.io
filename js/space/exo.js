@@ -163,7 +163,7 @@ const Exo = (() => {
         for (const p of planets) {
             if (!p.fact || p.formAt || p.state === 'consuming' || p.state === 'consumed') continue;
             p.seen = (p.seen || 0) + dt;
-            const near = p.state === 'dragging' || p === hoveredPlanet, a = (near ? 1 : clamp01(p.seen * 1.5) * clamp01(SHOW - p.seen)) * Twin.dim;
+            const near = p.state === 'dragging' || p === hoveredPlanet, a = near ? 1 : clamp01(p.seen * 1.5) * clamp01(SHOW - p.seen);
             if (a < 0.01 || (!near && (p.sx < 0 || p.sx > width))) continue;
             const y = Math.max(140, p.sy - p.radius * p.scale * 1.3 - 16), text = T(...p.fact);
             ctx.save();

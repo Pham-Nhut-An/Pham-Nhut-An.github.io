@@ -1,5 +1,6 @@
 /* Rơi vào hố đen: máy quay lao thẳng vào, ánh sáng bẻ cong đúng theo thuyết tương đối rộng (không gian Schwarzschild),
    xuyên qua một lỗ sâu tưởng tượng rồi ra Hệ Mặt Trời (solar.js). Dài khoảng 12 giây, bấm để bỏ qua.
+   Mở bằng nút ẩn (ô đếm hành tinh trên thanh menu, toggle trong solar.js). start trả về false khi không diễn được.
    Vẽ bằng mã riêng trên cùng khung WebGL với hố đen, hoà dần từ cảnh ngoài vào nên không bị cắt cảnh.
    main.js gọi step, shape, draw trong lúc hoà cảnh, rồi frame khi đã rơi hẳn vào trong; over vẽ ánh sáng lúc ra tới nơi.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
@@ -10,7 +11,7 @@ const Dive = (() => {
     const clamp01 = v => Math.max(0, Math.min(1, v)), mix = (a, b, k) => a + (b - a) * k;
     const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
-    let t = -1, far = 18, prog = null, at = {}, ready = false, roll = 0, from = [0, 0], owed = 0, said = '', told = 0, shown = null, dots = 1.5, pace = 0, leaving = false;
+    let t = -1, far = 18, prog = null, at = {}, ready = false, roll = 0, from = [0, 0], owed = 0, said = '', told = 0, dots = 1.5, pace = 0, leaving = false;
 
     // ---------- mã vẽ ----------
     // Mỗi điểm ảnh bắn một tia sáng đi ngược từ mắt, tia cong dần theo sức hút của hố đen (đơn vị: bán kính chân trời = 1)
@@ -172,9 +173,9 @@ const Dive = (() => {
     const speed = r => Math.min(0.94, Math.sqrt(1 / r)) * smooth(FADE[0], 4.4, t);
     const lens = () => mix(1, 0.62, smooth(FADE[0], 5.5, t));
 
-    const can = () => !Nova.active && !Twin.active && !Run.active && !Solar.on && !Solar.moving && !Ship.on && !Globe.on && remainingPlanets > 0 && t < 0;
+    const can = () => !Nova.active && !Run.active && !Solar.on && !Solar.moving && !Ship.on && !Globe.on && remainingPlanets > 0 && t < 0;
     function start() {
-        if (!can()) return;
+        if (!can() || reduceShake.matches || !webglReady) return false;
         openPanel('home');
         Menu.show();
         draggedPlanet = hoveredPlanet = null;
@@ -182,7 +183,6 @@ const Dive = (() => {
         t = 0;
         flash = 0;
         leaving = false;
-        if (reduceShake.matches || !webglReady) { arrive(); return; }
         build();
         dots = 1.5;
         pace = 0;
@@ -192,6 +192,7 @@ const Dive = (() => {
         document.body.classList.add('diving');
         Sfx.play('dive');
         updatePlanetHUD(false);
+        return true;
     }
     function arrive() {
         const seen = t >= 0;
@@ -212,8 +213,6 @@ const Dive = (() => {
     }
 
     function step(dt) {
-        const want = can() || t >= 0;
-        if (want !== shown) { shown = want; $('dive-btn').hidden = !want; }
         if (t < 0) return;
         if (t + dt < FADE[0] || compiled()) t += dt;         // mã vẽ chưa dịch xong thì chờ ở ngoài
         fxCanvas.style.opacity = t < FADE[1] ? 1 - smooth(0.15, 1.5, t) : '';
@@ -257,7 +256,7 @@ const Dive = (() => {
         pace += (owed - pace) * 0.06;
         owed = 0;
         if (t < 0) return false;
-        if (pace > (touchScreen.matches ? 0.045 : 0.0235) && dots > 0.8 && t < TUBE[1]) { dots = Math.max(0.8, Math.min(dots, glDpr) - 0.25); pace = 0.012; resizeCanvases(); }      // máy vẽ không kịp thì bớt nét một nấc
+        if (pace > 0.045 && dots > 1 && t < TUBE[1]) { dots = Math.max(1, dots - 0.25); pace = 0.02; resizeCanvases(); }      // máy vẽ không kịp thì bớt nét một nấc
         draw();
         fxCtx.clearRect(0, 0, width, height);
         caption(fxCtx);

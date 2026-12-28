@@ -110,10 +110,11 @@ const Solar = (() => {
 
     // Nút ẩn: hành tinh xoáy vào giữa, Mặt Trời hoặc hố đen co lại thành một chấm sáng, rồi cảnh kia lớn dần lên từ chính chấm đó
     function toggle() {
-        if (Nova.active || Run.active || Dive.active || Twin.active || swap >= 0 || waiting) return;
+        if (Nova.active || Run.active || Dive.active || swap >= 0 || waiting) return;
         draggedPlanet = hoveredPlanet = null;
         mouse.down = false;
         if (reduceShake.matches) { change(); return; }
+        if (!on && Dive.start()) return;        // từ hố đen thì rơi xuyên qua nó (dive.js); lúc đang lái tàu thì chuyển cảnh như thường
         for (const { type } of BODIES) planetTextures[type] ||= createPlanetTexture(type);      // vẽ sẵn để lúc đổi cảnh không khựng
         waiting = true;         // đang phóng to một hành tinh thì lùi ra trước đã
         if (Globe.on) Globe.close();

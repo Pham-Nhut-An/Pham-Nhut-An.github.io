@@ -213,9 +213,6 @@ function initWebGL() {
             uFlare: gl.getUniformLocation(glProgram, 'uFlare'),
             uTheme: gl.getUniformLocation(glProgram, 'uTheme'),
             uBirth: gl.getUniformLocation(glProgram, 'uBirth'),
-            uPair: gl.getUniformLocation(glProgram, 'uPair'),
-            uTwin: gl.getUniformLocation(glProgram, 'uTwin'),
-            uSpiral: gl.getUniformLocation(glProgram, 'uSpiral'),
             uWave: gl.getUniformLocation(glProgram, 'uWave'),
             uSun: gl.getUniformLocation(glProgram, 'uSun')
         };
@@ -735,8 +732,6 @@ function updatePlanetHUD(animatePulse = true) {
     const touch = window.matchMedia('(pointer: coarse)').matches;
     if (Nova.active) {
         hintEl.textContent = Nova.hint();
-    } else if (Twin.active) {
-        hintEl.textContent = Twin.hint();
     } else if (Comet.hint()) {
         hintEl.textContent = Comet.hint();
     } else if (Solar.on) {
@@ -897,7 +892,6 @@ function handlePointerMove(clientX, clientY) {
 
 function handlePointerDown(clientX, clientY) {
     if (Dive.active) { Dive.skip(); return; }
-    if (Twin.busy) return;
     if (Ship.on) { Ship.press(clientX, clientY); return; }
     if (Solar.moving) return;      // đang chuyển cảnh
     if (Globe.on) { Globe.press(clientX, clientY); return; }
@@ -1023,7 +1017,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     const depthNorm = p.state === 'orbiting'
         ? Math.max(-1, Math.min(1, p.depthZ / maxOrb))
         : -1;
-    let depthAlpha = 0.95 - depthNorm * 0.05;
+    const depthAlpha = 0.95 - depthNorm * 0.05;
 
     const ringTilt = roll - 0.42; // Natural ~ -24 deg Cassini inclination
     const ringSquash = 0.33;
@@ -1045,7 +1039,6 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     }
 
     fxCtx.globalCompositeOperation = 'source-over';
-    depthAlpha *= Twin.dim;
     fxCtx.globalAlpha = depthAlpha;
 
     // 1. Back half of Saturn's 3D Cassini rings (behind Saturn's body)
@@ -1231,9 +1224,8 @@ function animate(now = 0) {
     Comet.step(dt);
     Ship.step(dt);
     Dive.step(dt);
-    Twin.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
-    const charge = Nova.state() || Solar.shape() || Dive.shape() || Twin.shape();
+    const charge = Nova.state() || Solar.shape() || Dive.shape();
     Beat.step(dt, !!charge);
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
@@ -1242,7 +1234,7 @@ function animate(now = 0) {
     currentTilt += (targetTilt - currentTilt) * 0.08;
     currentTheme += (currentThemeTarget - currentTheme) * 0.07;
 
-    const surgeTarget = (mouse.down && !draggedPlanet && !Nova.active && !Twin.busy) ? 1.0 : 0.0;
+    const surgeTarget = (mouse.down && !draggedPlanet && !Nova.active) ? 1.0 : 0.0;
     surge += (surgeTarget - surge) * 0.08;
     flare *= 0.94;
     if (surgeTarget && (pullSound -= dt) <= 0) { pullSound = 1.1; Sfx.play('pull', { level: 0.4 + surge * 0.6 }); }
@@ -1273,15 +1265,15 @@ function animate(now = 0) {
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
     // ------------------------------------------------------------------
     // Hố đen là phần nặng nhất. Trên điện thoại nó vẽ lại cách khung, các hành tinh vẫn đủ 60 hình mỗi giây
-    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : (charge && !Twin.active) || (Globe.k && !Globe.full) || Globe.moving ? 1 : 2;
+    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge || (Globe.k && !Globe.full) || Globe.moving ? 1 : 2;
     if (webglReady && gl && ++holeAge < rest) {
         fxCtx.clearRect(0, 0, width, height);
     } else if (webglReady && gl) {
         holeAge = 0;
         gl.useProgram(glProgram);
         gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
-        const [glX, glY] = Globe.drift(cx, cy), [leanX, leanY] = Twin.lean();
-        gl.uniform2f(uniforms.uCenter, (glX + leanX) * glDpr, glCanvas.height - (glY + leanY) * glDpr);
+        const [glX, glY] = Globe.drift(cx, cy);
+        gl.uniform2f(uniforms.uCenter, glX * glDpr, glCanvas.height - glY * glDpr);
         gl.uniform1f(uniforms.uRadius, R * glDpr);
         gl.uniform1f(uniforms.uTime, time);
         gl.uniform1f(uniforms.uTilt, currentTilt);
@@ -1290,7 +1282,6 @@ function animate(now = 0) {
         gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
         gl.uniform1f(uniforms.uTheme, currentTheme);
         gl.uniform3f(uniforms.uWave, ...Nova.wave());
-        Twin.shade(uniforms);
         gl.uniform3f(uniforms.uSun, Solar.on ? 1 - 0.4 * Globe.k : 0, charge ? charge.sun : 1, planetPitch);
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
@@ -1343,7 +1334,7 @@ function animate(now = 0) {
         if (p.state === 'orbiting') {
             Nova.cool(p, dt);
             p.angle += p.baseSpeed * (1 + surge * 2.2);
-            const rOrb = orbitR * p.rFactor * Twin.spread * (1 - surge * 0.05);
+            const rOrb = orbitR * p.rFactor * (1 - surge * 0.05);
             const x0 = Math.cos(p.angle) * rOrb;
             const z0 = Math.sin(p.angle) * rOrb;
             const y0 = p.ySpread * orbitR;
@@ -1353,7 +1344,7 @@ function animate(now = 0) {
             const z1 = z0;
             const x2 = x0 * cosR - y1 * sinR;
             const y2 = x0 * sinR + y1 * cosR;
-            const sc = fov / (fov + z1 / Twin.spread * (1 - real));
+            const sc = fov / (fov + z1 * (1 - real));
 
             p.sx = cx + x2 * sc;
             p.sy = cy + y2 * sc;
@@ -1515,7 +1506,7 @@ function animate(now = 0) {
 
     // Depth-sort planets back-to-front for clean 3D layering
     const sortedPlanets = planets
-        .filter(p => p.state !== 'consumed' && !p.formAt && !Globe.full && Twin.dim > 0.01)
+        .filter(p => p.state !== 'consumed' && !p.formAt && !Globe.full)
         .sort((a, b) => b.depthZ - a.depthZ);
 
     Nova.drawUnder(fxCtx, cx, cy);
@@ -1537,15 +1528,13 @@ function animate(now = 0) {
         fxCtx.clip('evenodd');
 
         drawPlanet(p, cx, cy, pal, roll, R);
-        fxCtx.globalAlpha = Twin.dim;
         Comet.drawRare(fxCtx, p);
         Exo.draw(fxCtx, p, cx, cy);
         Nova.drawMolten(fxCtx, p);
-        fxCtx.globalAlpha = 1;
         fxCtx.restore();
 
         // Subtle Photon-Ring light wrap along the eclipsed edge
-        if (!p.real && !Twin.active && distToCenter - maxExtent < R * 1.06) {
+        if (!p.real && distToCenter - maxExtent < R * 1.06) {
             const edgeAng = Math.atan2(p.sy - cy, p.sx - cx);
             const span = Math.min(0.55, (maxExtent * 0.95) / Math.max(1, R));
             fxCtx.save();
@@ -1568,11 +1557,9 @@ function animate(now = 0) {
         const p = sortedPlanets[i];
         if (p.state === 'orbiting' && p.depthZ > 0) continue;
         drawPlanet(p, cx, cy, pal, roll, R);
-        fxCtx.globalAlpha = Twin.dim;
         Comet.drawRare(fxCtx, p);
         Exo.draw(fxCtx, p, cx, cy);
         Nova.drawMolten(fxCtx, p);
-        fxCtx.globalAlpha = 1;
     }
     Nova.drawRubble(fxCtx, cx, cy, R, false);
     Comet.drawSeeds(fxCtx, cx, cy, R);
@@ -1625,7 +1612,6 @@ function animate(now = 0) {
     Nova.drawOver(fxCtx, cx, cy);
     Solar.drawSwap(fxCtx, cx, cy);
     Dive.over(fxCtx, dt);
-    Twin.draw(fxCtx);
 }
 
 // Start cleanly after window load
@@ -1638,8 +1624,6 @@ const ACTIONS = {
     openPanel, filterGear, copyEmail, toggleDiskAngle, toggleTheme, toggleZenMode,
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
-    'Dive.start': () => Dive.start(),
-    'Twin.start': () => Twin.start(),
     'Solar.toggle': () => Solar.toggle(),
     'Solar.mode': name => Solar.setMode(name),
     'Globe.near': () => Globe.scale(2),

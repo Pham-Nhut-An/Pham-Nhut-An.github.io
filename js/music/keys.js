@@ -178,8 +178,6 @@ const Keys = (() => {
         const dx = x - MID[0], d = Math.hypot(dx, (y - MID[1]) * 1.15), bass = lanes[0] * power;
         const dive = Dive.keys(d, Math.atan2(y - MID[1], dx), t), boom = Nova.active ? clamp((Nova.BANG + 4.4 - Nova.time) / 1.6) : 0;
         if (dive !== null) return dive;
-        const twin = Twin.keys(dx, (y - MID[1]) * 1.15, d);
-        if (twin !== null) return twin;
         if (boom === 1) return burst(d, x, y, Nova.time);
         const swirl = 0.5 + 0.5 * Math.sin(Math.atan2(y - MID[1], dx) * 2 - t * 1.6);
         let v = 0.07 + Math.exp(-(((d - 1.95) / 0.75) ** 2)) * (0.42 + 0.22 * swirl + 0.5 * bass) + Math.exp(-d * 0.28) * 0.2 * swirl * (1 - power * 0.6);

@@ -40,21 +40,20 @@
     <script defer src="js/music/pomodoro.js?v=3"></script>
     <script defer src="js/music/links.js?v=6"></script>
     <script defer src="js/music/beat.js?v=5"></script>
-    <script defer src="js/music/keys.js?v=6"></script>
+    <script defer src="js/music/keys.js?v=7"></script>
     <script defer src="js/gear/gear.js?v=1"></script>
     <script defer src="js/music/music.js?v=10"></script>
-    <script defer src="js/music/sfx.js?v=12"></script>
-    <script defer src="js/space/nova.js?v=7"></script>
-    <script defer src="js/space/comet.js?v=6"></script>
-    <script defer src="js/space/exo.js?v=2"></script>
-    <script defer src="js/space/solar.js?v=9"></script>
+    <script defer src="js/music/sfx.js?v=13"></script>
+    <script defer src="js/space/nova.js?v=8"></script>
+    <script defer src="js/space/comet.js?v=7"></script>
+    <script defer src="js/space/exo.js?v=3"></script>
+    <script defer src="js/space/solar.js?v=10"></script>
     <script defer src="js/space/globe.js?v=9"></script>
     <script defer src="js/space/run.js?v=1"></script>
-    <script defer src="js/space/ship.js?v=5"></script>
+    <script defer src="js/space/ship.js?v=6"></script>
     <script defer src="js/space/hand.js?v=2"></script>
-    <script defer src="js/space/dive.js?v=2"></script>
-    <script defer src="js/space/twin.js?v=2"></script>
-    <script defer src="js/main.js?v=28"></script>
+    <script defer src="js/space/dive.js?v=3"></script>
+    <script defer src="js/main.js?v=29"></script>
 
     <style>
         :root {
@@ -499,8 +498,6 @@
             </div>
 
             <div id="scene-keys" class="flex flex-wrap items-center justify-center gap-2">
-                <button id="dive-btn" data-act="Dive.start" hidden data-en="Fall into the black hole" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Rơi vào hố đen</button>
-                <button id="twin-btn" data-act="Twin.start" hidden data-en="Two black holes" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hai hố đen</button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
                 <button id="sats-btn" data-act="Globe.toggleSats" hidden aria-pressed="true" data-en="Satellites" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Vệ tinh</button>
@@ -748,9 +745,6 @@
         uniform float uFlare;  // 0.0 -> 1.0 Planet consumption energy flare
         uniform float uTheme;  // 0.0 = Gargantua Amber, 1.0 = Singularity Cyan
         uniform vec3 uWave;    // Sóng hấp dẫn sau vụ nổ (nova.js): bán kính, biên độ, bước sóng; tính theo cạnh ngắn màn hình
-        uniform vec4 uTwin;    // Hố đen thứ hai (twin.js): lệch ngang, lệch dọc, bán kính (tính theo cạnh ngắn), độ sáng của khí quanh nó
-        uniform vec4 uPair;    // Tâm quay chung của hai hố đen: lệch ngang, lệch dọc; mép ngoài đĩa khí của hố lớn và hố nhỏ
-        uniform vec4 uSpiral;  // Sóng xoắn ốc của hai hố đen: độ méo, góc quay, độ xoắn, mép trong
         uniform vec4 uBirth;   // Lúc hố đen sinh lại (nova.js): độ nghiêng của đĩa, độ sáng, bán kính và góc quay của xoáy khí. Bình thường là 1, 0, 1, 0
 
         uniform vec4 uBeat;    // Nhảy theo nhạc (beat.js): bật hay tắt, tiếng trầm, tiếng cao, quãng quay thêm của đĩa
@@ -957,13 +951,6 @@
                 glint = max(0.0, cos(q * 6.2832)) * crest;
             }
 
-            vec2 hub = uv - uPair.xy;       // tính từ tâm quay chung
-            if (uSpiral.x > 0.0) {
-                float d = length(hub), k = sin(2.0 * atan(hub.y, hub.x) + d * uSpiral.z - uSpiral.y) / (0.45 + d) * smoothstep(0.1, 0.45, d) * smoothstep(uSpiral.w, uSpiral.w + 0.3, d);
-                uv += hub / max(d, 0.001) * k * uSpiral.x;
-                glint += max(0.0, k) * uSpiral.x * 0.7;
-            }
-
             // Roll coordinates by uTilt + subtle mouse X parallax
             // Note: WebGL Y is up, Canvas2D Y is down -> negate roll angle for exact sync
             if (uSun.x > 0.5) {
@@ -984,18 +971,6 @@
             float tSpeed = uTime * (0.95 + uSurge * 1.45) + uBeat.w;
             float lie = uBirth.x;   // 0 = đĩa quay mặt về phía mình, 1 = nằm nghiêng như bình thường
             float pitch = mix(0.94, clamp(0.185 + uMouse.y * 0.055, 0.13, 0.28), lie);
-
-            // Hai hố đen: chỗ nào gần hố nào hơn thì tính theo hố đó, lại sát nhau thì hai cái bóng chảy vào nhau thành một
-            float bigR = R, bigRadius = r, near2 = 0.0;
-            vec2 bigP = p, p2 = p;
-            if (uTwin.z > 0.0) {
-                p2 = rot2d(-roll) * (uv - uTwin.xy);
-                float d1 = r - R, d2 = length(p2) - uTwin.z, soft = 0.035;
-                near2 = clamp(0.5 + 0.5 * (d1 - d2) / soft, 0.0, 1.0);
-                p = mix(p, p2, near2);
-                R = mix(R, uTwin.z, near2);
-                r = R + mix(d1, d2, near2) - soft * near2 * (1.0 - near2);
-            }
 
             // 1. Background lensed starfield (completely occluded inside event horizon)
             // Nhịp trống làm nền sao gợn ra theo vòng, đi trước vòng sáng trên đĩa
@@ -1052,8 +1027,6 @@
 
             // 5. EQUATORIAL ACCRETION DISK (Passes cleanly IN FRONT of the Event Horizon)
             // Flatten Y by pitch to project the 3D equatorial disk plane
-            float edge2 = smoothstep(R * 0.985, R * 1.012, r);
-            p = bigP; R = bigR; r = bigRadius;      // từ đây tính cho hố lớn
             vec2 diskP = vec2(p.x, p.y / pitch);
             float diskR = length(diskP);
             float diskAng = atan(diskP.y, diskP.x);
@@ -1062,14 +1035,13 @@
             // Back half has p.y > 0 (occluded behind event horizon shadow)
             float frontMask = smoothstep(R * 0.10, -R * 0.06, p.y);
             float diskVisible = max(frontMask, shadowCut);
-            if (uTwin.z > 0.0) diskVisible *= mix(1.0, edge2, near2);       // bóng của hố nhỏ che đĩa của hố lớn
 
             // Vertical thickness profile of the luminous equatorial plasma sheet
             float eqThickness = R * (0.075 + 0.065 * smoothstep(R * 1.2, R * 3.8, abs(p.x)));
             float eqSheet = lie * lie * lie * exp(-pow(p.y / eqThickness, 2.0));
 
             // Core glowing plasma density along the tilted disk plane
-            float dTex = diskTexture(diskR, diskAng, R, tSpeed) * smoothstep(uPair.z, uPair.z * 0.62, diskR);      // hố kia kéo mất phần khí ở ngoài
+            float dTex = diskTexture(diskR, diskAng, R, tSpeed);
             float diskCore = (dTex * 1.75 * lie + eqSheet * smoothstep(R * 4.4, R * 1.05, diskR) * 0.42);
 
             // Soft inner cutoff so the front disk wraps cleanly across the face of the black hole
@@ -1085,26 +1057,14 @@
             col *= (1.0 - clamp(eqEnergy * 0.45 * frontMask, 0.0, 0.72));
             col += plasmaPalette(eqEnergy * 0.88 + hotSpine * 0.45, uTheme) * (eqEnergy * 1.28 + hotSpine * 0.85);
 
-            if (uTwin.z > 0.0) {        // đĩa khí của hố nhỏ, nằm cùng mặt phẳng, quay cùng chiều
-                vec2 flat2 = vec2(p2.x, p2.y / pitch);
-                float R2 = uTwin.z, d = length(flat2), front = smoothstep(R2 * 0.10, -R2 * 0.06, p2.y);
-                float gas = diskTexture(d, atan(flat2.y, flat2.x), R2, tSpeed * 1.5) * smoothstep(uPair.w, uPair.w * 0.62, d) * smoothstep(R2 * 0.92, R2 * 1.18, d);
-                gas *= max(front, shadowCut) * clamp(1.0 - p2.x / (R2 * 3.8) * 0.46, 0.52, 1.55) * uTwin.w * (1.75 + uSurge * 0.45);
-                col = col * (1.0 - clamp(gas * 0.45 * front, 0.0, 0.72)) + plasmaPalette(gas * 0.88, uTheme) * gas * 1.28;
-            }
-            if (uBirth.y > 0.0) {
-                vec2 g = rot2d(-roll) * hub;
-                float hole = uTwin.z > 0.0 ? max(R, length(uTwin.xy) * 0.42) : R;       // khí xoáy quanh cả cặp, chừa khoảng trống ở giữa
-                col += whirl(vec2(g.x, g.y / pitch), uBirth.z / minDim, hole) * (uTwin.z > 0.0 ? shadowCut : diskVisible) * mix(1.0, doppler, lie) * uBirth.y;
-            }
+            if (uBirth.y > 0.0) col += whirl(diskP, uBirth.z / minDim, R) * diskVisible * mix(1.0, doppler, lie) * uBirth.y;
 
             // 6. CINEMATIC ANAMORPHIC BLOOM & CONSUMPTION ENERGY FLARE
             float horizStreak = lie * lie * lie * exp(-abs(p.y) / (R * 0.14)) * exp(-abs(p.x) / (R * 3.2)) * (0.16 + uSurge * 0.12 + uFlare * 0.35);
             float radialBloom = exp(-r / (R * 1.95)) * (0.14 + uSurge * 0.09 + uFlare * 0.32) * smoothstep(R * 0.85, R * 1.4, r);
-            if (uTwin.z > 0.0) { horizStreak *= shadowCut; radialBloom *= shadowCut; }      // lòng hai hố đen phải đen hẳn
             col += plasmaPalette(0.68, uTheme) * (horizStreak + radialBloom);
 
-            col += plasmaPalette(0.55, uTheme) * glint * 2.6 * (uTwin.z > 0.0 ? shadowCut : 1.0);
+            col += plasmaPalette(0.55, uTheme) * glint * 2.6;
 
             // Subtle ACES-style filmic tone mapping for crisp highlights without clipping
             col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);

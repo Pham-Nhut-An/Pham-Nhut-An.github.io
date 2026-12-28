@@ -144,17 +144,6 @@ const Sfx = (() => {
             for (let i = 0; i < 9; i++) hiss(t + 8.3 + i * 0.44 - i * i * 0.008, 0.55, 0.32 * v, 500 + i * 160, 2600, { q: 1.6, attack: 0.2, x: i % 2 ? 0.7 : -0.7 });
             [262, 392, 523, 784].forEach((f, i) => tone(t + 10.4 + i * 0.12, 3.2, 0.12 * v, f, f, { attack: 1.7, x }));
         },
-        drone(t, x, v) {        // hai hố đen lượn vào nhau: nền trầm dâng dần
-            tone(t, 11.2, 0.5 * v, 31, 62, { attack: 9.5, x });
-            tone(t, 11.2, 0.28 * v, 47, 124, { wave: 'triangle', attack: 10, x });
-            hiss(t, 11.2, 0.4 * v, 70, 420, { q: 1.5, attack: 9.8, x });
-        },
-        swing(t, x, v) { tone(t, 0.55, 0.5 * v, 74, 46, { attack: 0.12, x }); hiss(t, 0.6, 0.35 * v, 240, 620, { q: 1.4, attack: 0.22, x }); },       // hố đen nhỏ lướt qua một bên
-        merge(t, x, v) {        // nhập làm một: cú đập trầm rồi ngân như chuông lớn
-            tone(t, 1.8, 1.5 * v, 150, 24, { attack: 0.004, x, bus: blast });
-            hiss(t, 1.6, 0.9 * v, 1400, 60, { type: 'lowpass', attack: 0.01, x, bus: blast });
-            [98, 147, 233].forEach((f, i) => tone(t + 0.04, 4.2 - i * 0.8, 0.2 * v, f, f * 0.985, { attack: 0.02, x }));
-        },
         tick(t, x, v) { tone(t, 0.09, 0.35 * v, 880, 860, { x }); },          // đếm ngược
         liftoff(t, x, v) {      // tên lửa thật: động cơ gầm rồi xa dần
             hiss(t, 13, 1.5 * v, 420, 70, { type: 'lowpass', attack: 1.1, x, bus: blast });
@@ -196,24 +185,6 @@ const Sfx = (() => {
         return true;
     }
 
-    // Đoạn ghi âm thật: tải trước bằng load, tới lúc thì clip. rate 2 là tua nhanh gấp đôi. Trả về true khi có phát tiếng.
-    const clips = {};
-    function load(url) {
-        if (!on || clips[url] || !wake()) return;
-        clips[url] = { buffer: null };
-        fetch(url).then(r => r.arrayBuffer()).then(data => new Promise((yes, no) => ctx.decodeAudioData(data, yes, no))).then(buffer => { clips[url].buffer = buffer; }).catch(() => { delete clips[url]; });
-    }
-    function clip(url, { rate = 1, level = 1 } = {}) {
-        if (!on || document.hidden || !clips[url]?.buffer || ctx.state !== 'running') return false;
-        const s = ctx.createBufferSource(), g = ctx.createGain();
-        s.buffer = clips[url].buffer;
-        s.playbackRate.value = rate;
-        g.gain.value = level;
-        s.connect(g).connect(out);
-        s.start();
-        return true;
-    }
-
     function toggle(force) {
         on = typeof force === 'boolean' ? force : !on;
         try { localStorage.setItem('sfx', on ? '1' : '0'); } catch (e) { /* chế độ riêng tư */ }
@@ -232,5 +203,5 @@ const Sfx = (() => {
     window.addEventListener('keydown', () => { if (on) wake(); }, { capture: true });
     document.addEventListener('visibilitychange', () => { if (ctx && on) document.hidden ? ctx.suspend() : ctx.resume(); });
 
-    return { play, load, clip, toggle, paint, names: Object.keys(SOUNDS), get on() { return on; }, get context() { return ctx; }, get output() { return out; } };
+    return { play, toggle, paint, names: Object.keys(SOUNDS), get on() { return on; }, get context() { return ctx; }, get output() { return out; } };
 })();
