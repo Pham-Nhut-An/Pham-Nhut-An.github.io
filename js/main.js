@@ -213,6 +213,7 @@ function initWebGL() {
             uFlare: gl.getUniformLocation(glProgram, 'uFlare'),
             uTheme: gl.getUniformLocation(glProgram, 'uTheme'),
             uBirth: gl.getUniformLocation(glProgram, 'uBirth'),
+            uPair: gl.getUniformLocation(glProgram, 'uPair'),
             uTwin: gl.getUniformLocation(glProgram, 'uTwin'),
             uSpiral: gl.getUniformLocation(glProgram, 'uSpiral'),
             uWave: gl.getUniformLocation(glProgram, 'uWave'),
@@ -1022,7 +1023,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     const depthNorm = p.state === 'orbiting'
         ? Math.max(-1, Math.min(1, p.depthZ / maxOrb))
         : -1;
-    const depthAlpha = 0.95 - depthNorm * 0.05;
+    let depthAlpha = 0.95 - depthNorm * 0.05;
 
     const ringTilt = roll - 0.42; // Natural ~ -24 deg Cassini inclination
     const ringSquash = 0.33;
@@ -1044,6 +1045,7 @@ function drawPlanet(p, cx, cy, pal, roll, bhRadius) {
     }
 
     fxCtx.globalCompositeOperation = 'source-over';
+    depthAlpha *= Twin.dim;
     fxCtx.globalAlpha = depthAlpha;
 
     // 1. Back half of Saturn's 3D Cassini rings (behind Saturn's body)
@@ -1249,9 +1251,8 @@ function animate(now = 0) {
     // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
     const minDim = Math.min(width, height);
     const shake = charge ? charge.shake : reduceShake.matches ? 0 : surge * surge * 1.6;
-    const [leanX, leanY] = Twin.lean();
-    const cx = width * 0.5 + leanX - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
-    const cy = height * 0.45 + leanY - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
+    const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
+    const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const orbitR = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);   // cỡ bình thường, quỹ đạo tính theo cỡ này
     const real = Solar.view;     // 0 = cảnh hố đen, 1 = Hệ Mặt Trời thật: nhìn từ cao hơn, không phối cảnh để kích thước đúng tỉ lệ
     const R = orbitR * (charge ? charge.scale : 1) * (1 + (Solar.SUN - 1) * real) * (1 + Beat.bass * (reduceShake.matches ? 0 : 0.045));     // có nhạc thì đập nhẹ theo tiếng trầm
@@ -1279,8 +1280,8 @@ function animate(now = 0) {
         holeAge = 0;
         gl.useProgram(glProgram);
         gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
-        const [glX, glY] = Globe.drift(cx, cy);
-        gl.uniform2f(uniforms.uCenter, glX * glDpr, glCanvas.height - glY * glDpr);
+        const [glX, glY] = Globe.drift(cx, cy), [leanX, leanY] = Twin.lean();
+        gl.uniform2f(uniforms.uCenter, (glX + leanX) * glDpr, glCanvas.height - (glY + leanY) * glDpr);
         gl.uniform1f(uniforms.uRadius, R * glDpr);
         gl.uniform1f(uniforms.uTime, time);
         gl.uniform1f(uniforms.uTilt, currentTilt);
@@ -1342,7 +1343,7 @@ function animate(now = 0) {
         if (p.state === 'orbiting') {
             Nova.cool(p, dt);
             p.angle += p.baseSpeed * (1 + surge * 2.2);
-            const rOrb = orbitR * p.rFactor * (1 - surge * 0.05);
+            const rOrb = orbitR * p.rFactor * Twin.spread * (1 - surge * 0.05);
             const x0 = Math.cos(p.angle) * rOrb;
             const z0 = Math.sin(p.angle) * rOrb;
             const y0 = p.ySpread * orbitR;
@@ -1352,7 +1353,7 @@ function animate(now = 0) {
             const z1 = z0;
             const x2 = x0 * cosR - y1 * sinR;
             const y2 = x0 * sinR + y1 * cosR;
-            const sc = fov / (fov + z1 * (1 - real));
+            const sc = fov / (fov + z1 / Twin.spread * (1 - real));
 
             p.sx = cx + x2 * sc;
             p.sy = cy + y2 * sc;
@@ -1514,7 +1515,7 @@ function animate(now = 0) {
 
     // Depth-sort planets back-to-front for clean 3D layering
     const sortedPlanets = planets
-        .filter(p => p.state !== 'consumed' && !p.formAt && !Globe.full)
+        .filter(p => p.state !== 'consumed' && !p.formAt && !Globe.full && Twin.dim > 0.01)
         .sort((a, b) => b.depthZ - a.depthZ);
 
     Nova.drawUnder(fxCtx, cx, cy);
@@ -1536,13 +1537,15 @@ function animate(now = 0) {
         fxCtx.clip('evenodd');
 
         drawPlanet(p, cx, cy, pal, roll, R);
+        fxCtx.globalAlpha = Twin.dim;
         Comet.drawRare(fxCtx, p);
         Exo.draw(fxCtx, p, cx, cy);
         Nova.drawMolten(fxCtx, p);
+        fxCtx.globalAlpha = 1;
         fxCtx.restore();
 
         // Subtle Photon-Ring light wrap along the eclipsed edge
-        if (!p.real && distToCenter - maxExtent < R * 1.06) {
+        if (!p.real && !Twin.active && distToCenter - maxExtent < R * 1.06) {
             const edgeAng = Math.atan2(p.sy - cy, p.sx - cx);
             const span = Math.min(0.55, (maxExtent * 0.95) / Math.max(1, R));
             fxCtx.save();
@@ -1565,9 +1568,11 @@ function animate(now = 0) {
         const p = sortedPlanets[i];
         if (p.state === 'orbiting' && p.depthZ > 0) continue;
         drawPlanet(p, cx, cy, pal, roll, R);
+        fxCtx.globalAlpha = Twin.dim;
         Comet.drawRare(fxCtx, p);
         Exo.draw(fxCtx, p, cx, cy);
         Nova.drawMolten(fxCtx, p);
+        fxCtx.globalAlpha = 1;
     }
     Nova.drawRubble(fxCtx, cx, cy, R, false);
     Comet.drawSeeds(fxCtx, cx, cy, R);

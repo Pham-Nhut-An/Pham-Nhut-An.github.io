@@ -46,15 +46,15 @@
     <script defer src="js/music/sfx.js?v=12"></script>
     <script defer src="js/space/nova.js?v=7"></script>
     <script defer src="js/space/comet.js?v=6"></script>
-    <script defer src="js/space/exo.js?v=1"></script>
+    <script defer src="js/space/exo.js?v=2"></script>
     <script defer src="js/space/solar.js?v=9"></script>
     <script defer src="js/space/globe.js?v=9"></script>
     <script defer src="js/space/run.js?v=1"></script>
     <script defer src="js/space/ship.js?v=5"></script>
     <script defer src="js/space/hand.js?v=2"></script>
     <script defer src="js/space/dive.js?v=2"></script>
-    <script defer src="js/space/twin.js?v=1"></script>
-    <script defer src="js/main.js?v=27"></script>
+    <script defer src="js/space/twin.js?v=2"></script>
+    <script defer src="js/main.js?v=28"></script>
 
     <style>
         :root {
@@ -748,7 +748,8 @@
         uniform float uFlare;  // 0.0 -> 1.0 Planet consumption energy flare
         uniform float uTheme;  // 0.0 = Gargantua Amber, 1.0 = Singularity Cyan
         uniform vec3 uWave;    // Sóng hấp dẫn sau vụ nổ (nova.js): bán kính, biên độ, bước sóng; tính theo cạnh ngắn màn hình
-        uniform vec4 uTwin;    // Hố đen thứ hai (twin.js): lệch ngang, lệch dọc, bán kính (tính theo cạnh ngắn), 1 = ở phía trước
+        uniform vec4 uTwin;    // Hố đen thứ hai (twin.js): lệch ngang, lệch dọc, bán kính (tính theo cạnh ngắn), độ sáng của khí quanh nó
+        uniform vec4 uPair;    // Tâm quay chung của hai hố đen: lệch ngang, lệch dọc; mép ngoài đĩa khí của hố lớn và hố nhỏ
         uniform vec4 uSpiral;  // Sóng xoắn ốc của hai hố đen: độ méo, góc quay, độ xoắn, mép trong
         uniform vec4 uBirth;   // Lúc hố đen sinh lại (nova.js): độ nghiêng của đĩa, độ sáng, bán kính và góc quay của xoáy khí. Bình thường là 1, 0, 1, 0
 
@@ -941,22 +942,6 @@
             return col;
         }
 
-        // Hố đen thứ hai: đĩa khí nhỏ, vành sáng. a là phần sáng còn lọt qua (0 trong lòng hố đen)
-        vec4 second(vec2 q, float R, float roll, float pitch, float tSpeed) {
-            float r = length(q);
-            if (r > R * 4.6) return vec4(0.0, 0.0, 0.0, 1.0);
-            q = rot2d(-roll - 0.5) * q;
-            float shadow = smoothstep(R * 0.985, R * 1.02, r), front = smoothstep(R * 0.10, -R * 0.06, q.y);
-            vec2 flat_ = vec2(q.x, q.y / (pitch * 1.25));
-            float d = length(flat_), doppler = clamp(1.0 - q.x / (R * 3.8) * 0.46, 0.52, 1.55);
-            float gas = diskTexture(d, atan(flat_.y, flat_.x), R, tSpeed * 1.7) * smoothstep(R * 0.92, R * 1.18, d) * smoothstep(R * 4.4, R * 2.6, d) * max(front, shadow) * doppler * 1.7;
-            float arch = exp(-pow((r - R * 1.13) / (R * 0.24), 2.0)) * mix(0.75, 1.15, step(0.0, q.y)) * doppler;
-            float ring = exp(-pow((r - R * 1.02) / (R * 0.035), 2.0)) * 1.5;
-            vec3 col = (plasmaPalette(arch * 0.8, uTheme) * arch + plasmaPalette(1.1, uTheme) * ring) * shadow;
-            col = col * (1.0 - clamp(gas * 0.45 * front, 0.0, 0.7)) + plasmaPalette(gas * 0.88, uTheme) * gas * 1.25 + plasmaPalette(0.6, uTheme) * exp(-r / (R * 1.5)) * 0.16 * shadow;
-            return vec4(col, shadow * (1.0 - clamp(gas * 0.5 * front, 0.0, 0.7)));
-        }
-
         void main() {
             float minDim = min(uResolution.x, uResolution.y);
             // Sub-pixel 1:1 synchronized center & Event Horizon radius with 2D FX Canvas
@@ -972,15 +957,11 @@
                 glint = max(0.0, cos(q * 6.2832)) * crest;
             }
 
+            vec2 hub = uv - uPair.xy;       // tính từ tâm quay chung
             if (uSpiral.x > 0.0) {
-                float d = length(uv), k = sin(2.0 * atan(uv.y, uv.x) + d * uSpiral.z - uSpiral.y) / (0.45 + d) * smoothstep(0.1, 0.45, d) * smoothstep(uSpiral.w, uSpiral.w + 0.3, d);
-                uv += uv / max(d, 0.001) * k * uSpiral.x;
-                glint += max(0.0, k) * uSpiral.x * 0.9;
-            }
-            vec2 mate = uv - uTwin.xy;      // tính từ tâm hố đen thứ hai
-            if (uTwin.z > 0.0) {            // nó bẻ cong ánh sáng của mọi thứ phía sau
-                float m = length(mate);
-                uv -= mate * uTwin.z * uTwin.z * 0.9 / (m * m + uTwin.z * uTwin.z * 0.25) * mix(0.35, 1.0, uTwin.w) * smoothstep(uTwin.z * 6.0, uTwin.z * 2.0, m);
+                float d = length(hub), k = sin(2.0 * atan(hub.y, hub.x) + d * uSpiral.z - uSpiral.y) / (0.45 + d) * smoothstep(0.1, 0.45, d) * smoothstep(uSpiral.w, uSpiral.w + 0.3, d);
+                uv += hub / max(d, 0.001) * k * uSpiral.x;
+                glint += max(0.0, k) * uSpiral.x * 0.7;
             }
 
             // Roll coordinates by uTilt + subtle mouse X parallax
@@ -1004,6 +985,18 @@
             float lie = uBirth.x;   // 0 = đĩa quay mặt về phía mình, 1 = nằm nghiêng như bình thường
             float pitch = mix(0.94, clamp(0.185 + uMouse.y * 0.055, 0.13, 0.28), lie);
 
+            // Hai hố đen: chỗ nào gần hố nào hơn thì tính theo hố đó, lại sát nhau thì hai cái bóng chảy vào nhau thành một
+            float bigR = R, bigRadius = r, near2 = 0.0;
+            vec2 bigP = p, p2 = p;
+            if (uTwin.z > 0.0) {
+                p2 = rot2d(-roll) * (uv - uTwin.xy);
+                float d1 = r - R, d2 = length(p2) - uTwin.z, soft = 0.035;
+                near2 = clamp(0.5 + 0.5 * (d1 - d2) / soft, 0.0, 1.0);
+                p = mix(p, p2, near2);
+                R = mix(R, uTwin.z, near2);
+                r = R + mix(d1, d2, near2) - soft * near2 * (1.0 - near2);
+            }
+
             // 1. Background lensed starfield (completely occluded inside event horizon)
             // Nhịp trống làm nền sao gợn ra theo vòng, đi trước vòng sáng trên đĩa
             vec2 sky = uv;
@@ -1013,12 +1006,6 @@
                 glint += swell * 0.018 * smoothstep(1.3, 2.4, r / R);
             }
             vec3 col = starfield(sky, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r) * (1.0 + uBeat.x * uBeat.z * 1.1);
-
-            vec4 other = vec4(0.0, 0.0, 0.0, 1.0);
-            if (uTwin.z > 0.0) {
-                other = second(mate, uTwin.z, roll, pitch, tSpeed);
-                col = (col * other.a + other.rgb * (1.0 - uTwin.w)) * smoothstep(R * 0.98, R * 1.02, r);
-            }
 
             // Relativistic Doppler beaming: left side approaches viewer (brighter, hotter)
             float doppler = clamp(1.0 - (p.x / (R * 3.8)) * 0.46, 0.52, 1.55);
@@ -1065,6 +1052,8 @@
 
             // 5. EQUATORIAL ACCRETION DISK (Passes cleanly IN FRONT of the Event Horizon)
             // Flatten Y by pitch to project the 3D equatorial disk plane
+            float edge2 = smoothstep(R * 0.985, R * 1.012, r);
+            p = bigP; R = bigR; r = bigRadius;      // từ đây tính cho hố lớn
             vec2 diskP = vec2(p.x, p.y / pitch);
             float diskR = length(diskP);
             float diskAng = atan(diskP.y, diskP.x);
@@ -1073,13 +1062,14 @@
             // Back half has p.y > 0 (occluded behind event horizon shadow)
             float frontMask = smoothstep(R * 0.10, -R * 0.06, p.y);
             float diskVisible = max(frontMask, shadowCut);
+            if (uTwin.z > 0.0) diskVisible *= mix(1.0, edge2, near2);       // bóng của hố nhỏ che đĩa của hố lớn
 
             // Vertical thickness profile of the luminous equatorial plasma sheet
             float eqThickness = R * (0.075 + 0.065 * smoothstep(R * 1.2, R * 3.8, abs(p.x)));
             float eqSheet = lie * lie * lie * exp(-pow(p.y / eqThickness, 2.0));
 
             // Core glowing plasma density along the tilted disk plane
-            float dTex = diskTexture(diskR, diskAng, R, tSpeed);
+            float dTex = diskTexture(diskR, diskAng, R, tSpeed) * smoothstep(uPair.z, uPair.z * 0.62, diskR);      // hố kia kéo mất phần khí ở ngoài
             float diskCore = (dTex * 1.75 * lie + eqSheet * smoothstep(R * 4.4, R * 1.05, diskR) * 0.42);
 
             // Soft inner cutoff so the front disk wraps cleanly across the face of the black hole
@@ -1095,16 +1085,26 @@
             col *= (1.0 - clamp(eqEnergy * 0.45 * frontMask, 0.0, 0.72));
             col += plasmaPalette(eqEnergy * 0.88 + hotSpine * 0.45, uTheme) * (eqEnergy * 1.28 + hotSpine * 0.85);
 
-            if (uBirth.y > 0.0) col += whirl(diskP, uBirth.z / minDim, R) * diskVisible * mix(1.0, doppler, lie) * uBirth.y;
-
-            col = col * mix(1.0, other.a, uTwin.w) + other.rgb * uTwin.w;       // hố đen thứ hai đang ở phía trước
+            if (uTwin.z > 0.0) {        // đĩa khí của hố nhỏ, nằm cùng mặt phẳng, quay cùng chiều
+                vec2 flat2 = vec2(p2.x, p2.y / pitch);
+                float R2 = uTwin.z, d = length(flat2), front = smoothstep(R2 * 0.10, -R2 * 0.06, p2.y);
+                float gas = diskTexture(d, atan(flat2.y, flat2.x), R2, tSpeed * 1.5) * smoothstep(uPair.w, uPair.w * 0.62, d) * smoothstep(R2 * 0.92, R2 * 1.18, d);
+                gas *= max(front, shadowCut) * clamp(1.0 - p2.x / (R2 * 3.8) * 0.46, 0.52, 1.55) * uTwin.w * (1.75 + uSurge * 0.45);
+                col = col * (1.0 - clamp(gas * 0.45 * front, 0.0, 0.72)) + plasmaPalette(gas * 0.88, uTheme) * gas * 1.28;
+            }
+            if (uBirth.y > 0.0) {
+                vec2 g = rot2d(-roll) * hub;
+                float hole = uTwin.z > 0.0 ? max(R, length(uTwin.xy) * 0.42) : R;       // khí xoáy quanh cả cặp, chừa khoảng trống ở giữa
+                col += whirl(vec2(g.x, g.y / pitch), uBirth.z / minDim, hole) * (uTwin.z > 0.0 ? shadowCut : diskVisible) * mix(1.0, doppler, lie) * uBirth.y;
+            }
 
             // 6. CINEMATIC ANAMORPHIC BLOOM & CONSUMPTION ENERGY FLARE
             float horizStreak = lie * lie * lie * exp(-abs(p.y) / (R * 0.14)) * exp(-abs(p.x) / (R * 3.2)) * (0.16 + uSurge * 0.12 + uFlare * 0.35);
             float radialBloom = exp(-r / (R * 1.95)) * (0.14 + uSurge * 0.09 + uFlare * 0.32) * smoothstep(R * 0.85, R * 1.4, r);
+            if (uTwin.z > 0.0) { horizStreak *= shadowCut; radialBloom *= shadowCut; }      // lòng hai hố đen phải đen hẳn
             col += plasmaPalette(0.68, uTheme) * (horizStreak + radialBloom);
 
-            col += plasmaPalette(0.55, uTheme) * glint * 2.6;
+            col += plasmaPalette(0.55, uTheme) * glint * 2.6 * (uTwin.z > 0.0 ? shadowCut : 1.0);
 
             // Subtle ACES-style filmic tone mapping for crisp highlights without clipping
             col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
