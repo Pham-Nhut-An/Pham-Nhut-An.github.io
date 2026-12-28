@@ -172,7 +172,7 @@ const Dive = (() => {
     const speed = r => Math.min(0.94, Math.sqrt(1 / r)) * smooth(FADE[0], 4.4, t);
     const lens = () => mix(1, 0.62, smooth(FADE[0], 5.5, t));
 
-    const can = () => !Nova.active && !Run.active && !Solar.on && !Solar.moving && !Ship.on && !Globe.on && remainingPlanets > 0 && t < 0;
+    const can = () => !Nova.active && !Twin.active && !Run.active && !Solar.on && !Solar.moving && !Ship.on && !Globe.on && remainingPlanets > 0 && t < 0;
     function start() {
         if (!can()) return;
         openPanel('home');
@@ -257,7 +257,7 @@ const Dive = (() => {
         pace += (owed - pace) * 0.06;
         owed = 0;
         if (t < 0) return false;
-        if (pace > 0.045 && dots > 1 && t < TUBE[1]) { dots = Math.max(1, dots - 0.25); pace = 0.02; resizeCanvases(); }      // máy vẽ không kịp thì bớt nét một nấc
+        if (pace > (touchScreen.matches ? 0.045 : 0.0235) && dots > 0.8 && t < TUBE[1]) { dots = Math.max(0.8, Math.min(dots, glDpr) - 0.25); pace = 0.012; resizeCanvases(); }      // máy vẽ không kịp thì bớt nét một nấc
         draw();
         fxCtx.clearRect(0, 0, width, height);
         caption(fxCtx);

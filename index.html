@@ -40,20 +40,21 @@
     <script defer src="js/music/pomodoro.js?v=3"></script>
     <script defer src="js/music/links.js?v=6"></script>
     <script defer src="js/music/beat.js?v=5"></script>
-    <script defer src="js/music/keys.js?v=5"></script>
+    <script defer src="js/music/keys.js?v=6"></script>
     <script defer src="js/gear/gear.js?v=1"></script>
     <script defer src="js/music/music.js?v=10"></script>
-    <script defer src="js/music/sfx.js?v=10"></script>
-    <script defer src="js/space/nova.js?v=6"></script>
-    <script defer src="js/space/comet.js?v=5"></script>
+    <script defer src="js/music/sfx.js?v=11"></script>
+    <script defer src="js/space/nova.js?v=7"></script>
+    <script defer src="js/space/comet.js?v=6"></script>
     <script defer src="js/space/exo.js?v=1"></script>
-    <script defer src="js/space/solar.js?v=8"></script>
+    <script defer src="js/space/solar.js?v=9"></script>
     <script defer src="js/space/globe.js?v=8"></script>
     <script defer src="js/space/run.js?v=1"></script>
-    <script defer src="js/space/ship.js?v=4"></script>
+    <script defer src="js/space/ship.js?v=5"></script>
     <script defer src="js/space/hand.js?v=2"></script>
-    <script defer src="js/space/dive.js?v=1"></script>
-    <script defer src="js/main.js?v=25"></script>
+    <script defer src="js/space/dive.js?v=2"></script>
+    <script defer src="js/space/twin.js?v=1"></script>
+    <script defer src="js/main.js?v=26"></script>
 
     <style>
         :root {
@@ -499,6 +500,7 @@
 
             <div id="scene-keys" class="flex flex-wrap items-center justify-center gap-2">
                 <button id="dive-btn" data-act="Dive.start" hidden data-en="Fall into the black hole" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Rơi vào hố đen</button>
+                <button id="twin-btn" data-act="Twin.start" hidden data-en="Two black holes" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hai hố đen</button>
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
                 <button id="sats-btn" data-act="Globe.toggleSats" hidden aria-pressed="true" data-en="Satellites" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Vệ tinh</button>
@@ -745,6 +747,8 @@
         uniform float uFlare;  // 0.0 -> 1.0 Planet consumption energy flare
         uniform float uTheme;  // 0.0 = Gargantua Amber, 1.0 = Singularity Cyan
         uniform vec3 uWave;    // Sóng hấp dẫn sau vụ nổ (nova.js): bán kính, biên độ, bước sóng; tính theo cạnh ngắn màn hình
+        uniform vec4 uTwin;    // Hố đen thứ hai (twin.js): lệch ngang, lệch dọc, bán kính (tính theo cạnh ngắn), 1 = ở phía trước
+        uniform vec4 uSpiral;  // Sóng xoắn ốc của hai hố đen: độ méo, góc quay, độ xoắn, mép trong
         uniform vec4 uBirth;   // Lúc hố đen sinh lại (nova.js): độ nghiêng của đĩa, độ sáng, bán kính và góc quay của xoáy khí. Bình thường là 1, 0, 1, 0
 
         uniform vec4 uBeat;    // Nhảy theo nhạc (beat.js): bật hay tắt, tiếng trầm, tiếng cao, quãng quay thêm của đĩa
@@ -936,6 +940,22 @@
             return col;
         }
 
+        // Hố đen thứ hai: đĩa khí nhỏ, vành sáng. a là phần sáng còn lọt qua (0 trong lòng hố đen)
+        vec4 second(vec2 q, float R, float roll, float pitch, float tSpeed) {
+            float r = length(q);
+            if (r > R * 4.6) return vec4(0.0, 0.0, 0.0, 1.0);
+            q = rot2d(-roll - 0.5) * q;
+            float shadow = smoothstep(R * 0.985, R * 1.02, r), front = smoothstep(R * 0.10, -R * 0.06, q.y);
+            vec2 flat_ = vec2(q.x, q.y / (pitch * 1.25));
+            float d = length(flat_), doppler = clamp(1.0 - q.x / (R * 3.8) * 0.46, 0.52, 1.55);
+            float gas = diskTexture(d, atan(flat_.y, flat_.x), R, tSpeed * 1.7) * smoothstep(R * 0.92, R * 1.18, d) * smoothstep(R * 4.4, R * 2.6, d) * max(front, shadow) * doppler * 1.7;
+            float arch = exp(-pow((r - R * 1.13) / (R * 0.24), 2.0)) * mix(0.75, 1.15, step(0.0, q.y)) * doppler;
+            float ring = exp(-pow((r - R * 1.02) / (R * 0.035), 2.0)) * 1.5;
+            vec3 col = (plasmaPalette(arch * 0.8, uTheme) * arch + plasmaPalette(1.1, uTheme) * ring) * shadow;
+            col = col * (1.0 - clamp(gas * 0.45 * front, 0.0, 0.7)) + plasmaPalette(gas * 0.88, uTheme) * gas * 1.25 + plasmaPalette(0.6, uTheme) * exp(-r / (R * 1.5)) * 0.16 * shadow;
+            return vec4(col, shadow * (1.0 - clamp(gas * 0.5 * front, 0.0, 0.7)));
+        }
+
         void main() {
             float minDim = min(uResolution.x, uResolution.y);
             // Sub-pixel 1:1 synchronized center & Event Horizon radius with 2D FX Canvas
@@ -949,6 +969,17 @@
                 float crest = (q > 0.0 ? exp(-q * q * 5.0) : exp(q * 0.8)) * uWave.y / (1.0 + d * 1.2) * smoothstep(0.06, 0.32, d);     // chừa tâm ra để hố đen không bị méo
                 uv += uv / max(d, 0.001) * sin(q * 6.2832) * crest;
                 glint = max(0.0, cos(q * 6.2832)) * crest;
+            }
+
+            if (uSpiral.x > 0.0) {
+                float d = length(uv), k = sin(2.0 * atan(uv.y, uv.x) + d * uSpiral.z - uSpiral.y) / (0.45 + d) * smoothstep(0.1, 0.45, d) * smoothstep(uSpiral.w, uSpiral.w + 0.3, d);
+                uv += uv / max(d, 0.001) * k * uSpiral.x;
+                glint += max(0.0, k) * uSpiral.x * 0.9;
+            }
+            vec2 mate = uv - uTwin.xy;      // tính từ tâm hố đen thứ hai
+            if (uTwin.z > 0.0) {            // nó bẻ cong ánh sáng của mọi thứ phía sau
+                float m = length(mate);
+                uv -= mate * uTwin.z * uTwin.z * 0.9 / (m * m + uTwin.z * uTwin.z * 0.25) * mix(0.35, 1.0, uTwin.w) * smoothstep(uTwin.z * 6.0, uTwin.z * 2.0, m);
             }
 
             // Roll coordinates by uTilt + subtle mouse X parallax
@@ -981,6 +1012,12 @@
                 glint += swell * 0.018 * smoothstep(1.3, 2.4, r / R);
             }
             vec3 col = starfield(sky, r, R, uTime) * smoothstep(R * 0.98, R * 1.15, r) * (1.0 + uBeat.x * uBeat.z * 1.1);
+
+            vec4 other = vec4(0.0, 0.0, 0.0, 1.0);
+            if (uTwin.z > 0.0) {
+                other = second(mate, uTwin.z, roll, pitch, tSpeed);
+                col = (col * other.a + other.rgb * (1.0 - uTwin.w)) * smoothstep(R * 0.98, R * 1.02, r);
+            }
 
             // Relativistic Doppler beaming: left side approaches viewer (brighter, hotter)
             float doppler = clamp(1.0 - (p.x / (R * 3.8)) * 0.46, 0.52, 1.55);
@@ -1058,6 +1095,8 @@
             col += plasmaPalette(eqEnergy * 0.88 + hotSpine * 0.45, uTheme) * (eqEnergy * 1.28 + hotSpine * 0.85);
 
             if (uBirth.y > 0.0) col += whirl(diskP, uBirth.z / minDim, R) * diskVisible * mix(1.0, doppler, lie) * uBirth.y;
+
+            col = col * mix(1.0, other.a, uTwin.w) + other.rgb * uTwin.w;       // hố đen thứ hai đang ở phía trước
 
             // 6. CINEMATIC ANAMORPHIC BLOOM & CONSUMPTION ENERGY FLARE
             float horizStreak = lie * lie * lie * exp(-abs(p.y) / (R * 0.14)) * exp(-abs(p.x) / (R * 3.2)) * (0.16 + uSurge * 0.12 + uFlare * 0.35);

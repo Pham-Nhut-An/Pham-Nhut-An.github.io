@@ -46,7 +46,7 @@ const Comet = (() => {
     function step(dt) {
         spin += dt;
         if (!c) {
-            if (!Nova.active && !Dive.active && !Solar.on && !Solar.moving && free().length && remainingPlanets > 0 && (wait -= dt) <= 0) launch();
+            if (!Nova.active && !Dive.active && !Twin.active && !Solar.on && !Solar.moving && free().length && remainingPlanets > 0 && (wait -= dt) <= 0) launch();
             return;
         }
         if (Solar.on) { leave(); return; }         // Hệ Mặt Trời thật thì không có trò chụp sao chổi

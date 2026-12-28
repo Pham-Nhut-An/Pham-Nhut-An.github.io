@@ -213,6 +213,8 @@ function initWebGL() {
             uFlare: gl.getUniformLocation(glProgram, 'uFlare'),
             uTheme: gl.getUniformLocation(glProgram, 'uTheme'),
             uBirth: gl.getUniformLocation(glProgram, 'uBirth'),
+            uTwin: gl.getUniformLocation(glProgram, 'uTwin'),
+            uSpiral: gl.getUniformLocation(glProgram, 'uSpiral'),
             uWave: gl.getUniformLocation(glProgram, 'uWave'),
             uSun: gl.getUniformLocation(glProgram, 'uSun')
         };
@@ -732,6 +734,8 @@ function updatePlanetHUD(animatePulse = true) {
     const touch = window.matchMedia('(pointer: coarse)').matches;
     if (Nova.active) {
         hintEl.textContent = Nova.hint();
+    } else if (Twin.active) {
+        hintEl.textContent = Twin.hint();
     } else if (Comet.hint()) {
         hintEl.textContent = Comet.hint();
     } else if (Solar.on) {
@@ -892,6 +896,7 @@ function handlePointerMove(clientX, clientY) {
 
 function handlePointerDown(clientX, clientY) {
     if (Dive.active) { Dive.skip(); return; }
+    if (Twin.busy) return;
     if (Ship.on) { Ship.press(clientX, clientY); return; }
     if (Solar.moving) return;      // đang chuyển cảnh
     if (Globe.on) { Globe.press(clientX, clientY); return; }
@@ -1224,8 +1229,9 @@ function animate(now = 0) {
     Comet.step(dt);
     Ship.step(dt);
     Dive.step(dt);
+    Twin.step(dt);
     if (Nova.hint() + Comet.hint() !== saying) updatePlanetHUD(false);
-    const charge = Nova.state() || Solar.shape() || Dive.shape();
+    const charge = Nova.state() || Solar.shape() || Dive.shape() || Twin.shape();
     Beat.step(dt, !!charge);
 
     // Smooth transitions for camera parallax, tilt, theme, surge & flare
@@ -1234,7 +1240,7 @@ function animate(now = 0) {
     currentTilt += (targetTilt - currentTilt) * 0.08;
     currentTheme += (currentThemeTarget - currentTheme) * 0.07;
 
-    const surgeTarget = (mouse.down && !draggedPlanet && !Nova.active) ? 1.0 : 0.0;
+    const surgeTarget = (mouse.down && !draggedPlanet && !Nova.active && !Twin.busy) ? 1.0 : 0.0;
     surge += (surgeTarget - surge) * 0.08;
     flare *= 0.94;
     if (surgeTarget && (pullSound -= dt) <= 0) { pullSound = 1.1; Sfx.play('pull', { level: 0.4 + surge * 0.6 }); }
@@ -1243,8 +1249,9 @@ function animate(now = 0) {
     // Synchronized Black Hole Geometry (1:1 shared between WebGL & 2D Canvas)
     const minDim = Math.min(width, height);
     const shake = charge ? charge.shake : reduceShake.matches ? 0 : surge * surge * 1.6;
-    const cx = width * 0.5 - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
-    const cy = height * 0.45 - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
+    const [leanX, leanY] = Twin.lean();
+    const cx = width * 0.5 + leanX - mouse.x * 20.0 + (Math.random() - 0.5) * shake;
+    const cy = height * 0.45 + leanY - mouse.y * 14.0 + (Math.random() - 0.5) * shake;
     const orbitR = Math.max(54.0, minDim * 0.145) * (1.0 - surge * 0.03);   // cỡ bình thường, quỹ đạo tính theo cỡ này
     const real = Solar.view;     // 0 = cảnh hố đen, 1 = Hệ Mặt Trời thật: nhìn từ cao hơn, không phối cảnh để kích thước đúng tỉ lệ
     const R = orbitR * (charge ? charge.scale : 1) * (1 + (Solar.SUN - 1) * real) * (1 + Beat.bass * (reduceShake.matches ? 0 : 0.045));     // có nhạc thì đập nhẹ theo tiếng trầm
@@ -1265,7 +1272,7 @@ function animate(now = 0) {
     // LAYER 1: RENDER WEBGL GARGANTUA SHADER
     // ------------------------------------------------------------------
     // Hố đen là phần nặng nhất. Trên điện thoại nó vẽ lại cách khung, các hành tinh vẫn đủ 60 hình mỗi giây
-    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : charge || (Globe.k && !Globe.full) || Globe.moving ? 1 : 2;
+    const rest = !touchScreen.matches ? 1 : Hand.lean ? (charge ? 2 : 3) : (charge && !Twin.active) || (Globe.k && !Globe.full) || Globe.moving ? 1 : 2;
     if (webglReady && gl && ++holeAge < rest) {
         fxCtx.clearRect(0, 0, width, height);
     } else if (webglReady && gl) {
@@ -1282,6 +1289,7 @@ function animate(now = 0) {
         gl.uniform1f(uniforms.uFlare, charge ? Math.max(flare, charge.flare) : flare);
         gl.uniform1f(uniforms.uTheme, currentTheme);
         gl.uniform3f(uniforms.uWave, ...Nova.wave());
+        Twin.shade(uniforms);
         gl.uniform3f(uniforms.uSun, Solar.on ? 1 - 0.4 * Globe.k : 0, charge ? charge.sun : 1, planetPitch);
         const birth = charge ? charge.birth : [1, 0, 1, 0];
         gl.uniform4f(uniforms.uBirth, birth[0], birth[1], birth[2] * orbitR * glDpr, birth[3]);
@@ -1612,6 +1620,7 @@ function animate(now = 0) {
     Nova.drawOver(fxCtx, cx, cy);
     Solar.drawSwap(fxCtx, cx, cy);
     Dive.over(fxCtx, dt);
+    Twin.draw(fxCtx);
 }
 
 // Start cleanly after window load
@@ -1625,6 +1634,7 @@ const ACTIONS = {
     toggleLanguage: () => toggleLanguage(),
     'Sfx.toggle': () => Sfx.toggle(),
     'Dive.start': () => Dive.start(),
+    'Twin.start': () => Twin.start(),
     'Solar.toggle': () => Solar.toggle(),
     'Solar.mode': name => Solar.setMode(name),
     'Globe.near': () => Globe.scale(2),
