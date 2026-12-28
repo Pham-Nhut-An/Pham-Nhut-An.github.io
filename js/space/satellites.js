@@ -262,5 +262,5 @@ const Satellites = (() => {
         return best;
     };
 
-    return { LIST, locate, sighting, speed, lit, step, draw, model, at, get count() { return count; }, get dots() { return width < 640 ? Math.ceil(star.length / 2) : star.length; }, get age() { return age; }, get shown() { return shown; }, set shown(v) { shown = v; }, get spots() { return spots; }, grown: s => grow[s.id] || 0 };
+    return { box, tube, BUILD, forget: (...ids) => ids.forEach(id => delete built[id]), LIST, locate, sighting, speed, lit, step, draw, model, at, get count() { return count; }, get dots() { return width < 640 ? Math.ceil(star.length / 2) : star.length; }, get age() { return age; }, get shown() { return shown; }, set shown(v) { shown = v; }, get spots() { return spots; }, grown: s => grow[s.id] || 0 };
 })();

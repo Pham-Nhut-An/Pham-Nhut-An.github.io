@@ -155,6 +155,12 @@ const Sfx = (() => {
             hiss(t, 1.6, 0.9 * v, 1400, 60, { type: 'lowpass', attack: 0.01, x, bus: blast });
             [98, 147, 233].forEach((f, i) => tone(t + 0.04, 4.2 - i * 0.8, 0.2 * v, f, f * 0.985, { attack: 0.02, x }));
         },
+        tick(t, x, v) { tone(t, 0.09, 0.35 * v, 880, 860, { x }); },          // đếm ngược
+        liftoff(t, x, v) {      // tên lửa thật: động cơ gầm rồi xa dần
+            hiss(t, 13, 1.5 * v, 420, 70, { type: 'lowpass', attack: 1.1, x, bus: blast });
+            hiss(t + 0.1, 8, 0.7 * v, 1500, 240, { q: 0.7, attack: 0.7, x });
+            tone(t, 10, 0.8 * v, 52, 30, { wave: 'sawtooth', attack: 0.9, x, bus: blast });
+        },
         launch(t, x, v) {       // nổ máy tàu
             hiss(t, 1.1, 0.5 * v, 260, 2600, { q: 0.8, attack: 0.25, x });
             tone(t, 0.9, 0.35 * v, 70, 190, { wave: 'sawtooth', attack: 0.2, x });

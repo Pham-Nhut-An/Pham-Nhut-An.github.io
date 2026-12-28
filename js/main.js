@@ -1640,6 +1640,7 @@ const ACTIONS = {
     'Globe.near': () => Globe.scale(2),
     'Globe.back': () => Globe.back(),
     'Globe.toggleSats': () => Globe.toggleSats(),
+    'Globe.toPad': () => Globe.toPad(),
     'Ship.leave': () => Ship.leave(),
     'Hand.toggle': () => Hand.toggle(),
     'Hand.start': () => Hand.start(),

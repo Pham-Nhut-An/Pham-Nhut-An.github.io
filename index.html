@@ -43,18 +43,18 @@
     <script defer src="js/music/keys.js?v=6"></script>
     <script defer src="js/gear/gear.js?v=1"></script>
     <script defer src="js/music/music.js?v=10"></script>
-    <script defer src="js/music/sfx.js?v=11"></script>
+    <script defer src="js/music/sfx.js?v=12"></script>
     <script defer src="js/space/nova.js?v=7"></script>
     <script defer src="js/space/comet.js?v=6"></script>
     <script defer src="js/space/exo.js?v=1"></script>
     <script defer src="js/space/solar.js?v=9"></script>
-    <script defer src="js/space/globe.js?v=8"></script>
+    <script defer src="js/space/globe.js?v=9"></script>
     <script defer src="js/space/run.js?v=1"></script>
     <script defer src="js/space/ship.js?v=5"></script>
     <script defer src="js/space/hand.js?v=2"></script>
     <script defer src="js/space/dive.js?v=2"></script>
     <script defer src="js/space/twin.js?v=1"></script>
-    <script defer src="js/main.js?v=26"></script>
+    <script defer src="js/main.js?v=27"></script>
 
     <style>
         :root {
@@ -232,7 +232,7 @@
         .beat-keys button:hover { background: rgba(255, 255, 255, 0.15); } .beat-keys button[aria-pressed="true"] { background: var(--accent-primary); color: #020617; font-weight: 600; }
         #keys-row { display: grid; gap: 0.3rem; }
         #sats-btn[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); }
-        @media (max-width: 430px) { footer button[data-act^="Globe."], footer button[data-act^="Solar."] { padding-left: 0.5rem; padding-right: 0.5rem; margin: 0 -0.12rem; font-size: 0.68rem; } }
+        @media (max-width: 430px) { footer button[data-act^="Globe."], footer button[data-act^="Solar."] { padding-left: 0.5rem; padding-right: 0.5rem; margin: 0 -0.12rem; font-size: 0.68rem; } footer button[data-act="Globe.near"] { display: none; } }
         .app-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.7rem; font-size: 0.7rem; }
         .app-row a, .app-row label { cursor: pointer; padding: 0.35rem 0.65rem; border-radius: 99px; color: #e2e8f0; background: rgba(255, 255, 255, 0.07); white-space: nowrap; } .app-row a:hover, .app-row label:hover { background: rgba(255, 255, 255, 0.15); }
         .link-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; font-size: 0.75rem; color: #cbd5e1; }
@@ -504,6 +504,7 @@
                 <button data-act="Solar.mode:today" hidden data-en="Today" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Hôm nay</button>
                 <button data-act="Solar.mode:run" hidden data-en="Days pass" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Ngày trôi</button>
                 <button id="sats-btn" data-act="Globe.toggleSats" hidden aria-pressed="true" data-en="Satellites" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Vệ tinh</button>
+                <button id="pad-btn" data-act="Globe.toPad" hidden data-en="Rocket" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Tên lửa</button>
                 <button data-act="Globe.near" hidden data-en="Closer" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Lại gần</button>
                 <button data-act="Globe.back" hidden data-en="Zoom out" class="pointer-events-auto px-3 py-2 rounded-full text-xs font-mono font-semibold glass-pill text-slate-200 hover:opacity-90 transition cursor-pointer">Thu nhỏ</button>
             </div>
