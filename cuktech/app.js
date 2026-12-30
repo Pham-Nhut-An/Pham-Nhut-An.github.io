@@ -150,7 +150,33 @@ async function flip(i) {
     put(16, 'u8', p.on ? mask & ~(1 << i) : mask | (1 << i), 'port' + i);
 }
 
+// ---------- Các thẻ ----------
+const TABS = ['ports', 'chart', 'modes', 'set', 'protos'];
+function openTab(name) {
+    for (const t of TABS) { const on = t === name; $('p-' + t).hidden = !on; $('t-' + t).setAttribute('aria-selected', on); $('t-' + t).tabIndex = on ? 0 : -1; }
+    draw();
+}
+TABS.forEach((t, i) => {
+    $('t-' + t).onclick = () => openTab(t);
+    $('t-' + t).onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); const n = TABS[(i + d + TABS.length) % TABS.length]; openTab(n); $('t-' + n).focus(); } };
+});
+$('openLog').onclick = () => $('logBox').showModal();
+
 // ---------- Vẽ ----------
+// Dây cáp đi từ bốn cổng ra hai mép trang. Mỗi dây ba lớp: viền, vỏ, xung điện.
+const wire = cls => PORTS.map(() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', cls); return p; });
+const edges = wire('cable-edge'), sheaths = wire('sheath'), pulses = wire('pulse');
+PORTS.forEach((_, i) => { pulses[i].setAttribute('pathLength', 240); $('wires').append(edges[i], sheaths[i], pulses[i]); });
+function lay() {
+    const H = document.body.clientHeight, o = document.body.getBoundingClientRect(), W = o.width;
+    jacks.forEach((j, i) => {
+        const r = j.querySelector('i').getBoundingClientRect(), x = r.left + r.width / 2 - o.left, y = r.bottom - o.top - 3;
+        // Hai dây trái ra mép trái, hai dây phải luồn sau bảng ra mép phải; dây ngoài nằm trên, dây trong võng xuống dưới, không chạm chân trang
+        const out = i < 2 ? -30 : W + 30, side = Math.sign(out - x), low = Math.min(H - 72, y + [66, 104, 104, 66][i]), sag = [34, 46, 46, 34][i];
+        const d = `M${x} ${y}V${y + 12}C${x} ${low - 6} ${x + side * sag} ${low} ${x + side * (sag + 60)} ${low}S${out - side * (Math.abs(out - x) * 0.3)} ${low - [30, 12, 26, 44][i]} ${out} ${low - [18, 0, 8, 26][i]}`;
+        for (const l of [edges, sheaths, pulses]) l[i].setAttribute('d', d);
+    });
+}
 const jacks = PORTS.map((n, i) => { const d = el('div', i === 3 ? 'usba' : ''); d.append(el('i'), el('span', '', n)); $('jacks').append(d); return d; });
 const rows = PORTS.map((n, i) => {
     const r = { box: el('div', 'port'), w: el('div', 'w'), d: el('div', 'd'), t: el('select'), s: el('button', 'sw') };
@@ -159,7 +185,7 @@ const rows = PORTS.map((n, i) => {
     r.box.append(el('b', '', n), r.w, r.t, r.s, r.d); $('ports').append(r.box);
     return r;
 });
-const modeKeys = MODES.map(([v]) => { const b = el('button'); b.onclick = () => props.get(5) !== v && put(5, 'u8', v); $('modes').append(b); return b; });
+const modeKeys = MODES.map(([v]) => { const b = el('button'); b.append(el('span'), el('small')); b.onclick = () => props.get(5) !== v && put(5, 'u8', v); $('modes').append(b); return b; });
 const protoKeys = PORTS.map((n, i) => {
     const line = el('div', 'protos'), set = el('div', 'row'); line.append(el('b', '', n), set); $('protos').append(line);
     return Object.keys(PROTO_BITS[i]).map(name => { const b = el('button', '', name); b.onclick = () => { const m = props.get(21); if (m !== undefined) put(21, 'u32', protoMask(m, i, name, !(m >>> PROTO_BITS[i][name] & 1))); }; set.append(b); return [b, PROTO_BITS[i][name]]; });
@@ -197,12 +223,13 @@ function screen() {
     $('total').replaceChildren(live ? num(w) : '–'); if (live) $('total').append(el('small', '', 'W'));
     const m = MODES.find(x => x[0] === props.get(5));
     $('screenMode').textContent = live && m ? T(m[1], m[2]) : '';
-    $('energy').textContent = live ? T('Đã cấp ', 'Delivered ') + num(wh, wh < 10 ? 2 : 1) + ' Wh' : '';
+    $('energy').textContent = live ? T('Đã cấp ', 'Delivered ') + num(wh, wh < 10 ? 2 : 1) + ' Wh' : T('Chưa nối', 'Not connected');
+    PORTS.forEach((_, i) => { const p = live ? port(i, props).watt : 0; pulses[i].classList.toggle('live', p > 0); pulses[i].style.setProperty('--s', (p > 60 ? 0.45 : p > 25 ? 0.7 : p > 8 ? 1.1 : 1.9) + 's'); });
     document.querySelector('.brick').style.setProperty('--load', Math.min(1, w / 120));
 }
 function paint() {
     const on = stage === 'ready', trying = want && !on, can = !!navigator.bluetooth;
-    document.body.classList.toggle('idle', !on);
+    document.body.classList.toggle('idle', !on); document.body.classList.toggle('on', on);
     $('state').className = 'pill ' + (on && !demoOn ? 'on' : trying ? 'busy' : '');
     $('stateText').textContent = demoOn ? T('Số liệu giả', 'Sample data') : on ? T('Đã nối', 'Connected') : trying ? ({ login: T('Đang xác nhận', 'Signing in'), proof: T('Đang xác nhận', 'Signing in'), read: T('Đang đọc', 'Reading') }[stage] || T('Đang nối', 'Connecting')) : T('Chưa nối', 'Not connected');
     $('unsupported').hidden = can || demoOn;
@@ -211,7 +238,7 @@ function paint() {
     const c = $('connect'); c.hidden = (!key || !can) && !want && !demoOn; c.textContent = on || trying ? (demoOn ? T('Thôi xem thử', 'Leave sample') : T('Ngắt kết nối', 'Disconnect')) : T('Nối', 'Connect'); c.classList.toggle('primary', !on && !trying);
     $('any').hidden = !key || !can || want || demoOn; $('forget').hidden = !key || on; $('demo').hidden = want || demoOn;
     $('token').setAttribute('placeholder', T('24 ký tự 0-9 a-f', '24 characters 0-9 a-f')); $('token').setAttribute('aria-label', T('Mã của củ sạc', 'Charger token'));
-    document.querySelectorAll('.live').forEach(x => { x.hidden = !on; }); $('chart').hidden = !on; $('logBox').hidden = !lines.length;
+    document.querySelectorAll('.live').forEach(x => { x.hidden = !on; }); $('openLog').hidden = !lines.length;
 
     PORTS.forEach((n, i) => {
         const p = port(i, props), r = rows[i], wait = busy.has('port' + i);
@@ -224,9 +251,7 @@ function paint() {
         if (p.timer && !WAITS.includes(p.timer)) opts.push([p.timer, T('Còn ', '') + span(p.timer) + T('', ' left')]);
         options(r.t, opts, p.timer); r.t.disabled = !props.has(9 + i) || busy.has(9 + i); r.t.setAttribute('aria-label', T('Hẹn giờ tắt cổng ', 'Turn-off timer for port ') + n);
     });
-    MODES.forEach((m, i) => { modeKeys[i].textContent = T(m[1], m[2]); modeKeys[i].setAttribute('aria-pressed', props.get(5) === m[0]); modeKeys[i].disabled = busy.has(5); });
-    const m = MODES.find(x => x[0] === props.get(5));
-    $('modeNote').textContent = (m ? T(m[3], m[4]) + ' ' : '') + T('Đổi chế độ thì các cổng có thể ngắt một nhịp rồi sạc lại.', 'Ports may drop for a moment when you switch.');
+    MODES.forEach((m, i) => { modeKeys[i].firstChild.textContent = T(m[1], m[2]); modeKeys[i].lastChild.textContent = T(m[3], m[4]); modeKeys[i].setAttribute('aria-pressed', props.get(5) === m[0]); modeKeys[i].disabled = busy.has(5); });
     SETTINGS.forEach(f => f());
     const mask = props.get(21);
     protoKeys.flat().forEach(([b, bit]) => { b.setAttribute('aria-pressed', mask !== undefined && !!(mask >>> bit & 1)); b.disabled = mask === undefined || busy.has(21); });
@@ -243,16 +268,16 @@ function draw() {
     const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
     const L = 34, B = H - 20, now = hist[hist.length - 1][0], peak = Math.max(...hist.map(p => p[1])), top = [10, 20, 40, 60, 80, 120, 160].find(v => v >= peak) || 160;
     const long = Math.min(6e5, Math.max(6e4, now - hist[0][0])), x = t => L + (W - L - 6) * (1 - (now - t) / long), y = w => B - (B - 8) * w / top;
-    g.font = '11px "JetBrains Mono",monospace'; g.fillStyle = '#9aa5b8'; g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1; g.textAlign = 'right';
+    g.font = '12px "JetBrains Mono",monospace'; g.fillStyle = '#4d5a69'; g.strokeStyle = 'rgba(21,32,48,.12)'; g.lineWidth = 1; g.textAlign = 'right';
     for (const v of [0, top / 2, top]) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W, y(v)); g.stroke(); g.fillText(v, L - 8, y(v) + 4); }
     g.textAlign = 'left'; g.fillText('−' + (long < 12e4 ? Math.round(long / 1000) + T(' giây', ' s') : Math.round(long / 6e4) + T(' phút', ' min')), L, H - 3); g.textAlign = 'right'; g.fillText(T('bây giờ', 'now'), W - 2, H - 3);
-    g.beginPath(); hist.forEach((p, i) => (i ? g.lineTo(x(p[0]), y(p[1])) : g.moveTo(x(p[0]), y(p[1])))); g.strokeStyle = '#ff9d3b'; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
-    g.lineTo(x(now), B); g.lineTo(x(hist[0][0]), B); g.fillStyle = 'rgba(255,157,59,.14)'; g.fill();
+    g.beginPath(); hist.forEach((p, i) => (i ? g.lineTo(x(p[0]), y(p[1])) : g.moveTo(x(p[0]), y(p[1])))); g.strokeStyle = '#d9640a'; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+    g.lineTo(x(now), B); g.lineTo(x(hist[0][0]), B); g.fillStyle = 'rgba(255,143,43,.2)'; g.fill();
     const at = hover === null ? null : hist.reduce((a, p) => Math.abs(x(p[0]) - hover) < Math.abs(x(a[0]) - hover) ? p : a);
     $('tip').hidden = !at;
     if (at) {
-        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x(at[0]), 8); g.lineTo(x(at[0]), B); g.stroke();
-        g.fillStyle = '#04050a'; g.beginPath(); g.arc(x(at[0]), y(at[1]), 6, 0, 7); g.fill(); g.fillStyle = '#ff9d3b'; g.beginPath(); g.arc(x(at[0]), y(at[1]), 4, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(21,32,48,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x(at[0]), 8); g.lineTo(x(at[0]), B); g.stroke();
+        g.fillStyle = '#f8fafc'; g.beginPath(); g.arc(x(at[0]), y(at[1]), 6, 0, 7); g.fill(); g.fillStyle = '#d9640a'; g.beginPath(); g.arc(x(at[0]), y(at[1]), 4, 0, 7); g.fill();
         $('tip').textContent = num(at[1]) + ' W · ' + new Date(at[0]).toLocaleTimeString('vi-VN'); $('tip').style.left = Math.min(W - 74, Math.max(74, x(at[0]))) + 'px';
     }
     $('peak').textContent = T('cao nhất ', 'peak ') + num(peak) + ' W';
@@ -262,6 +287,7 @@ $('graph').onpointermove = $('graph').onpointerdown = e => { hover = e.offsetX; 
 $('graph').onpointerleave = $('graph').onblur = () => { hover = null; draw(); };
 $('graph').onkeydown = e => { const k = { ArrowLeft: -12, ArrowRight: 12 }[e.key]; if (k) { e.preventDefault(); hover = Math.max(34, Math.min($('graph').clientWidth, (hover ?? $('graph').clientWidth) + k)); draw(); } };
 addEventListener('resize', draw);
+new ResizeObserver(lay).observe(document.body); new ResizeObserver(lay).observe($('jacks'));
 
 // ---------- Xem thử: một củ sạc giả trong trang, không dùng Bluetooth ----------
 class Fake {
@@ -279,7 +305,7 @@ class Fake {
     }
     async set(p, _, v) { await sleep(350); this.v.set(p, v); take(await this.get()); }
 }
-$('demo').onclick = async () => { reset(); demoOn = true; sac = new Fake(); stage = 'ready'; say(() => T('Đây là số liệu giả để xem giao diện, không phải củ sạc thật.', 'These are made-up numbers to show the interface, not a real charger.'), 'warn'); take(await sac.get()); };
+$('demo').onclick = async () => { reset(); demoOn = true; sac = new Fake(); stage = 'ready'; say(() => T('Số liệu giả để xem giao diện.', 'Made-up numbers to show the interface.'), 'warn'); take(await sac.get()); };
 
 $('connect').onclick = () => (want || demoOn ? stop() : pick(false));
 $('any').onclick = () => pick(true);
@@ -288,5 +314,5 @@ function refreshDynamicText() { document.title = T('Điều khiển sạc CUKTEC
 addEventListener('pagehide', () => { if (sac) sac.close(); });
 addEventListener('pageshow', e => { if (e.persisted) { want = false; sac = null; stage = ''; demoOn = false; paint(); } });
 
-applyLanguage(); refreshDynamicText();
+applyLanguage(); openTab('ports'); refreshDynamicText();
 store('readonly', s => s.get('token')).then(k => { if (k && !key) { key = k; paint(); } }).catch(() => {});
