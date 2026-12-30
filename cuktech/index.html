@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<!-- © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ -->
+<meta charset="UTF-8">
+<!-- Trang không gửi gì lên mạng: chỉ nói chuyện với củ sạc qua Bluetooth. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="author" content="Phạm Nhựt An">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Điều khiển sạc CUKTECH 10 Ultra</title>
+<meta name="description" content="Xem công suất từng cổng, bật tắt cổng, hẹn giờ và đổi chế độ củ sạc CUKTECH 10 Ultra qua Bluetooth, ngay trong trình duyệt.">
+<link rel="canonical" href="https://jardani-pham.work/cuktech/">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
+<meta name="theme-color" content="#04050a">
+<meta property="og:title" content="Điều khiển sạc CUKTECH 10 Ultra">
+<meta property="og:description" content="Xem công suất từng cổng, bật tắt cổng, hẹn giờ và đổi chế độ sạc qua Bluetooth, ngay trong trình duyệt.">
+<meta property="og:image" content="https://jardani-pham.work/img/og-ho-den.jpg">
+<link rel="stylesheet" href="../css/fonts.css?v=1">
+<style>
+:root { color-scheme:dark; --bg:#04050a; --ink:#f1f4f9; --muted:#9aa5b8; --line:rgba(255,255,255,.12); --panel:rgba(9,12,20,.94); --accent:#ff9d3b; --glow:rgba(255,157,59,.38); --ok:#6fdc9f; --warn:#ffc864; --bad:#ff9a8f; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; --display:"Space Grotesk","Be Vietnam Pro",sans-serif; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-height:100dvh; background:var(--bg); color:var(--ink); font:15px/1.6 "Be Vietnam Pro",system-ui,sans-serif; overflow-x:clip; }
+h1,h2 { font-family:var(--display); font-weight:600; margin:0; text-wrap:balance; }
+h1 { font-size:clamp(28px,3.4vw,40px); line-height:1.15; letter-spacing:-.02em; }
+h2 { font-size:18px; line-height:1.3; }
+p { margin:0; } a { color:var(--accent); }
+.muted { color:var(--muted); } .small { font-size:13px; }
+.wrap { max-width:1120px; margin:0 auto; padding:18px 20px 36px; }
+.top { display:flex; justify-content:space-between; gap:10px; } .top .row { flex-wrap:nowrap; gap:8px; }
+main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:28px 56px; align-items:start; margin-top:30px; }
+
+/* Củ sạc: màn hình hiện tổng công suất, bốn cổng ở mặt trước sáng theo dòng điện thật */
+.stage { position:sticky; top:24px; display:grid; justify-items:center; gap:26px; }
+.brick { position:relative; width:min(300px,76vw); padding:24px 24px 26px; border-radius:38px; isolation:isolate; background:linear-gradient(155deg,#343a46,#171b23 44%,#0b0d12); border:1px solid rgba(255,255,255,.15); box-shadow:0 30px 70px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.2); }
+.brick::before { content:""; position:absolute; z-index:-1; inset:-12%; border-radius:50%; background:radial-gradient(closest-side,rgba(255,140,40,.55),rgba(240,100,20,.16) 62%,transparent); opacity:calc(.12 + var(--load,0)*.88); transition:opacity .8s; }
+.lcd { display:grid; align-content:center; justify-items:center; gap:4px; aspect-ratio:1.12; border-radius:22px; background:#000; box-shadow:0 0 0 1px rgba(255,255,255,.1); font-family:var(--mono); text-align:center; }
+#total { font:600 58px/1 var(--mono); letter-spacing:-.06em; } #total small { font-size:24px; letter-spacing:0; color:var(--muted); margin-left:4px; }
+#screenMode { font-size:13px; color:var(--accent); } #energy { font-size:12px; color:var(--muted); min-height:1.6em; }
+.jacks { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:22px; justify-items:center; font:500 11px/1 var(--mono); color:var(--muted); }
+.jacks div { display:grid; justify-items:center; gap:9px; }
+.jacks i { display:block; width:36px; height:14px; border-radius:9px; background:#020306; border:2px solid #4a5160; transition:.4s; }
+.jacks .usba i { border-radius:3px; height:16px; }
+.jacks .live i { border-color:var(--accent); box-shadow:0 0 16px var(--glow); } .jacks .live { color:var(--ink); }
+.jacks .cut { opacity:.4; text-decoration:line-through; }
+
+.chart { width:100%; max-width:460px; } .chart header { display:flex; justify-content:space-between; gap:12px; font-size:13px; color:var(--muted); margin-bottom:6px; }
+.plot { position:relative; } #graph { display:block; width:100%; height:130px; touch-action:pan-y; }
+#tip { position:absolute; top:0; transform:translateX(-50%); padding:5px 10px; border-radius:9px; background:#171b25; border:1px solid var(--line); font:500 12px/1.4 var(--mono); white-space:nowrap; pointer-events:none; }
+
+.side { display:grid; gap:20px; } .intro { display:grid; gap:10px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:24px; }
+.panel > * { padding:20px 24px; } .panel > * + * { border-top:1px solid var(--line); }
+.row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+button,.pill,select,input[type=text] { min-height:44px; padding:0 16px; border-radius:99px; border:1px solid var(--line); background:rgba(255,255,255,.05); color:var(--ink); font:600 14px/1.2 "Be Vietnam Pro",system-ui,sans-serif; }
+select { background:#10141d; font-weight:400; padding:0 12px; } input[type=text] { font-family:var(--mono); font-weight:500; flex:1 1 220px; min-width:0; border-radius:14px; }
+#token { -webkit-text-security:disc; }
+button { cursor:pointer; } .pill { display:inline-flex; align-items:center; gap:9px; white-space:nowrap; text-decoration:none; font-weight:400; font-size:13px; }
+button:hover:not(:disabled),.pill:hover { border-color:rgba(255,255,255,.36); }
+button.primary { background:var(--accent); border-color:var(--accent); color:#1b0e02; box-shadow:0 0 26px var(--glow); }
+button.link { padding:0 4px; border:0; background:none; color:var(--muted); font-weight:400; text-decoration:underline; text-underline-offset:3px; }
+button.link:hover:not(:disabled) { color:var(--ink); }
+button:disabled,select:disabled,input:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.dot { width:8px; height:8px; border-radius:50%; background:#5c6678; } .busy .dot { background:var(--warn); } .on .dot { background:var(--ok); box-shadow:0 0 10px var(--ok); }
+.steps { margin:12px 0 16px; padding-left:20px; color:var(--muted); display:grid; gap:6px; } .steps b { color:var(--ink); font-weight:600; }
+.msg:not(:empty) { margin-top:14px; } #unsupported { margin:12px 0 16px; } #connectBox h2 { margin-bottom:12px; } .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+
+.port { display:grid; grid-template-columns:42px minmax(0,1fr) auto auto; gap:4px 14px; align-items:center; padding:14px 0; border-top:1px solid var(--line); } .port:first-of-type { border-top:0; }
+.port b { font:600 19px/1 var(--display); } .port .w { font:600 24px/1.1 var(--mono); letter-spacing:-.04em; } .port .w small { font-size:14px; color:var(--muted); letter-spacing:0; }
+.port .d { grid-column:2; font-size:13px; color:var(--muted); } .port select { grid-row:1/3; grid-column:3; max-width:128px; font-size:13px; } .port .sw { grid-row:1/3; grid-column:4; } .port b { grid-row:1/3; }
+.port.off b,.port.off .w { color:var(--muted); }
+.sw { position:relative; width:52px; height:44px; min-height:0; padding:0; border:0; background:none; flex:none; }
+.sw::before { content:""; position:absolute; inset:7px 0; border-radius:99px; background:#262c38; border:1px solid var(--line); transition:.2s; } .sw::after { content:""; position:absolute; left:5px; top:12px; width:20px; height:20px; border-radius:50%; background:#aeb7c6; transition:.2s; }
+.sw[aria-checked=true]::before { background:var(--accent); border-color:var(--accent); } .sw[aria-checked=true]::after { transform:translateX(22px); background:#1b0e02; }
+.sw.wait { opacity:.5; } .sw:hover:not(:disabled)::before { border-color:rgba(255,255,255,.4); }
+
+.modes { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 12px; } .modes button { padding:0 6px; }
+.modes button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b0e02; }
+summary { cursor:pointer; font:600 16px/1.4 var(--display); } details[open] summary { margin-bottom:10px; } details > .small { margin-bottom:8px; }
+.set { display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:52px; } .set span small { display:block; color:var(--muted); font-size:13px; line-height:1.45; }
+.protos { display:grid; grid-template-columns:42px 1fr; gap:10px; align-items:center; margin-top:12px; } .protos b { font-family:var(--display); } .protos button { padding:0 13px; font-size:13px; }
+.protos button[aria-pressed=true] { border-color:var(--accent); background:rgba(255,157,59,.16); } .protos button[aria-pressed=false] { color:var(--muted); text-decoration:line-through; }
+dialog { width:min(420px,calc(100vw - 32px)); border:1px solid var(--line); border-radius:24px; background:#0c1018; color:var(--ink); padding:24px; } dialog::backdrop { background:rgba(2,3,7,.76); } dialog p { margin:10px 0 20px; color:var(--muted); }
+pre { font:12px/1.6 var(--mono); max-height:200px; overflow:auto; margin:12px 0 0; padding:12px; background:rgba(0,0,0,.45); border-radius:12px; white-space:pre-wrap; }
+footer { margin-top:40px; font-size:13px; color:var(--muted); display:grid; gap:4px; }
+@media (max-width:860px) {
+  main { grid-template-columns:minmax(0,1fr); gap:26px; margin-top:22px; } .stage { position:static; } .side { display:contents; } .intro { order:-1; }
+  .idle .stage { order:2; } .panel > * { padding:18px; } .port { gap:4px 10px; grid-template-columns:32px minmax(0,1fr) auto auto; } .port select { max-width:104px; grid-row:1; } .port .sw { grid-row:1; } .port .d { grid-column:2/5; }
+  .top .pill { padding:0 12px; }
+}
+@media (max-width:420px) { .modes { grid-template-columns:repeat(2,1fr); } }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body class="idle">
+<div class="wrap">
+  <header class="top">
+    <a class="pill" href="https://jardani-pham.work/">← jardani-pham.work</a>
+    <div class="row">
+      <span class="pill" role="status" id="state"><span class="dot"></span><span id="stateText"></span></span>
+      <button class="pill" id="lang" title="Đổi ngôn ngữ" data-en-title="Change language"><span id="lang-label">VI</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="CUKTECH 10 Ultra">
+      <div class="brick">
+        <div class="lcd"><div id="total">–</div><div id="screenMode"></div><div id="energy"></div></div>
+        <div class="jacks" id="jacks" aria-hidden="true"></div>
+      </div>
+      <div class="chart" id="chart" hidden>
+        <header><span data-en="Total power, last 10 minutes">Tổng công suất, 10 phút gần nhất</span><span id="peak"></span></header>
+        <div class="plot"><canvas id="graph" role="img" tabindex="0"></canvas><div id="tip" hidden></div></div>
+      </div>
+    </section>
+
+    <div class="side">
+      <div class="intro">
+        <h1 data-en="CUKTECH 10 Ultra controller">Điều khiển sạc CUKTECH 10 Ultra</h1>
+        <p class="muted" data-en="Watch and control the charger over Bluetooth, straight from the browser. This page sends nothing to the internet.">Xem và điều khiển củ sạc qua Bluetooth, ngay trong trình duyệt. Trang này không gửi gì lên mạng.</p>
+      </div>
+
+      <div class="panel">
+        <section id="connectBox">
+          <h2 data-en="Connect the charger">Kết nối củ sạc</h2>
+          <p class="msg warn" id="unsupported" hidden></p>
+          <div id="needToken">
+            <ol class="steps">
+              <li data-en="Add the charger to the Mi Home app on your phone, if you haven't yet.">Thêm củ sạc vào app Mi Home trên điện thoại, nếu chưa thêm.</li>
+              <li><span data-en="Get the charger's token (24 characters) from your own Xiaomi account, for example with">Lấy mã của củ sạc (24 ký tự) từ chính tài khoản Xiaomi của bạn, ví dụ bằng</span> <a href="https://github.com/Blank2007/cuktech-ultra-tray/tree/main/tools/token-fetch" target="_blank" rel="noopener" data-en="this tool">công cụ này</a>.</li>
+              <li data-en="Paste it here. It stays on this device only.">Dán mã vào đây. Mã chỉ nằm trên máy này.</li>
+            </ol>
+            <form class="row" id="tokenForm">
+              <input id="token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="24 ký tự 0-9 a-f" aria-label="Mã của củ sạc">
+              <button data-en="Save token">Lưu mã</button>
+            </form>
+          </div>
+          <ul class="steps" id="tips" hidden>
+            <li data-en="Fully close Mi Home on your phone: the charger accepts one connection at a time.">Tắt hẳn app Mi Home trên điện thoại, vì sạc chỉ nhận một kết nối.</li>
+            <li data-en="Press Connect, then pick the device named njcuk… in the browser's list.">Bấm Nối, rồi chọn thiết bị tên njcuk… trong bảng của trình duyệt.</li>
+          </ul>
+          <div class="row">
+            <button class="primary" id="connect" hidden></button>
+            <button class="link" id="any" hidden data-en="Charger not listed? Show every device">Không thấy sạc? Hiện mọi thiết bị</button>
+            <button class="link" id="forget" hidden data-en="Forget token">Xoá mã</button>
+            <button class="link" id="demo" data-en="Try it with sample data">Xem thử với số liệu giả</button>
+          </div>
+          <p class="msg" id="msg" role="status"></p>
+        </section>
+
+        <section class="live" hidden>
+          <h2 data-en="Ports">Các cổng</h2>
+          <div id="ports"></div>
+        </section>
+        <section class="live" hidden>
+          <h2 data-en="Charging mode">Chế độ sạc</h2>
+          <div class="modes" id="modes"></div>
+          <p class="muted small" id="modeNote"></p>
+        </section>
+        <details class="live" hidden>
+          <summary data-en="Screen and other settings">Màn hình và cài đặt khác</summary>
+          <div id="settings"></div>
+        </details>
+        <details class="live" hidden>
+          <summary data-en="Fast-charging protocols">Giao thức sạc nhanh</summary>
+          <p class="muted small" data-en="For troubleshooting: turn one off if a device charges oddly with it. Unplug and replug the cable for a change to take effect.">Dùng để dò lỗi: thiết bị nào sạc chập chờn thì thử tắt bớt. Rút cáp cắm lại để thay đổi có tác dụng.</p>
+          <div id="protos"></div>
+        </details>
+      </div>
+      <details class="small muted" id="logBox"><summary class="small" data-en="Technical log">Nhật ký kỹ thuật</summary><pre id="log"></pre></details>
+    </div>
+  </main>
+  <footer>
+    <p data-en="Personal project, not affiliated with CUKTECH or Xiaomi. Use at your own risk.">Dự án cá nhân, không thuộc CUKTECH hay Xiaomi. Bạn tự chịu rủi ro khi dùng.</p>
+    <p><span data-en="Bluetooth protocol worked out by">Cách nói chuyện với củ sạc do cộng đồng tìm ra:</span> <a href="https://github.com/zuyan9/ha-cuk-ble" target="_blank" rel="noopener">ha-cuk-ble</a>, <a href="https://github.com/akhilnarang/cuktech-app" target="_blank" rel="noopener">cuktech-app</a>, <a href="https://github.com/Blank2007/cuktech-ultra-tray" target="_blank" rel="noopener">cuktech-ultra-tray</a>.</p>
+  </footer>
+</div>
+<dialog id="ask"><h2 id="askTitle"></h2><p id="askText"></p><form method="dialog" class="row"><button value="yes" class="primary" id="askYes"></button><button value="no" data-en="Keep it on">Để yên</button></form></dialog>
+<script src="../js/i18n.js?v=5"></script>
+<script src="sac.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

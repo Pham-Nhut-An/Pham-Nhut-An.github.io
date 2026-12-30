@@ -6,6 +6,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 index.html      trang chính
 404.html        trang báo lỗi
 dong-ho/        đồng hồ canh giờ sale (jardani-pham.work/dong-ho)
+cuktech/        điều khiển củ sạc CUKTECH 10 Ultra (jardani-pham.work/cuktech)
 js/             mã chạy trang: main.js, i18n.js, menu.js
   space/        hố đen, hành tinh, tàu vũ trụ, Trái Đất
   music/        nhạc, nhảy theo nhạc, đèn bàn phím, Pomodoro
@@ -22,6 +23,7 @@ tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web kh�
 
 - `index.html`: toàn bộ nội dung và kiểu dáng.
 - `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. Thêm giờ vào link để đếm tới giờ đó, ví dụ `/dong-ho/#19:30`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
+- `cuktech/`: điều khiển củ sạc CUKTECH 10 Ultra (AD1204U) qua Web Bluetooth, chỉ chạy trên Chrome hoặc Edge. `sac.js` lo kết nối và mã hoá, `app.js` lo giao diện. Cần mã 12 byte của củ sạc lấy từ tài khoản Xiaomi; mã cất trong trình duyệt dưới dạng khoá không đọc lại được. Cách nói chuyện với củ sạc dựa theo [ha-cuk-ble](https://github.com/zuyan9/ha-cuk-ble), [cuktech-app](https://github.com/akhilnarang/cuktech-app) và [cuktech-ultra-tray](https://github.com/Blank2007/cuktech-ultra-tray).
 - `js/main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
 - `js/i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.
 - `js/menu.js`: các khung nhỏ mở từ thanh nút góc phải (nhảy theo nhạc, Pomodoro, pin và DPI, cài đặt), mỗi lúc một khung.
@@ -87,7 +89,7 @@ Bản tiếng Anh nằm cạnh bản tiếng Việt: `<p data-en="Hello">Xin ch�
 
 ## Bảo mật
 
-- Thẻ `Content-Security-Policy` ở đầu `index.html` và `dong-ho/index.html` liệt kê những nơi trang được phép tải mã, mở khung và gửi dữ liệu. Thêm dịch vụ mới (ví dụ một trình phát nhạc khác) thì phải thêm địa chỉ của nó vào đó, nếu không trình duyệt sẽ chặn.
+- Thẻ `Content-Security-Policy` ở đầu `index.html`, `dong-ho/index.html` và `cuktech/index.html` liệt kê những nơi trang được phép tải mã, mở khung và gửi dữ liệu. Thêm dịch vụ mới (ví dụ một trình phát nhạc khác) thì phải thêm địa chỉ của nó vào đó, nếu không trình duyệt sẽ chặn.
 - Không viết `onclick="..."` hay `<script>` thẳng trong HTML. Nút dùng `data-act="tênHàm"`, khai báo trong `ACTIONS` ở `js/main.js`.
 - Không đưa mật khẩu, client secret hay khoá API vào repo này: repo công khai, ai cũng đọc được.
 
