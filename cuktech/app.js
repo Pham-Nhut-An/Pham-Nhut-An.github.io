@@ -163,10 +163,10 @@ TABS.forEach((t, i) => {
 $('openLog').onclick = () => $('logBox').showModal();
 
 // ---------- Vẽ ----------
-// Dây cáp đi từ bốn cổng ra hai mép trang. Mỗi dây ba lớp: viền, vỏ, xung điện.
+// Dây cáp đi từ bốn cổng ra hai mép trang. Mỗi dây ba lớp: viền, vỏ, xung điện. Xung nằm ở lớp riêng để khi nó chạy, trình duyệt khỏi vẽ lại dây và bóng đổ.
 const wire = cls => PORTS.map(() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', cls); return p; });
 const edges = wire('cable-edge'), sheaths = wire('sheath'), pulses = wire('pulse');
-PORTS.forEach((_, i) => { pulses[i].setAttribute('pathLength', 240); $('wires').append(edges[i], sheaths[i], pulses[i]); });
+PORTS.forEach((_, i) => { pulses[i].setAttribute('pathLength', 240); $('wires').append(edges[i], sheaths[i]); $('sparks').append(pulses[i]); });
 function lay() {
     const H = document.body.clientHeight, o = document.body.getBoundingClientRect(), W = o.width;
     jacks.forEach((j, i) => {

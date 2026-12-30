@@ -33,8 +33,8 @@ p { margin:0; } a { color:var(--accent-ink); }
 main { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:20px 56px; align-items:center; margin-top:14px; }
 
 /* Củ sạc: mặt trước đen bóng, thân kim loại, bốn cổng ở cạnh dưới. Dây từ cổng nào có điện thì có xung cam chạy, càng nhiều W càng nhanh. */
-#wires { position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; overflow:hidden; }
-#wires path { fill:none; stroke-linecap:round; }
+.wires { position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; overflow:hidden; }
+#sparks { will-change:transform; } .wires path { fill:none; stroke-linecap:round; }
 .sheath { stroke:#f6f8fa; stroke-width:11; filter:drop-shadow(0 7px 5px rgba(40,55,75,.28)); } .cable-edge { stroke:#aab5c2; stroke-width:12.5; }
 .pulse { stroke:var(--accent); stroke-width:4.5; stroke-dasharray:3 9; opacity:0; transition:opacity .6s; } .pulse.live { opacity:1; animation:run var(--s,2s) linear infinite; }
 @keyframes run { to { stroke-dashoffset:-12; } }
@@ -95,7 +95,7 @@ dialog { width:min(420px,calc(100vw - 32px)); border:0; border-radius:24px; back
 pre { font:12px/1.6 var(--mono); max-height:min(320px,50vh); overflow:auto; margin:14px 0 16px; padding:12px; background:#e6ebf1; border-radius:12px; white-space:pre-wrap; }
 footer { display:flex; justify-content:space-between; align-items:center; gap:4px 20px; min-height:44px; margin-top:8px; font-size:12.5px; line-height:1.5; color:#3b4653; } footer .link { font-size:12.5px; color:inherit; }
 @media (max-width:860px) {
-  main { grid-template-columns:minmax(0,1fr); gap:14px; margin-top:12px; align-content:start; } #wires,.intro p { display:none; } h1 { font-size:22px; } .stage { gap:12px; padding:0; } .idle .stage .brick { display:none; }
+  main { grid-template-columns:minmax(0,1fr); gap:14px; margin-top:12px; align-content:start; } .wires,.intro p { display:none; } h1 { font-size:22px; } .stage { gap:12px; padding:0; } .idle .stage .brick { display:none; }
   .brick { width:100%; padding:5px; border-radius:24px; } .brick::before { display:none; } .face { padding:0; border-radius:19px 19px 8px 8px; gap:0; } .key { display:none; } .lcd { aspect-ratio:auto; grid-template-columns:auto 1fr; gap:0 14px; justify-items:start; padding:14px 18px; border-radius:19px 19px 8px 8px; } #total { grid-row:1/3; font-size:40px; } #screenMode,#energy { justify-self:end; } .jacks { padding:6px 12px 5px; }
   .tabs { padding:2px 6px 0; } .tabs button { font-size:13px; } .pages { padding:6px 16px; } #connectBox,.on #connectBox { padding:14px 16px; } .on #connectBox { padding:10px 16px; }
   .port { gap:0 10px; min-height:84px; padding:6px 0; grid-template-columns:32px minmax(0,1fr) auto auto; } .port select { max-width:104px; grid-row:1; } .port .sw { grid-row:1; } .port .d { grid-column:2/5; } .port b { grid-row:1; }
@@ -105,7 +105,7 @@ footer { display:flex; justify-content:space-between; align-items:center; gap:4p
 </style>
 </head>
 <body class="idle">
-<svg id="wires" aria-hidden="true"></svg>
+<svg class="wires" id="wires" aria-hidden="true"></svg><svg class="wires" id="sparks" aria-hidden="true"></svg>
 <div class="wrap">
   <header class="top">
     <a class="pill" href="https://jardani-pham.work/">← jardani-pham.work</a>
@@ -188,6 +188,6 @@ footer { display:flex; justify-content:space-between; align-items:center; gap:4p
 <dialog id="ask"><h2 id="askTitle"></h2><p id="askText"></p><form method="dialog" class="row"><button value="yes" class="primary" id="askYes"></button><button value="no" data-en="Keep it on">Để yên</button></form></dialog>
 <script src="../js/i18n.js?v=5"></script>
 <script src="sac.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
