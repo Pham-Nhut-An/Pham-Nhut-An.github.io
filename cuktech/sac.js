@@ -114,7 +114,7 @@ class Sac {
     }
     drop(ch, f) {
         if (ch === 'ctl' && !this.ready && f.length === 4) {
-            if (starts(f, 0x23)) return this.fail(new SacError('token'));
+            if (starts(f, 0x23)) return this.fail(new SacError('token', 'sạc từ chối (23), firmware ' + (this.version || '?')));
             if (starts(f, 0xe2)) return this.fail(new SacError('busy'));
             if (starts(f, 0xe0)) return this.fail(new SacError('unbound'));
             if (starts(f, 0xe1) || starts(f, 0xe3)) return this.fail(new SacError('auth'));
@@ -179,7 +179,7 @@ class Sac {
         const k = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: join(mine, theirs), info: new TextEncoder().encode('mible-login-info') }, this.key, 512));
         const devKey = k.slice(0, 16), appKey = k.slice(16, 32);
         this.devIv = k.slice(32, 36); this.appIv = k.slice(36, 40);
-        if (!same(await hmac(devKey, join(theirs, mine)), proof)) throw new SacError('token');
+        if (!same(await hmac(devKey, join(theirs, mine)), proof)) throw new SacError('token', 'khoá không khớp, firmware ' + (this.version || '?'));
         await this.sendAuth(0x0a, await hmac(appKey, join(mine, theirs)));
         await this.next('ctl', x => same(x, bytes(0x21, 0, 0, 0)), 8000, 'auth');
         this.enc = await Ccm.make(appKey); this.dec = await Ccm.make(devKey);

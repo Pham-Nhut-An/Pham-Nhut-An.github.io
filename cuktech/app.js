@@ -16,7 +16,7 @@ const WAITS = [15, 30, 60, 90, 120, 180, 240, 480];
 const RETRY = [2, 4, 8, 15, 30];
 
 let sac = null, device = null, key = null, props = new Map(), stage = '', want = false, small = false, tries = 0, poll = 0;
-let hist = [], wh = 0, lastAt = 0, demoOn = false;
+let hist = [], wh = 0, lastAt = 0, demoOn = false, wrong = false;
 const busy = new Set();      // mục đang chờ sạc xác nhận
 const lines = [];
 
@@ -30,17 +30,18 @@ async function store(mode, f) { const d = await db(); return new Promise((yes, n
 
 $('tokenForm').onsubmit = async e => {
     e.preventDefault();
-    const v = $('token').value.toLowerCase().replace(/[^0-9a-z]/g, '');
+    let v = $('token').value.toLowerCase().replace(/[^0-9a-z]/g, '');
+    if (/^[0-9a-f]{32}$/.test(v)) v = v.slice(0, 24);     // Xiaomi có khi ghi mã thành 32 ký tự, phần đầu mới là mã
     if (!/^[0-9a-f]{24}$/.test(v)) return say(() => /^[0-9a-f]{48}$/.test(v)
         ? T('Đây là beaconkey (48 ký tự), không phải mã cần dùng. Mã đúng nằm ở mục token, 24 ký tự.', 'That is the beaconkey (48 characters). The one you need is called token, 24 characters.')
         : T('Mã phải có đúng 24 ký tự, chỉ gồm số và chữ a tới f.', 'The token must be exactly 24 characters: digits and a to f only.'), 'bad');
-    key = await tokenKey(v);
+    key = await tokenKey(v); wrong = false;
     $('token').value = '';
     try { await store('readwrite', s => s.put(key, 'token')); say(() => T('Đã lưu mã trên máy này.', 'Token saved on this device.'), 'ok'); }
     catch (_) { say(() => T('Trình duyệt không cho lưu, mã chỉ dùng được tới khi đóng trang.', 'The browser refused to store it, so the token lasts until you close this page.'), 'warn'); }
     paint();
 };
-$('forget').onclick = async () => { stop(); key = null; await store('readwrite', s => s.delete('token')).catch(() => {}); say(() => T('Đã xoá mã khỏi máy này.', 'Token removed from this device.')); paint(); };
+$('forget').onclick = async () => { stop(); key = null; wrong = false; await store('readwrite', s => s.delete('token')).catch(() => {}); say(() => T('Đã xoá mã khỏi máy này.', 'Token removed from this device.')); paint(); };
 
 // ---------- Kết nối ----------
 const WHY = {
@@ -62,7 +63,8 @@ async function pick(all) {
         if (e.name !== 'NotFoundError') say(() => T('Không mở được Bluetooth: ', 'Bluetooth could not open: ') + e.message, 'bad');
         return;
     }
-    demoOn = false; reset(); want = true; tries = 0;
+    demoOn = false; wrong = false; reset(); want = true; tries = 0;
+    log('thiết bị ' + (device.name || 'không tên'));
     connect();
 }
 function reset() { props = new Map(); hist = []; wh = 0; lastAt = 0; busy.clear(); }
@@ -88,6 +90,7 @@ async function connect() {
             log('lỗi: ' + e.code + (e.message !== e.code ? ' ' + e.message : ''));
             if (!want) return;
             if (e.code === 'big' && !small) { small = sizeRetry = true; await sleep(800); continue; }
+            if (e.code === 'token') wrong = true;
             if (FINAL.includes(e.code) || tries >= RETRY.length) { want = false; say(() => reason(e), 'bad'); return paint(); }
             const s = RETRY[tries++];
             say(() => reason(e) + ' ' + T(`Đang tự thử lại sau ${s} giây.`, `Retrying in ${s} s.`), 'warn'); paint();
@@ -203,7 +206,7 @@ function paint() {
     $('stateText').textContent = demoOn ? T('Số liệu giả', 'Sample data') : on ? T('Đã nối', 'Connected') : trying ? ({ login: T('Đang xác nhận', 'Signing in'), read: T('Đang đọc', 'Reading') }[stage] || T('Đang nối', 'Connecting')) : T('Chưa nối', 'Not connected');
     $('unsupported').hidden = can || demoOn;
     $('unsupported').textContent = T('Trình duyệt này không có Bluetooth cho web. Mở trang bằng Chrome hoặc Edge trên máy tính hay điện thoại Android. Safari trên iPhone không hỗ trợ.', 'This browser has no Web Bluetooth. Open the page in Chrome or Edge on a computer or Android phone. Safari on iPhone does not support it.');
-    $('needToken').hidden = !!key || on; $('tips').hidden = !key || on || !can;
+    $('needToken').hidden = (!!key && !wrong) || on; $('tips').hidden = !key || on || !can;
     const c = $('connect'); c.hidden = (!key || !can) && !want && !demoOn; c.textContent = on || trying ? (demoOn ? T('Thôi xem thử', 'Leave sample') : T('Ngắt kết nối', 'Disconnect')) : T('Nối', 'Connect'); c.classList.toggle('primary', !on && !trying);
     $('any').hidden = !key || !can || want || demoOn; $('forget').hidden = !key || on; $('demo').hidden = want || demoOn;
     $('token').setAttribute('placeholder', T('24 ký tự 0-9 a-f', '24 characters 0-9 a-f')); $('token').setAttribute('aria-label', T('Mã của củ sạc', 'Charger token'));
