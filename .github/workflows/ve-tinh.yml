@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: |                    # giữ sẵn số liệu lần trước, bên nào lấy lỗi thì dùng tiếp bản cũ
           mkdir /tmp/so-lieu
           for f in ve-tinh.json phong.json; do curl -sf -o "/tmp/so-lieu/$f" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/so-lieu/$f" || true; done
@@ -33,5 +33,17 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" so-lieu
         env:
           TOKEN: ${{ github.token }}
-      - if: steps.ve-tinh.outcome == 'failure' || steps.phong.outcome == 'failure'
-        run: echo 'Có phần chưa lấy được số liệu mới, xem các bước ở trên' && exit 1
+      - name: Báo lỗi khi số liệu cũ quá 3 ngày     # trang nguồn nghẽn một hai hôm thì web dùng bản cũ vẫn ổn, không cần gửi thư
+        run: |
+          python3 - /tmp/so-lieu/ve-tinh.json /tmp/so-lieu/phong.json <<'PY'
+          import json, sys, time
+          old = 0
+          for path in sys.argv[1:]:
+              try:
+                  days = (time.time() - json.load(open(path))['at'] / 1000) / 86400
+              except (OSError, ValueError, KeyError):
+                  days = 999
+              print(f'{path}: {days:.1f} ngày')
+              old = max(old, days)
+          sys.exit('Số liệu cũ quá 3 ngày, xem các bước ở trên' if old > 3 else 0)
+          PY

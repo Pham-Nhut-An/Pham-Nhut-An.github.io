@@ -1,7 +1,7 @@
 """Lấy số liệu quỹ đạo mới của các vệ tinh nhân tạo từ CelesTrak, ghi ra ve-tinh.json cho satellites.js.
 
 Mỗi ngày chạy một lần, mỗi nơi chỉ tải một lần, đúng quy định của CelesTrak (celestrak.org/usage-policy.php).
-Gặp lỗi thì dừng ngay, không thử lại; web vẫn dùng số liệu của lần trước.
+Gặp lỗi thì dừng ngay, không thử lại; web vẫn dùng số liệu của lần trước, quá 3 ngày không lấy được thì workflow mới báo lỗi.
 """
 import csv
 import gzip
