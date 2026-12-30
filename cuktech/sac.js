@@ -114,7 +114,7 @@ class Sac {
     }
     drop(ch, f) {
         if (ch === 'ctl' && !this.ready && f.length === 4) {
-            if (starts(f, 0x23)) return this.fail(new SacError('token', 'sạc từ chối (23), firmware ' + (this.version || '?')));
+            if (starts(f, 0x23)) return this.fail(new SacError(this.proved ? 'proof' : 'token', 'sạc từ chối (23), firmware ' + (this.version || '?')));
             if (starts(f, 0xe2)) return this.fail(new SacError('busy'));
             if (starts(f, 0xe0)) return this.fail(new SacError('unbound'));
             if (starts(f, 0xe1) || starts(f, 0xe3)) return this.fail(new SacError('auth'));
@@ -180,6 +180,8 @@ class Sac {
         const devKey = k.slice(0, 16), appKey = k.slice(16, 32);
         this.devIv = k.slice(32, 36); this.appIv = k.slice(36, 40);
         if (!same(await hmac(devKey, join(theirs, mine)), proof)) throw new SacError('token', 'khoá không khớp, firmware ' + (this.version || '?'));
+        this.proved = true;      // sạc đã chứng minh được là biết cùng một mã, vậy mã đúng
+        this.o.onStage('proof');
         await this.sendAuth(0x0a, await hmac(appKey, join(mine, theirs)));
         await this.next('ctl', x => same(x, bytes(0x21, 0, 0, 0)), 8000, 'auth');
         this.enc = await Ccm.make(appKey); this.dec = await Ccm.make(devKey);
@@ -195,10 +197,11 @@ class Sac {
         this.o.onProps(all);
     }
     async sendAuth(code, data) {
-        const p = parcels(data, 18);
+        // Sạc ghép mảnh theo cỡ gói đã thoả thuận, nên đường truyền rộng thì phải gửi liền một gói, chẻ nhỏ là nó ghép sai
+        const p = parcels(data, this.o.small ? 18 : 160);
         await this.write('auth', bytes(0, 0, 0, code, lo(p.length), hi(p.length)));
         await this.next('auth', x => same(x, READY), 8000, 'auth');
-        for (let i = 0; i < p.length; i++) await this.write('auth', join(bytes(lo(i + 1), hi(i + 1)), p[i]));
+        for (let i = 0; i < p.length; i++) await this.write('auth', join(bytes(lo(i + 1), hi(i + 1)), p[i])).catch(e => { throw !this.dead && !this.o.small && p[i].length > 18 ? new SacError('big', e.message) : e; });
         await this.next('auth', x => same(x, DONE), 8000, 'auth');
     }
     async recvAuth(code) {

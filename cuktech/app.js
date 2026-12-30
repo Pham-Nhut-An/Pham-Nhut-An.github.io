@@ -46,6 +46,7 @@ $('forget').onclick = async () => { stop(); key = null; wrong = false; await sto
 // ---------- Kết nối ----------
 const WHY = {
     token: () => T('Mã không khớp với củ sạc này. Nếu bạn vừa gỡ rồi thêm lại sạc trong Mi Home thì mã đã đổi, lấy mã mới nhé.', 'The token does not match this charger. If you removed and re-added it in Mi Home, the token changed, so get a new one.'),
+    proof: () => T('Mã đúng rồi, nhưng sạc từ chối ở bước xác nhận cuối.', 'The token is right, but the charger refused the last sign-in step.'),
     unbound: () => T('Sạc báo chưa gắn với tài khoản nào. Thêm sạc vào Mi Home trước, rồi lấy mã.', 'The charger says it is not bound to an account. Add it in Mi Home first, then get the token.'),
     busy: () => T('Sạc còn giữ phiên cũ. Tắt hẳn Mi Home, đợi chừng 10 giây rồi thử lại.', 'The charger still holds an older session. Fully close Mi Home, wait about 10 seconds and try again.'),
     far: () => T('Không nối được với sạc. Tắt hẳn Mi Home, để máy lại gần sạc rồi thử lại.', 'Could not reach the charger. Fully close Mi Home, move closer and try again.'),
@@ -89,7 +90,7 @@ async function connect() {
             sac = null; stage = '';
             log('lỗi: ' + e.code + (e.message !== e.code ? ' ' + e.message : ''));
             if (!want) return;
-            if (e.code === 'big' && !small) { small = sizeRetry = true; await sleep(800); continue; }
+            if ((e.code === 'big' || e.code === 'proof') && !small) { small = sizeRetry = true; await sleep(800); continue; }
             if (e.code === 'token') wrong = true;
             if (FINAL.includes(e.code) || tries >= RETRY.length) { want = false; say(() => reason(e), 'bad'); return paint(); }
             const s = RETRY[tries++];
@@ -203,7 +204,7 @@ function paint() {
     const on = stage === 'ready', trying = want && !on, can = !!navigator.bluetooth;
     document.body.classList.toggle('idle', !on);
     $('state').className = 'pill ' + (on && !demoOn ? 'on' : trying ? 'busy' : '');
-    $('stateText').textContent = demoOn ? T('Số liệu giả', 'Sample data') : on ? T('Đã nối', 'Connected') : trying ? ({ login: T('Đang xác nhận', 'Signing in'), read: T('Đang đọc', 'Reading') }[stage] || T('Đang nối', 'Connecting')) : T('Chưa nối', 'Not connected');
+    $('stateText').textContent = demoOn ? T('Số liệu giả', 'Sample data') : on ? T('Đã nối', 'Connected') : trying ? ({ login: T('Đang xác nhận', 'Signing in'), proof: T('Đang xác nhận', 'Signing in'), read: T('Đang đọc', 'Reading') }[stage] || T('Đang nối', 'Connecting')) : T('Chưa nối', 'Not connected');
     $('unsupported').hidden = can || demoOn;
     $('unsupported').textContent = T('Trình duyệt này không có Bluetooth cho web. Mở trang bằng Chrome hoặc Edge trên máy tính hay điện thoại Android. Safari trên iPhone không hỗ trợ.', 'This browser has no Web Bluetooth. Open the page in Chrome or Edge on a computer or Android phone. Safari on iPhone does not support it.');
     $('needToken').hidden = (!!key && !wrong) || on; $('tips').hidden = !key || on || !can;
