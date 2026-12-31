@@ -156,6 +156,12 @@ const Year = (() => {
         return { dir: [-sun[0] * 0.95, -sun[1] * 0.95, 0.3], low: 0.2, rate: 1.7 };
     }
 
+    // Đang bắn hoặc sắp bắn ở Việt Nam: mô hình thành phố nhường chỗ cho pháo hoa
+    function clear() {
+        if (show || tour?.phase === 'run' && Math.abs(tour.clock - tour.at) < 1.2 * HOUR) return true;
+        return ['new', 'tet'].some(kind => { const e = next(kind), age = e ? Date.now() - e.at : -1e12; return age > -60000 && age < 15 * 60000; });
+    }
+
     // ---------- pháo hoa nhỏ trên Trái Đất ----------
     function globe(c, F, a, place) {
         pads = [];
@@ -508,5 +514,5 @@ const Year = (() => {
 
     window.addEventListener('load', () => { const kind = { '#giao-thua': 'new', '#tet': 'tet' }[location.hash]; if (kind) setTimeout(() => play(kind), 2500); });
 
-    return { play, stop, step, view, globe, caption, over, line, keys, begin, next, midnight, canchi, get on() { return !!tour; }, get quiet() { return quiet; }, get tour() { return tour; }, get show() { return show; }, set loose(v) { loose = v; } };
+    return { play, stop, step, view, globe, get clear() { return clear(); }, caption, over, line, keys, begin, next, midnight, canchi, get on() { return !!tour; }, get quiet() { return quiet; }, get tour() { return tour; }, get show() { return show; }, set loose(v) { loose = v; } };
 })();

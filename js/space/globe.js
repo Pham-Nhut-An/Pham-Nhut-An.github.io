@@ -4,7 +4,7 @@
    - Vệ tinh (MOONS): hướng và kích thước thật, tính từ NASA JPL Horizons; khoảng cách thu gọn cho vừa màn hình.
    - Trái Đất phóng được tới sát mặt đất (zoom): lúc đó góc nhìn bám theo mặt đất và ngả xuống, ảnh nét hơn mới tải, các thành phố
      ở cities.js dựng lên. Bấm vào một thành phố thì bay tới đó.
-   - Vệ tinh nhân tạo (satellites.js): bấm vào thì máy quay bay theo (chase). Nút Vệ tinh để ẩn hoặc hiện.
+   - Vệ tinh nhân tạo (satellites.js): bấm vào thì máy quay bay theo (chase). Nút Vệ tinh và nút Thành phố để ẩn hoặc hiện.
    Quả cầu vẽ bằng một shader riêng trên cùng khung với Mặt Trời; quỹ đạo, tên và chữ vẽ ở khung 2D.
    © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ */
 const Globe = (() => {
@@ -119,6 +119,7 @@ const Globe = (() => {
     const twirl = {};          // góc xoay của từng mô hình đang dựng to: luôn bắt đầu từ mặt trước
     let spots = [];                         // chỗ các thành phố đang vẽ trên màn hình
     const rise = {}, sprites = {};          // từng thành phố: đã dựng to lên bao nhiêu (0 tới 1), hình nhỏ vẽ sẵn
+    let wish = null, townsOn = true, townK = 1;      // wish: người xem tự bật hay tắt thành phố; để trống thì tự ẩn lúc bắn pháo hoa giao thừa
     const maps = {};
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, q) => a + (b - a) * q;
@@ -322,6 +323,9 @@ const Globe = (() => {
         b.hidden = !open_ || target.type !== 'earth';
         b.setAttribute('aria-pressed', on);
         document.getElementById('pad-btn').hidden = !open_ || target.type !== 'earth' || !rocket() || Year.on;
+        const t = document.getElementById('towns-btn');
+        t.hidden = !open_ || target.type !== 'earth' || Year.on;
+        t.setAttribute('aria-pressed', townsOn);
         const q = document.getElementById('quake-btn');
         q.hidden = !open_ || target.type !== 'earth' || Year.on;
         q.setAttribute('aria-pressed', early || !!quake()?.shown);
@@ -381,6 +385,13 @@ const Globe = (() => {
         quake()?.toggle(false);
         Satellites.shown = !Satellites.shown;
         if (!Satellites.shown) chase = hover = null;
+        refresh();
+    }
+    // Người xem chọn ngược với lúc tự động thì nhớ lại, trùng thì để tự động lo tiếp
+    function toggleTowns() {
+        const on = !townsOn;
+        wish = on === !Year.clear ? null : on;
+        townsOn = on;
         refresh();
     }
     // Phóng thêm hoặc lùi; có toạ độ chuột thì phóng về phía đó
@@ -454,6 +465,8 @@ const Globe = (() => {
             for (const c of cities().LIST) { const d = Math.acos(clamp(dot(place(ax, c.lat, c.lon), focus), -1, 1)); if (d < best) { best = d; pick = c; } }
             if (flight && (flight.t < 0.5 || pick !== flight.city)) pick = null;
         }
+        if (townsOn !== (wish ?? !Year.clear)) { townsOn = !townsOn; refresh(); }
+        townK = clamp(townK + (townsOn ? dt : -dt) / (reduceShake.matches ? 0.01 : 0.7), 0, 1);
         if (pick) rise[pick.id] ||= 0;
         for (const id in rise) rise[id] = clamp(rise[id] + (pick && pick.id === id ? dt : -dt * 1.6) / (reduceShake.matches ? 0.01 : 0.9), 0, 1);
         for (const id in rise) twirl[id] = rise[id] ? (twirl[id] ?? -0.5) + (reduceShake.matches || rise[id] < 1 && pick?.id === id ? 0 : dt * 0.22) : -0.5;
@@ -609,7 +622,8 @@ const Globe = (() => {
                 c.shadowBlur = 0;
             }
             c.globalAlpha = a;
-            towns(c, a);
+            towns(c, a * smooth(0, 1, townK));
+            c.globalAlpha = a;
             const calm = a * (1 - Year.quiet);
             if (sats()) { Satellites.draw(c, frame, calm, chase, hover); if (chase) badge(c, calm); }
             if (rocket() && sats()) Rocket.draw(c, frame, calm, place);
@@ -655,7 +669,7 @@ const Globe = (() => {
     // Các thành phố trên mặt đất. Mô hình luôn đứng thẳng cho dễ nhìn, không theo tỉ lệ thật
     function towns(c, a) {
         spots = [];
-        if (!cities()) return;
+        if (!cities() || a < 0.004) return;
         const { x, y, r, see, ax, low, p } = frame, narrow = width < 640, sun = sunward(p), ease = q => 1 - Math.pow(1 - q, 3);
         const small = (narrow ? 7.5 : 9.5) * mix(1, 2.3, low), big = Math.min(150, width * 0.27, height * 0.19);
         budget = narrow ? 2 : 4;
@@ -759,7 +773,7 @@ const Globe = (() => {
         if (p.type === 'earth') {
             const m = luna(ms), lit = (1 - dot(m.dir, sunward(p))) / 2;
             if (quake()?.shown) lines.push(...Quake.lines());
-            else if (frame.low > 0.3 || chase) lines.push(T('Mô hình phóng to, không đúng tỉ lệ', 'Models are enlarged, not to scale'));
+            else if (frame.low > 0.3 && townsOn || chase) lines.push(T('Mô hình phóng to, không đúng tỉ lệ', 'Models are enlarged, not to scale'));
             else lines.push(T('Phần sáng là nơi đang ban ngày thật', 'The bright side is where it is day right now'), T(`Mặt Trăng cách ${num(m.km / 1000)} nghìn km, sáng ${num(lit * 100)}%`, `The Moon is ${num(m.km / 1000)} thousand km away, ${num(lit * 100)}% lit`));
         } else lines.push(T(`Tự quay một vòng mất ${spin}`, `One turn takes ${spin}`) + (p.spin < 0 ? T(', quay ngược', ', backwards') : ''), T(`Đường kính ${num(p.km * 2)} km`, `${num(p.km * 2)} km across`));
         if (p.type === 'earth' && sats() && Satellites.shown && !chase && frame.low <= 0.3) lines.push(T('Vệ tinh nhân tạo: đúng vị trí thật, độ cao thu gọn', 'Satellites: real positions, compressed heights'), Satellites.count ? T(`Chấm xanh: Starlink (vẽ ${Satellites.dots} trong ${num(Satellites.count)}), vàng: GPS`, `Blue dots: Starlink (${Satellites.dots} of ${num(Satellites.count)}), yellow: GPS`) : T('Chấm vàng: vệ tinh định vị GPS', 'Yellow dots: GPS satellites'));
@@ -802,7 +816,7 @@ const Globe = (() => {
     // Thành phố nằm dưới con trỏ
     function town_(x, y) {
         let best = null, gap = Infinity;
-        if (target && target.type === 'earth') for (const s of spots) {
+        if (target && target.type === 'earth' && townsOn) for (const s of spots) {
             const d = Math.hypot(x - s.x, y - (s.y - s.u * 0.7));
             if (d < Math.max(17, s.u * 1.2) && d < gap) { best = s; gap = d; }
         }
@@ -840,7 +854,7 @@ const Globe = (() => {
         c.restore();
     }
     return {
-        open, close, back, scale, pinch, visit, follow, flyTo, plate, toggleSats, toggleQuakes, toPad, refresh, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
+        open, close, back, scale, pinch, visit, follow, flyTo, plate, toggleSats, toggleTowns, toggleQuakes, toPad, refresh, drift, load, step, paint, draw, dots, press, drag, lift, luna, moonDir, axes, MOONS,
         get on() { return open_; }, get k() { return k; }, get full() { return k === 1; }, get frame() { return frame; }, get spots() { return spots; }, get zoom() { return zoom; },
         get sky() {         // từ hàng này trở xuống quả cầu che kín cả bề ngang
             if (!frame || k < 1) return Infinity;
@@ -850,6 +864,7 @@ const Globe = (() => {
         get hint() {
             const touch = touchScreen.matches;
             if (target && target.type !== 'earth') return T('Kéo để xoay • Bấm ra ngoài để quay lại', 'Drag to look around • Click outside to go back');
+            if (!townsOn) return touch ? T('Hai ngón tay để phóng • Bấm vào vệ tinh', 'Pinch to zoom • Tap a satellite') : T('Lăn chuột để phóng • Kéo để xoay • Bấm vào vệ tinh để bay tới', 'Scroll to zoom • Drag to look around • Click a satellite to fly there');
             return touch ? T('Hai ngón tay để phóng • Bấm vào thành phố, vệ tinh', 'Pinch to zoom • Tap a city or satellite') : T('Lăn chuột để phóng • Kéo để xoay • Bấm vào thành phố hoặc vệ tinh để bay tới', 'Scroll to zoom • Drag to look around • Click a city or satellite to fly there');
         }
     };

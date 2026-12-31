@@ -1632,6 +1632,7 @@ const ACTIONS = {
     'Globe.near': () => Globe.scale(2),
     'Globe.back': () => Globe.back(),
     'Globe.toggleSats': () => Globe.toggleSats(),
+    'Globe.toggleTowns': () => Globe.toggleTowns(),
     'Globe.toPad': () => Globe.toPad(),
     'Globe.toggleQuakes': () => Globe.toggleQuakes(),
     'Year.play': kind => Year.play(kind),
