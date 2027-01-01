@@ -10,7 +10,7 @@ const Beat = (() => {
     const $ = id => document.getElementById(id), clamp = v => Math.max(0, Math.min(1, v));
 
     let mode = 'off';           // off, site (nhạc của trang), asking, mic, screen
-    let asked = '', shared = '';       // asked: đang xin nguồn nào; shared: vừa chọn cửa sổ app, thẻ hay cả màn hình
+    let asked = '', shared = '';       // asked: đang xin nguồn nào; shared: vừa chọn cửa sổ (window), thẻ (browser) hay cả màn hình (monitor)
     let problem = null, turn = 0, away = false, stream = null, ctx = null, node = null, ear = null, bins = null, muted = false;
     let power = 0, level = 0, hush = 0, hidden = 0;     // power: 0 tới 1, vào ra từ từ; level: có nhạc hay không
     let peak = -40, lift = 0, slow = -80, since = 9, spin = 0, painted = '';
@@ -19,6 +19,7 @@ const Beat = (() => {
     let drive = 0, jet = 0, clock = 0;      // drive: nhạc đang dồn tới đâu; jet: độ mạnh của hai luồng sáng ở cực
     const dust = [];            // hạt bụi nảy trên đĩa
     let letters = null;
+    let told = false;           // đã mở khung để chỉ cách sửa khi chia sẻ mà không có tiếng
     let drawn = 0, next = 0, lean = false, texture = null, at = null;
 
     const phone = window.matchMedia('(pointer: coarse)');
@@ -68,13 +69,14 @@ const Beat = (() => {
         muted = false;
         mode = 'asking';
         asked = kind;
+        told = false;
         paint();
         const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };     // để nguyên tiếng, không thì trình duyệt lọc mất nhạc
         const context = new (window.AudioContext || window.webkitAudioContext)();      // tạo ngay lúc bấm, Safari mới cho chạy
         try {
             if (!navigator.mediaDevices) throw new DOMException('', 'NotFoundError');
             const got = kind === 'screen'
-                ? await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor', width: 320, frameRate: 1 }, audio: { ...raw, suppressLocalAudioPlayback: false }, windowAudio: 'window', systemAudio: 'include', selfBrowserSurface: 'include' })      // mở sẵn ở mục toàn màn hình: Apple Music trên Windows phát tiếng từ một tiến trình riêng (AMPLibraryAgent), chọn cửa sổ của nó thì không có tiếng
+                ? await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor', width: 320, frameRate: 1 }, audio: { ...raw, suppressLocalAudioPlayback: false }, windowAudio: 'system', systemAudio: 'include', selfBrowserSurface: 'include' })      // mở sẵn ở mục toàn màn hình: Apple Music trên Windows phát tiếng từ một tiến trình riêng (AMPLibraryAgent), nghe riêng cửa sổ của nó thì im. Vì vậy chọn cửa sổ cũng xin tiếng cả máy (windowAudio)
                 : await navigator.mediaDevices.getUserMedia({ audio: raw, video: false });
             if (mine !== turn) { got.getTracks().forEach(track => track.stop()); context.close(); return; }
             const sound = got.getAudioTracks()[0];
@@ -184,6 +186,8 @@ const Beat = (() => {
         sway(busy);
         spin += dt * power * level * (0.35 + lanes[0] * 1.5);
         for (const w of waves) if (w[1] > 0) { w[0] += dt * 3.6; w[1] = w[0] > 5 ? 0 : w[1] * Math.exp(-dt * 0.9); }
+        if (level > 0.5) told = true;
+        if (mode === 'screen' && hush > 6 && !told) { told = true; Menu.show('music'); }      // chia sẻ rồi mà im thì mở khung ra cho thấy câu chỉ dẫn
         if (mode !== 'off') { const text = note(); if (text !== painted) paint(); meter(); }
     }
 
@@ -297,9 +301,9 @@ const Beat = (() => {
         if (problem) return T(...problem);
         if (mode === 'asking') return asked === 'screen' ? T('Chọn Toàn bộ màn hình, bật ô chia sẻ âm thanh rồi bấm Chia sẻ', 'Pick Entire screen, turn on audio sharing, then press Share') : T('Chọn Cho phép trong bảng vừa hiện ra', 'Choose Allow in the prompt');
         if (mode === 'site' && !ear) return T('Nhạc đang dừng, phát lại là hố đen nhảy tiếp', 'Music is paused. Press play and the dancing resumes.');
-        if (mode !== 'off' && hush > 4) return mode === 'site' ? T('Nhạc đang nhỏ hoặc đang tắt tiếng', 'The music is quiet or muted') : mode === 'mic' ? T('Chưa nghe thấy nhạc. Mở loa to hơn, hoặc để máy gần loa.', 'No music heard yet. Turn it up or move closer to the speaker.') : T('Chưa thấy tiếng nào. Nhạc đang phát mà vẫn vậy thì bấm Tiếng máy tính hai lần, chọn Toàn bộ màn hình.', 'No sound yet. If music is playing, press Computer audio twice and pick Entire screen.');
+        if (mode !== 'off' && hush > 4) return mode === 'site' ? T('Nhạc đang nhỏ hoặc đang tắt tiếng', 'The music is quiet or muted') : mode === 'mic' ? T('Chưa nghe thấy nhạc. Mở loa to hơn, hoặc để máy gần loa.', 'No music heard yet. Turn it up or move closer to the speaker.') : shared === 'monitor' ? T('Chưa thấy tiếng nào. Bật nhạc lên, hoặc xem app nhạc có đang tắt tiếng không.', 'No sound yet. Start the music, or check that the app isn’t muted.') : T('Chưa nghe thấy nhạc ở nơi bạn chọn. Bấm Tiếng máy tính hai lần rồi chọn Toàn bộ màn hình.', 'No music from what you picked. Press Computer audio twice and pick Entire screen.');
         if (mode === 'mic') return T('Đang nghe bằng micro', 'Listening through the microphone');
-        if (mode === 'screen') return shared === 'window' ? T('Đang nghe riêng app bạn chọn', 'Listening to the app you picked') : shared === 'browser' ? T('Đang nghe riêng thẻ bạn chọn', 'Listening to the tab you picked') : T('Đang nghe mọi tiếng của máy tính', 'Listening to all computer audio');
+        if (mode === 'screen') return shared === 'browser' ? T('Đang nghe riêng thẻ bạn chọn', 'Listening to the tab you picked') : T('Đang nghe mọi tiếng của máy tính', 'Listening to all computer audio');
         if (mode === 'site') return T('Đang nghe nhạc của trang', 'Following the music on this page');
         return canShare()
             ? T('Nghe Apple Music, Spotify… mà không dính tiếng ngoài: bấm Tiếng máy tính, chọn Toàn bộ màn hình và bật ô chia sẻ âm thanh. Tiếng chỉ xử lý trên máy bạn, không gửi đi đâu.', 'To follow Apple Music, Spotify… without room noise: press Computer audio, pick Entire screen and turn on audio sharing. Sound stays on your device: nothing is recorded or sent.')
