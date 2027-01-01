@@ -6,6 +6,7 @@ Trang cá nhân của Phạm Nhựt An: đồ đang dùng, sở thích và dự 
 index.html      trang chính
 404.html        trang báo lỗi
 dong-ho/        đồng hồ canh giờ sale (jardani-pham.work/dong-ho)
+lich/           lịch tây và lịch ta (jardani-pham.work/lich)
 cuktech/        điều khiển củ sạc CUKTECH 10 Ultra (jardani-pham.work/cuktech)
 js/             mã chạy trang: main.js, i18n.js, menu.js
   space/        hố đen, hành tinh, tàu vũ trụ, Trái Đất
@@ -23,6 +24,7 @@ tools/          đồ nghề dựng CSS và lấy số liệu vệ tinh, web kh�
 
 - `index.html`: toàn bộ nội dung và kiểu dáng.
 - `dong-ho/`: đồng hồ giờ Việt Nam để canh giờ sale. Các giờ bấm nhanh nằm ở `PRESETS` đầu file `dong-ho.js`. Thêm giờ vào link để đếm tới giờ đó, ví dụ `/dong-ho/#19:30`. `cua-so-noi.js` dựng video để đồng hồ chạy trong cửa sổ nổi khi mở app khác.
+- `lich/`: lịch âm dương 1970 tới 2050. `am-lich.js` giữ bảng năm âm và 24 tiết khí tính theo UTC+7, `lich.js` lo giao diện. Ngày lễ ở `SOLAR` và `LUNAR`, đợt nghỉ từng năm ở `OFF` (mới có 2027, sang năm thêm vào). Link `/lich/#2027-02-06` mở đúng ngày, `/lich/#viec=Tên việc&tu=2027-01-01&moi=25` điền sẵn một việc lặp mỗi 25 ngày. Việc cần nhớ nằm trong localStorage `lich-nho`.
 - `cuktech/`: điều khiển củ sạc CUKTECH 10 Ultra (AD1204U) qua Web Bluetooth, chỉ chạy trên Chrome hoặc Edge. `sac.js` lo kết nối và mã hoá, `app.js` lo giao diện. Cần mã 12 byte của củ sạc lấy từ tài khoản Xiaomi; mã cất trong trình duyệt dưới dạng khoá không đọc lại được. Cách nói chuyện với củ sạc dựa theo [ha-cuk-ble](https://github.com/zuyan9/ha-cuk-ble), [cuktech-app](https://github.com/akhilnarang/cuktech-app) và [cuktech-ultra-tray](https://github.com/Blank2007/cuktech-ultra-tray).
 - `js/main.js`: các khung nội dung, cảnh hố đen với các hành tinh (nhấn giữ để hút dần, hoặc kéo thả từng cái), vòng lặp vẽ hình.
 - `js/i18n.js`: đổi ngôn ngữ Việt / Anh. Thêm `?lang=en` vào địa chỉ để mở bản tiếng Anh.

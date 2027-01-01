@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<!-- © 2026 Phạm Nhựt An · https://jardani-pham.work · CC BY 4.0: dùng lại thì ghi tên tác giả và dẫn link.⁠​‌​​‌​‌​​‌​‌​​​​​‌​​‌‌‌​​‌​​​​​‌​​‌​​​​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​​​​​​‌‌​‌​‌​​‌‌​​​​‌​‌‌‌​​‌​​‌‌​​‌​​​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​‌​​‌​​‌​‌‌​‌​‌‌‌​​​​​‌‌​‌​​​​‌‌​​​​‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌​‌‌‌​‌‌​‌‌‌‌​‌‌‌​​‌​​‌‌​‌​‌‌⁠ -->
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="author" content="Phạm Nhựt An">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch âm dương</title>
+<meta name="description" content="Lịch tây và lịch ta Việt Nam, ngày lễ, tiết khí, đổi ngày âm dương và ghi việc cần nhớ.">
+<link rel="canonical" href="https://jardani-pham.work/lich/">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
+<meta name="theme-color" content="#a9d0c4">
+<meta property="og:title" content="Lịch âm dương">
+<meta property="og:description" content="Lịch tây và lịch ta Việt Nam, ngày lễ, tiết khí, đổi ngày âm dương và ghi việc cần nhớ.">
+<meta property="og:image" content="https://jardani-pham.work/img/og-ho-den.jpg">
+<link rel="stylesheet" href="../css/fonts.css?v=1">
+<link rel="stylesheet" href="lich.css?v=1">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="pill" href="https://jardani-pham.work/">← jardani-pham.work</a>
+    <button class="pill" id="lang" title="Đổi ngôn ngữ" data-en-title="Change language"><span id="lang-label">VI</span></button>
+  </header>
+  <main>
+    <section class="board" aria-live="polite">
+      <h1 data-en="Solar and lunar calendar">Lịch âm dương</h1>
+      <div class="stack"><div class="page" id="page"></div></div>
+      <div class="turn">
+        <button id="prevDay" title="Ngày trước" data-en-title="Previous day">‹</button>
+        <button id="today" data-en="Today">Hôm nay</button>
+        <button id="nextDay" title="Ngày sau" data-en-title="Next day">›</button>
+      </div>
+    </section>
+
+    <section class="desk">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="t-month" aria-controls="p-month" data-en="Month">Tháng</button>
+        <button role="tab" id="t-soon" aria-controls="p-soon" data-en="Coming up">Sắp tới</button>
+        <button role="tab" id="t-swap" aria-controls="p-swap" data-en="Convert">Đổi ngày</button>
+        <button role="tab" id="t-mine" aria-controls="p-mine" data-en="My reminders">Việc cần nhớ</button>
+      </div>
+
+      <div id="p-month" role="tabpanel" aria-labelledby="t-month">
+        <div class="bar">
+          <button id="prevMonth" title="Tháng trước" data-en-title="Previous month">‹</button>
+          <select id="month" aria-label="Tháng"></select>
+          <select id="year" aria-label="Năm"></select>
+          <button id="nextMonth" title="Tháng sau" data-en-title="Next month">›</button>
+          <span id="lunarYear"></span>
+        </div>
+        <div class="week" id="week" aria-hidden="true"></div>
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <div id="p-soon" role="tabpanel" aria-labelledby="t-soon" hidden>
+        <ul class="list" id="soon"></ul>
+        <p class="note" data-en="Days off in 2027 follow the public-sector schedule; your company may differ.">Ngày nghỉ 2027 theo lịch của công chức, viên chức; công ty và trường của bạn có thể khác.</p>
+      </div>
+
+      <div id="p-swap" role="tabpanel" aria-labelledby="t-swap" hidden>
+        <div class="swap">
+          <div>
+            <h2 data-en="Solar to lunar">Ngày tây sang ngày ta</h2>
+            <input type="date" id="sIn" min="1970-03-01" max="2050-12-31" aria-label="Ngày tây">
+            <p class="out" id="sOut" role="status"></p>
+          </div>
+          <div>
+            <h2 data-en="Lunar to solar">Ngày ta sang ngày tây</h2>
+            <div class="row"><select id="lD" aria-label="Ngày âm"></select><select id="lM" aria-label="Tháng âm"></select><select id="lY" aria-label="Năm âm"></select></div>
+            <p class="out" id="lOut" role="status"></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="p-mine" role="tabpanel" aria-labelledby="t-mine" hidden>
+        <form id="form">
+          <label class="wide"><span data-en="What to remember">Việc cần nhớ</span><input id="fT" maxlength="80" required autocomplete="off"></label>
+          <label><span data-en="Starting">Từ ngày</span><input type="date" id="fD" min="1970-03-01" max="2050-12-31" required></label>
+          <label><span data-en="Repeats">Lặp lại</span><select id="fK">
+            <option value="once" data-en="Once">Một lần</option>
+            <option value="days" data-en="Every few days">Cách mấy ngày</option>
+            <option value="month" data-en="Every month">Hằng tháng</option>
+            <option value="year" data-en="Every year, solar date">Hằng năm theo ngày tây</option>
+            <option value="lunar" data-en="Every year, lunar date">Hằng năm theo ngày ta (giỗ)</option>
+          </select></label>
+          <label id="fNbox" hidden><span data-en="Every … days">Mỗi bao nhiêu ngày</span><input type="number" id="fN" min="1" max="999" value="25"></label>
+          <button class="main" data-en="Save">Lưu</button>
+        </form>
+        <ul class="list" id="mine"></ul>
+        <p class="note" data-en="Saved only in this browser, nobody else can see it. This page does not ring; use your phone's calendar for alarms.">Chỉ lưu trong trình duyệt này, người khác không thấy. Trang không tự reo, cần chuông báo thì dùng lịch trên điện thoại.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="../js/i18n.js?v=5"></script>
+<script src="am-lich.js?v=1"></script>
+<script src="lich.js?v=1"></script>
+</body>
+</html>
