@@ -68,7 +68,7 @@ async function pick(all) {
     log('thiết bị ' + (device.name || 'không tên'));
     connect();
 }
-function reset() { props = new Map(); hist = []; wh = 0; lastAt = 0; busy.clear(); }
+function reset() { props = new Map(); hist = []; wh = 0; lastAt = 0; busy.clear(); recall(); }
 
 async function connect() {
     let sizeRetry = false;
@@ -128,7 +128,7 @@ async function put(piid, type, value, mark = piid) {
     if (!sac || !sac.ready || busy.has(mark)) return;
     const s = sac;
     busy.add(mark); say(null); paint();
-    try { await s.set(piid, type, value); log(`ghi ${piid} = ${value}`); }
+    try { await s.set(piid, type, value); log(`ghi ${piid} = ${value}`); if (piid === LOW && value) remember({ at: Date.now() }); }
     catch (e) {
         log(`ghi ${piid} hụt: ${e.code}`);
         if (sac === s) say(() => e.code === 'ignored' ? T('Sạc nhận lệnh nhưng không đổi. Thử lại một lần nữa nhé.', 'The charger took the command but did not change. Try once more.')
@@ -136,6 +136,27 @@ async function put(piid, type, value, mark = piid) {
     }
     busy.delete(mark); paint();
 }
+// Sạc chỉ giữ cổng A khoảng 4 giờ rồi tự thôi, không có lệnh giữ mãi. Chọn "Cho tới khi tắt" thì trang tắt bật lại mục này trước khi hết giờ,
+// và bật lại nếu sạc đã tự thôi. Chỉ làm được lúc trang đang nối với sạc.
+const LOW = 15, RENEW = 3.75 * 3600e3;
+let low, heldAt = 0;
+function recall() { low = { keep: false, at: 0 }; try { Object.assign(low, JSON.parse(localStorage.getItem('cuk-a'))); } catch (_) { /* không đọc được thì coi như chưa chọn */ } }
+recall();
+function remember(x) { low = { ...low, ...x }; if (!demoOn) try { localStorage.setItem('cuk-a', JSON.stringify(low)); } catch (_) { /* chế độ riêng tư */ } }
+async function pickLow(v) {
+    remember({ keep: v === 2 }); heldAt = 0;
+    if (!v !== !props.get(LOW)) await put(LOW, 'bool', v ? 1 : 0); else paint();
+}
+async function holdLow() {
+    const now = Date.now();
+    if (!low.keep || demoOn || stage !== 'ready' || !props.has(LOW) || busy.has(LOW) || now - heldAt < 60000) return;
+    const on = !!props.get(LOW);
+    if (on && now - low.at < RENEW) return;
+    heldAt = now; log(on ? 'cổng A: gia hạn trước khi hết 4 giờ' : 'cổng A: sạc đã thôi, bật lại');
+    if (on) await put(LOW, 'bool', 0);
+    if (low.keep) await put(LOW, 'bool', 1);
+}
+setInterval(holdLow, 5000);
 function sure(title, text, yes) {
     $('askTitle').textContent = title; $('askText').textContent = text; $('askYes').textContent = yes;
     const d = $('ask'); d.returnValue = ''; d.showModal();
@@ -195,13 +216,18 @@ const SETTINGS = [
     [19, 'bool', 'Tắt màn hình khi không sạc', 'Screen off when idle', '', ''],
     [20, 'bool', 'Khoá chiều màn hình', 'Lock screen rotation', '', ''],
     [13, 'u8', 'Ngôn ngữ trên sạc', 'Charger language', '', '', [[0, 'Tiếng Anh', 'English'], [1, 'Tiếng Trung', 'Chinese']]],
-    [15, 'bool', 'Giữ cổng A luôn cấp điện', 'Keep port A powered', 'Cho tai nghe, đồng hồ ăn dòng nhỏ. Sạc tự thôi sau khoảng 4 giờ.', 'For earbuds and watches that draw little. The charger stops it after about 4 hours.']
+    [LOW, 'low', 'Giữ cổng A luôn cấp điện', 'Keep port A powered', '', '', [[0, 'Tắt', 'Off'], [1, 'Khoảng 4 giờ', 'About 4 hours'], [2, 'Cho tới khi tắt', 'Until turned off']]]
 ].map(([piid, type, vi, en, nvi, nen, opts]) => {
     const line = el('label', 'set'), name = el('span'), c = el(opts ? 'select' : 'button', opts ? '' : 'sw');
-    if (opts) c.onchange = () => put(piid, type, +c.value); else { c.type = 'button'; c.setAttribute('role', 'switch'); c.onclick = () => put(piid, type, props.get(piid) ? 0 : 1); }
+    if (opts) c.onchange = () => type === 'low' ? pickLow(+c.value) : put(piid, type, +c.value); else { c.type = 'button'; c.setAttribute('role', 'switch'); c.onclick = () => put(piid, type, props.get(piid) ? 0 : 1); }
     line.append(name, c); $('settings').append(line);
     return () => {
-        const v = props.get(piid);
+        let v = props.get(piid);
+        if (type === 'low') {
+            if (low.keep && v !== undefined) v = 2;
+            nvi = v === 2 ? 'Trang tự gia hạn trước mỗi 4 giờ. Cần để trang này mở và nối với sạc.' : 'Cho tai nghe, đồng hồ ăn dòng nhỏ.';
+            nen = v === 2 ? 'This page renews it before each 4 hours. Keep the page open and connected.' : 'For earbuds and watches that draw little.';
+        }
         name.textContent = T(vi, en); if (nvi) name.append(el('small', '', T(nvi, nen)));
         c.setAttribute('aria-label', T(vi, en)); c.disabled = v === undefined || busy.has(piid);
         if (opts) options(c, opts.map(([k, a, b]) => [k, T(a, b)]), v); else toggle(c, !!v, busy.has(piid));
